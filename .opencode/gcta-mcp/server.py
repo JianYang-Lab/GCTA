@@ -5,13 +5,15 @@ MCP Server for GCTA (Genome-wide Complex Trait Analysis).
 Exposes all GCTA functionality through MCP tools so that AI assistants
 like Claude, Codex, and opencode can run GCTA analyses via natural language.
 
-Every tool drives the typed CLI of the current binary:
+Every analysis tool drives the typed CLI of the current binary:
 
     gcta64 <command> [options]
 
-The retired raw-flag spelling (``gcta64 --bfile ... --make-grm ...``) is no
-longer accepted by the binary, so tools build a typed argv list instead of
-concatenating an option string.
+Local tools (`gcta_help`, `gcta_list_files`, `gcta_read_file`) do not invoke
+the binary, and `gcta_check` only runs `gcta64 --help`. The retired raw-flag
+spelling (``gcta64 --bfile ... --make-grm ...``) is no longer accepted by the
+binary, so analysis tools build a typed argv list instead of concatenating an
+option string.
 
 Usage:
     python server.py
@@ -2061,9 +2063,16 @@ BASIC COMMAND:
   reml univariate --grm <prefix> --pheno <file> --out <output_prefix>
 
 REQUIRED INPUT:
-  --grm <prefix> or --mgrm <file>  GRM input (exactly one)
   --pheno <file>                   Phenotype file (FID, IID, phenotype)
   --out <prefix>                   Output file prefix
+
+GRM INPUT:
+  --grm <prefix> or --mgrm <file>
+      Optional for univariate: omit both to fit the null model;
+      otherwise exactly one
+
+The gcta_reml tool always passes --grm; for the null model use
+gcta_run("reml univariate --pheno test.phen --out test_reml").
 
 OUTPUT FILES:
   {prefix}.hsq         - Heritability estimates and SE
@@ -2154,7 +2163,7 @@ BIVARIATE:
   he bivariate <trait1> <trait2> --grm <prefix> --pheno <file> --out <prefix>
 
 OUTPUT FILES:
-  {prefix}.hsq    - HE regression estimates
+  {prefix}.HEreg  - HE-CP and HE-SD estimates (bivariate: cross-trait table)
 
 OPTIONS:
   --mpheno <num>         Phenotype column for the univariate command (1-based)
@@ -2444,8 +2453,8 @@ REQUIRED INPUT:
 GWAS SUMMARY FILE FORMAT (.ma):
   Columns: SNP A1 A2 freq b se p n
 
-OPTIONS (gene / segment):
-  --window-kb <kb>             LD window size in Kb (default 50 for gene)
+OPTIONS (gene / set / segment):
+  --window-kb <kb>             Gene window size in Kb (default 50; gene actions)
   --ld-cutoff <val>            Discard SNPs with LD r2 above this cutoff
   --genomic-control auto|<v>   Genomic control
   --write-snpset               Write the retained SNPs of every gene/set
@@ -2453,8 +2462,15 @@ OPTIONS (gene / segment):
   --threads <num>              Number of CPU threads
 
 OUTPUT FILES:
-  {prefix}.fastBAT    - Gene-based test results
-  {prefix}.log        - Analysis log
+  fastbat gene     {prefix}.gene.fastbat
+  fastbat set      {prefix}.fastbat
+  fastbat segment  {prefix}.seg.fastbat
+  mbat gene        {prefix}.gene.assoc.mbat
+  mbat set         {prefix}.set.assoc.mbat
+  {prefix}.log     Analysis log
+
+With --write-snpset, fastBAT adds .gene.snpset, .snpset or .seg.snpset;
+mBAT adds .gene.snpset.mbat or .set.snpset.mbat.
 
 EXAMPLE:
   gcta_fastbat(bfile="test", summary_file="gwas.ma", out="fastbat_res",

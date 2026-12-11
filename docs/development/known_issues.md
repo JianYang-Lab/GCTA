@@ -1,24 +1,51 @@
 # Known issues
 
-Defects and deliberate quirks that are documented rather than fixed. Most of
-them were found by the coverage campaign of December 2026 (commits `81dba9e`
-to `0c4d0e8`). Keep this list current when an item is fixed, and do not
-"fix" a preserved legacy quirk without an explicit decision: the typed
-commands must stay byte-identical to the pinned legacy reference binary.
-There is no raw-flag parser at HEAD; the pinned reference binary (built from
-commit `2357c4a`) is the only place where the retired raw spellings still
-exist, and it is used only for differential verification.
+This page records open defects, preserved legacy quirks, platform caveats and
+fixed-item resolutions. Keep it current when an item is fixed or a quirk
+intentionally changes; do not "fix" a preserved quirk without an explicit
+decision, because preserved quirks remain byte-identical to the pinned reference
+unless ADR 0003 records a deviation. The December 2026 coverage campaign found
+many of the defects below.
 
 ## Unfixed defects
 
 | ID | Symptom | Location | Found by |
 |---|---|---|---|
-| K9 | The bivariate HE regression compares list positions, not GRM individuals, in its cross-trait diagonal correction; this is pinned legacy behavior that the `hereg-bivar` oracle reproduces | `src/analysis/he/HEBivariate.cpp` | `tests/regression/test_he_matrix.py` |
-| K14 | A PgenReader leak is known and not suppressed; the LSan step covers only non-PGEN workflows (including BED genotype loading) and excludes every PGEN workflow | `tests/run_sanitizer.sh` | Sanitizer gate |
+| K9 | The bivariate HE regression compares list positions, not GRM individuals, in its cross-trait diagonal correction; this is pinned legacy behavior, exercised by `analysis.he_matrix.bivar_missing`, `analysis.he_matrix.bivar_multigrm` and the differential in `cli.typed_he.artifacts` | `src/analysis/he/HEBivariate.cpp` | `tests/regression/test_he_matrix.py`, `tests/regression/test_new_he_cli.py` |
+| K14 | A 64-byte PgenReader allocation leaks and is not suppressed; fastGWA is excluded from the selected LSan drivers listed under [Regression requirements](dev.md#regression-requirements) because every BED fastGWA run reports this leak (recipe below) | `third_party/Pgenlib/PgenReader.cpp` (`PgenReader::Load()`) | Sanitizer gate |
 | K19 | `SummaryFile.cpp` uses the same `snp_indx > 0` test fixed in MTCOJO (K8), so a reference SNP at index 0 is treated as not found | `src/data/summary/SummaryFile.cpp` | code review during the K8 fix, 2026-12 |
 | K21 | The pinned legacy reference crashes (SIGSEGV in `FastFAM::process_fam_reg`, reading GLMM/SPA state that model loading never initializes) on the burden second step (`--load-model --burden --set-list`) built from an LR/MLM/exact `--model-only` save; the GLMM (`binary`) chain is valid and is the oracle. The typed command fails those models with a clean runtime error instead of reproducing the crash | `src/analysis/fastgwa/FastFAM.cpp` (reference build `2357c4a`) | burden adjudication, 2026-12; pinned by `analysis.fastgwa_matrix.burden_features` |
 | K22 | PGEN X-chromosome GRM construction drifted scientifically between HEAD and the pinned reference: the typed `grm build --pfile ... --xchr` matches HEAD raw, not the reference. The X scenario is pinned by the independent numerical oracle and must not be forced to a pinned byte comparison; BGEN X and the other BGEN/PGEN builds keep the normal reference differentials | X-chromosome GRM construction (reference build `2357c4a`) | production adjudication of the BGEN/PGEN typed inputs, 2026-12; pinned by `cli.typed_grm.v2_artifacts` pgen X oracle row |
 | K26 | `grm_manipulation::dosage_compensate` scales `matrix(i, j)` while testing `sex[keep[i]] * sex[keep[j]]`, so with `--keep`/`--remove` (which run before the subset) it scales the top-left block of the GRM instead of the kept entries; the pinned reference shares this across `grm write`, univariate and bivariate REML | `src/analysis/grm/GRMManipulation.cpp` | code review during the bivariate adjustment fix, 2026-12 |
+
+### K14: PgenReader 64-byte leak
+
+Deferred by the user on 2026-11-18; do not suppress the leak report or patch
+`third_party/` without permission.
+
+LeakSanitizer reports a 64-byte allocation from
+`third_party/Pgenlib/PgenReader.cpp` in `PgenReader::Load()`. The allocation is
+held by the local `pgfi_alloc` pointer, while `PgenReader::Close()` has no
+access to that pointer and cannot release it safely through the existing public
+interface. Resolving the issue requires permission to patch or update the
+third-party reader, or approval to redesign the first-party genotype reader.
+
+To reproduce in the configured Linux sanitizer environment:
+
+```sh
+cmake --build build/Sanitizer --target gcta64
+env LD_PRELOAD="$(gcc -print-file-name=libasan.so.8)" \
+    ASAN_OPTIONS='detect_leaks=1:halt_on_error=1' \
+    build/Sanitizer/gcta64 \
+    data freq \
+    --bfile tests/data/gcta_legacy/toy \
+    --out /tmp/gcta-pgenreader-leak \
+    --threads 1
+```
+
+The analysis itself completes, after which LeakSanitizer reports
+`64 byte(s) leaked in 1 allocation(s)` with `PgenReader::Load()` in the
+allocation stack.
 
 ## Preserved legacy quirks
 
@@ -37,7 +64,7 @@ These are intentional for compatibility with the pinned reference binary.
   (`src/analysis/grm/GRM.cpp`) because `GRM::set_construction_options` always
   sets `use_blas`.
 - MCREML seeds its Monte Carlo vectors from
-  `std::chrono::system_clock::now()` (`src/analysis/fastgwa/FastFAM.cpp:1188-1192`,
+  `std::chrono::system_clock::now()` (`src/analysis/fastgwa/FastFAM.cpp`,
   `generate_random`), so a fixed `--seed` alone does not make two processes
   byte-identical. The Linux differential tests therefore preload
   `tests/system_clock_determinism.cpp`, which returns one fixed clock value.
@@ -47,13 +74,13 @@ These are intentional for compatibility with the pinned reference binary.
 ## Platform caveats
 
 - ARM-only `#else` branches of `#if GCTA_CPU_x86` and Windows-only branches
-  are never compiled on the x86 Linux development host, and the per-OS files
-  under `src/infra/os/<os>/` of the two systems a host does not run are
-  compiled nowhere else. They are audited statically after every rename;
-  commit `44984f9` fixed one such regression that left pre-rename names in
-  those branches. `gcta_axis_sources` checks at configure time that every
-  selected implementation file exists, which catches a missing file but not
-  a stale identifier inside one.
+  are not compiled on the x86-64 Linux development host, and the per-OS files
+  under `src/infra/os/<os>/` of systems the host does not run are not compiled
+  there either. `style.audit` checks the platform-macro rule but does not
+  compile or statically audit these branches, and `gcta_axis_sources` catches
+  only a missing file at configure time, not a stale identifier inside one.
+  Stale names in these branches were found by review after a rename; commit
+  `44984f9` fixed one such regression.
 - The macOS build uses Accelerate's LP64 C interface, which the SDK marks
   deprecated since macOS 13.3: the `cblas_*` calls of the linalg backend ("an
   updated CBLAS interface supporting ILP64 is available"), the Fortran-style
@@ -66,9 +93,6 @@ These are intentional for compatibility with the pinned reference binary.
   `include/infra/backends/accelerate/blas.h` (`numeric_backend::potrf`,
   `potri`, `getrf`, `getri`, `geqrf`, `ormqr` and `syevd`); the linalg
   backend and the legacy callers still emit it.
-- Coverage excludes compiler-generated exception edges from branch coverage
-  (about 31% of all branches) and exempts the deleting destructor of the
-  abstract `ReferenceData` base, which gcov reports as an artifact.
 
 ## Recently fixed
 
@@ -80,10 +104,10 @@ These are intentional for compatibility with the pinned reference binary.
   the header is value-initialized; two saves are byte-identical
   (`cli.typed_fastgwa.errors`). Model containers stay out of the reference
   comparison.
-- K35: fifteen writers opened their output without checking the stream and
-  left no file behind with exit 0: the `.indi.blp` and `.indi.cvblp` writers,
-  the five LD text writers, the five `--write-snpset` writers,
-  `.optimalrho`, and the GLMM `.mdl.bin2` container (K20). `ld matrix`
+- K35 (including K20): fifteen writers opened their output without checking
+  the stream and left no file behind with exit 0: the `.indi.blp` and
+  `.indi.cvblp` writers, the five LD text writers, the five `--write-snpset`
+  writers, `.optimalrho`, and the GLMM `.mdl.bin2` container. `ld matrix`
   ignored the failed flush at the end of a batch, and glibc then still lets
   `fclose` succeed, so `~LD` now checks `ferror` as well. Each failure ends
   the run with `cannot open the file [...] to write.` or `cannot write to
@@ -148,7 +172,7 @@ These are intentional for compatibility with the pinned reference binary.
   record and dropped every later SNP with exit 0. Both now read the token as
   a string, validate it with `std::from_chars` and fail with exit 1 naming
   the file, the entry, the token and the numeric recoding. `Marker::read_bim`
-  (the v2 path) already maps X/Y/MT and is unchanged; short-row semantics
+  (the v2 path) already maps X/Y/XY/MT and is unchanged; short-row semantics
   stay as they were (`tests/bim_file_test.cpp`, `cli.typed_data.errors`).
 - K27: bivariate REML applied `--grm-adj` and `--dc` only to the lower triangle
   of the GRM, while `bivariate_reml::fill_genetic_components` read both
@@ -187,7 +211,7 @@ These are intentional for compatibility with the pinned reference binary.
   a usage error (`tests/ld_cli_test.cpp`,
   `tests/regression/test_new_ld_cli.py`). Nothing is left to fix.
 
-- K23: the folded symmetric operator's panel products disagreed between
+- <a id="k23"></a>K23: the folded symmetric operator's panel products disagreed between
   thread configurations on macOS, and the macos+accelerate row compiles
   `HostFoldedBlas.cpp` for that reason. The macOS build defined no Eigen math
   backend at the time, so the products ran through Eigen's own blocked GEMM,

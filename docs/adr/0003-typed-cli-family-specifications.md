@@ -1,6 +1,6 @@
 # Typed CLI family specifications
 
-**Status: implemented.** Every command in this file is a typed `gcta64` entry; the raw `--flag` interface has been removed from the binary. The pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`, see [Differential reference binary](../development/dev.md#differential-reference-binary)) keeps the retired spellings only as the historical oracle of the differential tests. Typed runs reproduce the reference's primary artifacts byte for byte and change no scientific behavior: each command maps onto the options of the existing workflow or module under new names.
+**Status: implemented.** Every command in this file is a typed `gcta64` entry; the raw `--flag` interface has been removed from the binary. The pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`, see [Differential reference binary](../development/dev.md#differential-reference-binary)) keeps the retired spellings only as the historical oracle of the differential tests. Typed runs are pinned to the reference's primary artifacts byte for byte, except for the deviations recorded in this file and in [Known issues](../development/known_issues.md); each command maps onto the options of the existing workflow or module under new names, and the typed CLI adds no scientific behavior beyond those documented deviations.
 
 The machine-readable companion is `tests/cli_capability_ledger.json`, with one entry per ledger family named in the headings (commands, option ranges and defaults, the complete legacy-flag mapping, legacy interactions and ctest anchors). `tests/audit_cli_capability_ledger.py` (`ctest -R cli.capability_ledger.audit`) audits it and requires every command spelling of a family to appear here. The user-facing command tree and legacy-flag migration table are in the [CLI guide](../user/cli_guide.md); the "Legacy mapping" lines below summarize the retired triggers and modifiers of each family, and the ledger holds the complete mapping.
 
@@ -12,14 +12,15 @@ The contract is the same for every family unless a section says otherwise.
 |---|---|---|
 | `--help` on the root, a command or an action | 0 | no log is created |
 | Parse or usage error: unknown or legacy-spelled option, missing required option or positional, value outside its range, conflicting options | 2 | no log is opened, no data is read |
-| Runtime analysis or I/O failure | 1 | `<out>.log` keeps the existing diagnostic |
+| Runtime analysis or I/O failure | 1 | `<out>.log` keeps the existing diagnostic; ACAT writes no log |
 
 - Exactly one command and one action run per invocation; the trigger precedence of the retired parser cannot be expressed.
 - An option that cannot take effect on an action is a usage error, never a warning or a silent no-op; legacy no-ops are not carried.
 - Option names are lower-kebab-case. A legacy family prefix is dropped when the command word already carries it (`--reml-alg` → `--algorithm`, `--mlma-subtract-grm` → `--subtract-grm`); established names without a prefix (`--pheno`, `--grm`, `--dc`) stay unchanged.
 - Every explicit real value, including positional cutoffs and every member of a list option, must be finite: NaN and either infinity are usage errors.
 - `--threads <n>` is an integer in `[1, 1000]`, default `OMP_NUM_THREADS`, otherwise 1. It bounds the OpenMP threads; the Accelerate BLAS of the macOS build follows `VECLIB_MAXIMUM_THREADS` instead. `--verbose` prints the `Peak memory: <mem> GB; Virtual memory: <vmem> GB.` report after a successful run (on macOS, which records no peak virtual size, the virtual part reads `unavailable`), never for help or a usage error.
-- A window named `--window-kb` is given in kb; the runner performs the single multiplication to bp.
+- `--config <file>` reads options from a TOML or INI-style file on every family. It may appear before or after the action; keys without a section apply to the selected action, `[section]` headers address the command tree, command-line options override file values, and an unreadable file or unknown key is a usage error before the log opens.
+- A window named `--window-kb` is given in kb; exactly one layer, the runner or the owning analysis module, performs the single multiplication to bp.
 
 ## Shared option slices
 
@@ -37,6 +38,8 @@ The family parsers (`src/cli/NextOptions.cpp`, `src/cli/RemlOptions.cpp`) assemb
 | GRM manipulation | `--grm-cutoff <x>`, `--grm-adj <x>`, `--dc <0\|1>`, `--update-sex <file>` | cutoff finite in `[0, 2]`; adjustment finite in `[0, 1]`; `--dc` requires `--update-sex` |
 | Phenotype and covariates | `--pheno <file>`, `--mpheno <n>`, `--qcovar <file>`, `--covar <file>` | `--mpheno` is a 1-based column, default 1 |
 | Runtime | `--out <prefix>`, `--threads <n>`, `--verbose` | `--out` is required wherever results are written |
+
+PLINK input read through the legacy `GenotypeData` loader requires numeric `.bim` chromosome codes; a non-numeric label is a runtime data error with exit 1. The v2 `Marker`/`Geno` loaders map `X`, `Y`, `XY` and `MT` onto `--autosome-num + 1..4`; the family sections call out actions on that path.
 
 ## COJO (`cojo`)
 
@@ -108,7 +111,7 @@ Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Orac
 | `raw-illumina` | no genotype input | `raw_illumina::convert` | `.map`, `.ped` |
 | `test-covar` | no genotype or phenotype input | `Covar` design-matrix diagnostic | `.log` only |
 
-PLINK is `--bfile`/`--mbfile`; BGEN is `--bgen` or `--mbgen` with `--sample`; PGEN is `--pfile`, `--bpfile`, `--mpfile` or `--mbpfile`; a dosage pair is `--dosage-mach`, `--dosage-mach-gz` or `--dosage-beagle` with their dosage and information files. The shared PLINK loader requires numeric chromosome codes in `.bim`: a non-numeric label such as `X` is a runtime data error with exit 1 (the v2 actions through `Marker::read_bim` map `X`/`Y`/`MT` instead). Two boundaries are deliberate rejections, pinned by `cli.typed_data.artifacts` and `cli.typed_data.errors`: `make-bed` accepts a single-file `--bgen` only (the reference's `--mbgen` make-bed output is corrupt and its raw PGEN make-bed runs produced no valid artifacts), and `sum-geno-x` stays PLINK-only (the reference's BGEN/PGEN products are wrong).
+PLINK is `--bfile`/`--mbfile`; BGEN is `--bgen` or `--mbgen` with `--sample`; PGEN is `--pfile`, `--bpfile`, `--mpfile` or `--mbpfile`; a dosage pair is `--dosage-mach`, `--dosage-mach-gz` or `--dosage-beagle` with their dosage and information files. The data actions follow the shared loader rule above: `freq-v1`, `recode` and a PLINK `make-bed` forced onto `GenotypeData` by a legacy single-SNP/region filter require numeric codes; the v2 actions through `Marker::read_bim` map `X`/`Y`/`XY`/`MT` instead. Two boundaries are deliberate rejections, pinned by `cli.typed_data.artifacts` and `cli.typed_data.errors`: `make-bed` accepts a single-file `--bgen` only (the reference's `--mbgen` make-bed output is corrupt and its raw PGEN make-bed runs produced no valid artifacts), and `sum-geno-x` stays PLINK-only (the reference's BGEN/PGEN products are wrong).
 
 | Option | Range / values | Default | Actions |
 |---|---|---|---|
@@ -423,7 +426,7 @@ Tests: `cli.fastgwa_cli`, `cli.typed_fastgwa.artifacts`, `cli.typed_fastgwa.erro
     gcta64 ld score-region [size] [options]
     gcta64 ld max-rsq [options]
 
-`--out` is required. All actions accept the shared filters; `maf_given_` and `max_maf_given_` record whether `--maf`/`--max-maf` were given, because v2 `Geno` treats an explicit `--maf 0` differently from omission. Windows are given in kb and multiplied by 1000 by the runner.
+`--out` is required. All actions accept the shared filters; `maf_given_` and `max_maf_given_` record whether `--maf`/`--max-maf` were given, because v2 `Geno` treats an explicit `--maf 0` differently from omission. Windows are given in kb and converted to bp exactly once: the runner for the six `LDWorkflow` actions and the `LD` module for `matrix`.
 
 | Action | Sources | Positional | Options (default) | Operation | Artifacts |
 |---|---|---|---|---|---|

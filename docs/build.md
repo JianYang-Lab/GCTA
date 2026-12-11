@@ -17,71 +17,105 @@ Initialize the plink-ng submodule before configuring:
 git submodule update --init
 ```
 
-CPM fetches Eigen 3.4.0, Boost 1.86.0, CLI11 2.7.2, fmt 11.2.0, spdlog 1.15.3, the zlib 1.3.1 headers, zstr 1.2.0, zstd 1.5.6, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time instead of the fetched copy, because deflate output differs between zlib implementations and gzip artifacts must stay byte-identical to the differential reference. Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a build backend. On macOS the build uses Apple's Accelerate framework.
+CPM fetches the remaining pinned dependencies listed in `cmake/GCTADependencies.cmake`. On Linux and macOS the executable links the system `libz` because gzip artifacts must stay byte-identical to the differential reference. Linux always requires Intel MKL, including on AArch64; macOS uses Apple's Accelerate framework.
 
-The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation. The build writes the executable to `build/Release/gcta64`.
+The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation. The build writes the executable to `build/Release/gcta64` (`build/Release/gcta64.exe` on Windows).
 
-## Linux
+## Configure and build
 
-Configure and build:
-
-```sh
-# Example: /opt/intel/oneapi/mkl/latest/lib/cmake/mkl
-cmake -DCMAKE_BUILD_TYPE=Release -DMKL_DIR="<your_mkl_cmake_path>" -G Ninja -B build/Release -S .
-cmake --build build/Release
-```
-
-Regression tests build by default (`GCTA_BUILD_TESTING=ON`). The suite combines C++ unit tests, Python regression scenarios with independent numerical oracles, format and error paths, 1/4-thread comparisons, and audits (CLI ledger, coding style). Run it with:
+The presets read `MKL_DIR` and the optional `GCTA_LEGACY_REFERENCE` and `GCTA_REQUIRE_REFERENCE` from the environment, and `cmake --preset release` configures `build/Release`:
 
 ```sh
-ctest --test-dir build/Release --output-on-failure -j 4
+export MKL_DIR=/opt/intel/oneapi/mkl/latest/lib/cmake/mkl  # Linux and Windows
+cmake --preset release
+cmake --build build/Release -j8
 ```
 
-Configure with `-DGCTA_ENABLE_CUDA=ON` (Linux/Windows with the CUDA Toolkit, `cuBLAS` and `cuSOLVER`) to compile the optional GPU backend for `gcta::linalg` (selectable at run time with `--device cuda`, e.g. on `gcta64 grm build`). The default remains `GCTA_ENABLE_CUDA=OFF` with zero CUDA dependencies; macOS rejects `GCTA_ENABLE_CUDA=ON` at configure time. CI compiles this configuration in a CUDA container on every push to `main` or `dev` and on every pull request; that runner has no GPU, so `linalg.cuda.operators` reports a skip there.
-
-Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to also register the differential tests against a reference binary. Two further gates exist: `tests/run_coverage.sh` (coverage with per-file and branch floors; GCC with `gcovr` and `gcov` on Linux, Apple Clang with the `llvm-profdata` and `llvm-cov` of the Command Line Tools on macOS) and `tests/run_sanitizer.sh` (AddressSanitizer and UndefinedBehaviorSanitizer over the integration tests and every unit test except the two documented exclusions, plus the LeakSanitizer drivers; GCC's libasan on Linux). On macOS the sanitizer gate runs with Apple Clang, whose linked runtime provides AddressSanitizer and UndefinedBehaviorSanitizer but no LeakSanitizer, and the coverage gate reports llvm-cov's line and branch counts, which are not the same metric as gcovr's. Both rebuild their own `build/Coverage` or `build/Sanitizer` directory. The coverage gate writes text, HTML, JSON-summary and Cobertura XML reports under `build/Coverage/coverage`, uses 8 build and test jobs by default (`BUILD_JOBS` and `TEST_JOBS`, with `JOBS` as a backward-compatible test override), and accepts `GCOVR`, `GCOV` and `MKL_DIR` when the defaults do not fit. `MIN_LINE_COVERAGE`, `MIN_FILE_LINE_COVERAGE` and `MIN_BRANCH_COVERAGE` override the documented coverage floors.
-
-Install to the configured prefix, or stage the installation with `DESTDIR`:
+For a manual configure with CMake 3.16, add `-DMKL_DIR="$MKL_DIR"` on Linux and Windows and omit it on macOS:
 
 ```sh
-cmake --install build/Release
-# Optional: installs under /tmp/gcta-install/usr/local by default
-DESTDIR=/tmp/gcta-install cmake --install build/Release
+cmake -DCMAKE_BUILD_TYPE=Release -G Ninja -B build/Release -S .
+cmake --build build/Release -j8
 ```
 
-The installed executable finds bundled libraries through `$ORIGIN/../lib`. MKL and other external libraries must remain available at their configured locations or through the system loader configuration.
+Configure with `-DGCTA_ENABLE_CUDA=ON` (Linux/Windows with the CUDA Toolkit, `cuBLAS` and `cuSOLVER`) to compile the optional GPU backend for `gcta::linalg` (selectable at run time with `--device cuda`, e.g. on `gcta64 grm build`). The default remains `GCTA_ENABLE_CUDA=OFF` with zero CUDA dependencies; macOS rejects `GCTA_ENABLE_CUDA=ON` at configure time.
+
+Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to register the differential tests against a reference binary. `GCTA_REQUIRE_REFERENCE=ON` turns a missing or nonexistent reference into a configure error. See [Differential reference binary](development/dev.md#differential-reference-binary) for the pinned reference's policy, checksum verification and rebuild instructions.
+
+## Tests and gates
+
+The regression suite builds by default (`GCTA_BUILD_TESTING=ON`). It combines C++ unit tests, Python regression scenarios with independent numerical oracles, format and error paths, 1/4-thread comparisons, and audits (CLI ledger, coding style). Run it with:
+
+```sh
+ctest --test-dir build/Release --output-on-failure -j8
+```
+
+After a plain `ctest` run, remove passed-test outputs with `cmake --build build/Release --target test-output-clean`; failed tests keep theirs.
+
+Run the full gate before a commit:
+
+```sh
+tests/run_coverage.sh build/Coverage
+tests/run_sanitizer.sh build/Sanitizer
+```
+
+Gate policy, coverage floors, sanitizer exemptions and reference details are in [Regression requirements](development/dev.md#regression-requirements).
+
+`tests/run_coverage.sh` deletes and reconfigures its build directory. On Linux it requires `gcovr` and `gcov` and writes text, HTML details, JSON summary and Cobertura XML reports under `build/Coverage/coverage`; override the tools with `GCOVR` and `GCOV`. On macOS it finds `llvm-cov` and `llvm-profdata` from the Command Line Tools with `xcrun` and writes `coverage.txt` and `coverage.json`; override their paths with `LLVM_COV` and `LLVM_PROFDATA`. Coverage defaults to 8 build jobs (`BUILD_JOBS`) and 8 test jobs (`TEST_JOBS`, with `JOBS` as a fallback); `MIN_LINE_COVERAGE`, `MIN_FILE_LINE_COVERAGE` and `MIN_BRANCH_COVERAGE` override the [documented floors](development/dev.md#regression-requirements). `MKL_DIR` and `GCTA_LEGACY_REFERENCE` are forwarded when set.
+
+`tests/run_sanitizer.sh` reconfigures and reuses its build directory. It runs the integration tests and every unit test except the [two documented exclusions](development/dev.md#regression-requirements) under AddressSanitizer and UndefinedBehaviorSanitizer, then selected leak-sensitive scenarios under LeakSanitizer on Linux. Apple Clang's runtime has no LeakSanitizer, so macOS runs those scenarios without leak checking. `JOBS` (default 4) sets build and test parallelism; `MKL_DIR`, `GCTA_LEGACY_REFERENCE` and `GCTA_REQUIRE_REFERENCE` are forwarded.
+
+`style.audit` registers only when `clang-format` and `ruff` are on `PATH`; configure with `-DGCTA_REQUIRE_STYLE_TOOLS=ON` to fail instead of skipping when either is missing.
+
+## Install
+
+CMake installs the runtime only; static archives stay build-only. Set `CMAKE_INSTALL_PREFIX` at configure time (for example, add `-DCMAKE_INSTALL_PREFIX="$HOME/.local"`), or choose the prefix at install time:
+
+```sh
+cmake --install build/Release                              # configured prefix
+cmake --install build/Release --prefix /opt/gcta           # override
+DESTDIR=/tmp/gcta-stage cmake --install build/Release      # stage configured prefix
+```
+
+On Unix the default prefix is `/usr/local`; `DESTDIR` stages the selected prefix under a package root. Linux and macOS also create an empty `lib` directory for packaging.
+
+On Linux the install RPATH contains `$ORIGIN/../lib` and the configured external link directories, including MKL, so external libraries must stay at those locations or be reachable through the system loader configuration. On macOS the executable links Homebrew dependencies by absolute path; `scripts/mac/build.sh` rewrites them for a package.
 
 ## macOS
 
-The build uses Apple Clang and OpenMP. Install the toolchain and the native dependencies with Homebrew, plus `dylibbundler` if you want to package a release. Keep the Homebrew Python: the BGEN drivers locate libzstd through ctypes, and an isolated venv on that interpreter installs the pinned style tools without replacing it. The configuration searches Homebrew `libomp` under `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp`; set `GCTA_LIBOMP_ROOT` to the prefix of another installation.
+The build uses Apple Clang and OpenMP. Install the toolchain and native dependencies with Homebrew:
 
 ```sh
 brew install cmake ninja libomp gsl
+```
+
+The configuration searches Homebrew `libomp` under `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp`; set `GCTA_LIBOMP_ROOT` to the prefix of another installation.
+
+Ordinary builds do not need `dylibbundler`; packaging with `scripts/mac/build.sh` does:
+
+```sh
+brew install dylibbundler
+```
+
+Keep the Homebrew Python: the BGEN drivers locate libzstd through ctypes, and an isolated venv on that interpreter installs the pinned style tools without replacing it. Use the same releases as CI (clang-format 23.1.5 and ruff 0.17.6):
+
+```sh
 python3 -m venv build/style-tools
 build/style-tools/bin/python -m pip install --upgrade pip
 build/style-tools/bin/python -m pip install 'clang-format==23.1.5' 'ruff==0.17.6'
 export PATH="$PWD/build/style-tools/bin:$PATH"
-export CPM_SOURCE_CACHE="$HOME/.cache/CPM"   # optional: reuse the CPM package cache
-cmake --preset release
-cmake --build build/Release -j8
-ctest --test-dir build/Release --output-on-failure -j8
+export CPM_SOURCE_CACHE="$HOME/.cache/CPM"  # optional: reuse the CPM package cache
 ```
 
-Regression status on macOS arm64 (Apple Clang 21):
-
-- The suite runs on macOS. BLAS-dependent scenarios read per-platform baselines from `tests/baselines/<sys.platform>/` and fall back to the shared baselines when no override exists, and a few unit assertions have Apple-specific forms. `cli.typed_*` differential scenarios skip the legacy side unless `GCTA_LEGACY_REFERENCE` names a reference binary. The test drivers and the benchmark pin the BLAS thread count with `MKL_NUM_THREADS` and, because Accelerate reads neither it nor `OMP_NUM_THREADS`, with `VECLIB_MAXIMUM_THREADS`.
-- Apple builds evaluate the folded operator's panel products through the linked GEMM backend (Accelerate); K23 in `docs/development/known_issues.md` records why the row keeps `HostFoldedBlas.cpp`. Non-Apple builds keep the original Eigen expressions.
-- Not available on macOS: the differential against the pinned Linux reference binary and the `analysis.he.perturbed` test. `style.audit` registers only when `clang-format` and `ruff` are on `PATH`: use the releases CI checks (clang-format 23.1.5 and ruff 0.17.6 from the `build/style-tools` venv), because the `clang-format` bundled with the Command Line Tools cannot read `.clang-format` and other releases may format differently. Configure with `-DGCTA_REQUIRE_STYLE_TOOLS=ON` to fail instead of skipping when they are missing.
+On macOS arm64 the differential against the pinned Linux reference binary and the `analysis.he.perturbed` test are unavailable. Use the `build/style-tools` versions for `style.audit`; the `clang-format` bundled with the Command Line Tools cannot read `.clang-format`, and other releases may format differently.
 
 `scripts/mac/build.sh` packages the release through the release preset: it stages the installation with `cmake --install --prefix`, so the build directory keeps the configuration the developer gave it, and bundles the runtime libraries with `dylibbundler`. It refuses to archive a package whose bundled libraries require a newer macOS than the executable's deployment target, because the linker only warns about such libraries; build the release package on the oldest supported macOS, or set `GCTA_PACKAGE_MIN_MACOS` to state a higher floor. The macOS CI job builds the package on `macos-15` for that reason.
 
 ## Windows
 
-Use the supplied toolchain file and apply the plink-ng patch in `third_party/` when required:
+Use the supplied toolchain file; when required for a local build, apply `third_party/plink_windows_clang.patch` under the [third-party policy](../AGENTS.md#third-party-policy).
 
 ```sh
 cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="cmake/win-toolchain.cmake" -DLLVM_ROOT="<your_llvm_path>" -DMKL_DIR="<your_mkl_cmake_path>" -G Ninja -B build/Release -S .
 cmake --build build/Release
 ```
-
-Windows and MinGW64 are not covered by the current Linux regression validation.

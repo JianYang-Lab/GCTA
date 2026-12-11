@@ -1,10 +1,11 @@
 # GCTA MCP Server
 
-Expose all GCTA functionality to AI tools (Claude, Codex, opencode, etc.) via the MCP (Model Context Protocol) protocol, enabling users to invoke various GCTA analysis functions through natural language conversations.
+Expose GCTA functionality to AI tools (Claude, Codex, opencode, etc.) via the MCP (Model Context Protocol) protocol, enabling users to invoke various GCTA analysis functions through natural language conversations.
 
-Every tool drives the GCTA command line (`gcta64 <command> [options]`). The
+Analysis tools run the GCTA command line (`gcta64 <command> [options]`); the
 retired raw-flag spelling (`gcta64 --bfile ... --make-grm ...`) is no longer
-accepted by the binary.
+accepted by the binary. `gcta_help`, `gcta_list_files` and `gcta_read_file` are
+local helpers, and `gcta_check` only runs `gcta64 --help`.
 
 ## Directory Structure and Defaults
 
@@ -26,8 +27,9 @@ A release package can instead keep `gcta` and `gcta-mcp/` in the same
 directory. In that layout, the defaults remain `../gcta` relative to
 `server.py` and the package root as the working directory.
 
-`GCTA_BINARY_PATH` and `GCTA_WORK_DIR` override both layouts. The server does
-not build GCTA; build `gcta64` first or point it at an existing binary.
+`GCTA_BINARY_PATH` and `GCTA_WORK_DIR` override the binary path and the
+working directory. The server does not build GCTA; build `gcta64` first or
+point it at an existing binary.
 
 ## Installation
 
@@ -56,7 +58,8 @@ command-line entry:
 build/Release/gcta64 --help
 ```
 
-The help output starts with `Usage: gcta64 <command> [options]`.
+The help output prints the version banner and then contains
+`Usage: gcta64 <command> [options]`.
 
 ### 3. Verify
 
@@ -124,31 +127,38 @@ Edit `~/.codex/config.json`:
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `GCTA_BINARY_PATH` | Path to the GCTA binary | `build/Release/gcta64` in the source tree; `../gcta` in a release package |
-| `GCTA_WORK_DIR` | Working directory (where input/output files reside) | Source or release package root |
+| `GCTA_WORK_DIR` | Working directory for analysis subprocesses, binary checks and test-data checks | Source or release package root |
 | `GCTA_TIMEOUT` | Execution timeout (seconds) | `3600` |
+
+Analysis tools run the binary with this directory as the working directory
+unless a tool's `work_dir` argument overrides it, so their relative input and
+output paths resolve from it. `gcta_list_files` and `gcta_read_file` are local
+helpers: they resolve relative paths from the MCP server process's current
+directory, not from `GCTA_WORK_DIR`.
 
 ## Command line
 
-Every tool translates its arguments into an argv list, for example:
+See the [CLI guide](../../docs/user/cli_guide.md) for invocation, `--config`,
+the command tree, shared options and legacy-flag migration, and
+[ADR 0003](../../docs/adr/0003-typed-cli-family-specifications.md) for the
+options, defaults and artifacts of every command.
 
-```bash
-gcta64 grm build --bfile test --out test_grm --threads 4
-gcta64 reml univariate --grm test_grm --pheno test.phen --out test_reml
-gcta64 mlma loco --bfile test --grm test_grm --pheno test.phen --out test_mlma
+`gcta_run` takes the arguments as one shell-quoted string; the dedicated
+analysis tools expose the common options directly. For example:
+
+```python
+gcta_run("grm pca 10 --grm test_grm --out test_pca")
 ```
-
-Run `gcta64 --help` for the command list and `gcta64 <command> --help` for the
-options of one command. `gcta_run` accepts exactly these arguments
-(shell quoting applies); the other tools expose the common subset directly.
 
 ## Tool List
 
-This MCP service provides 23 tools covering all major GCTA analysis functions:
+This MCP service provides 23 tools covering the major GCTA analysis functions and
+local file helpers:
 
 | Tool | Command | Function |
 |------|---------|----------|
-| `gcta_run` | any | Generic execution (arbitrary arguments) |
-| `gcta_help` | - | Get GCTA documentation |
+| `gcta_run` | any | Generic execution (arbitrary argument string) |
+| `gcta_help` | - | Local documentation by topic |
 | `gcta_check` | `gcta64 --help` | Check GCTA configuration and the command tree |
 | `gcta_make_grm` | `grm build` | Build GRM (Genetic Relationship Matrix) |
 | `gcta_reml` | `reml univariate` | REML analysis (estimate variance components/heritability) |
@@ -168,33 +178,24 @@ This MCP service provides 23 tools covering all major GCTA analysis functions:
 | `gcta_ld_pruning` | `ld prune` | LD pruning |
 | `gcta_ld_score` | `ld score` | LD score calculation |
 | `gcta_acat` | `acat` | ACAT gene-level test |
-| `gcta_list_files` | - | List files in working directory |
-| `gcta_read_file` | - | Read file contents |
+| `gcta_list_files` | - | Local file listing |
+| `gcta_read_file` | - | Local file reader |
 
 ## Usage Examples
 
-Once configured, you can use natural language requests in AI tools:
+Once configured, use natural language requests in AI tools:
 
 > "Build a GRM using the test dataset with output prefix test_grm"
 
-From the source root, the AI can call
-`gcta_make_grm(bfile="tests/data/gcta_legacy/test", out="test_grm")`, which
-runs `gcta64 grm build --bfile tests/data/gcta_legacy/test --out test_grm`.
+`gcta_make_grm(bfile="tests/data/gcta_legacy/test", out="test_grm")`
 
 > "Perform REML analysis on test_grm with phenotype file tests/data/gcta_legacy/test.phen"
 
-The AI will call
-`gcta_reml(grm="test_grm", pheno="tests/data/gcta_legacy/test.phen", out="test_reml")`,
-which runs `gcta64 reml univariate --grm test_grm --pheno ... --out test_reml`.
+`gcta_reml(grm="test_grm", pheno="tests/data/gcta_legacy/test.phen", out="test_reml")`
 
 > "Read the contents of test_reml.hsq"
 
-The AI will call `gcta_read_file(filepath="test_reml.hsq")`.
-
-> "Run a command the dedicated tools do not wrap"
-
-The AI will call `gcta_run` with arguments, for example
-`gcta_run("grm pca 10 --grm test_grm --out test_pca")`.
+`gcta_read_file(filepath="test_reml.hsq")`
 
 ## Technical Details
 
@@ -203,12 +204,11 @@ The AI will call `gcta_run` with arguments, for example
   dependencies, not by this MCP service.
 - The MCP service uses the Python `mcp` 1.x FastMCP API; both dependency
   files constrain the package to `mcp>=1.0.0,<2.0.0`.
-- Tools build a Python `list[str]` argv and pass it to `subprocess.run`
+- Analysis tools build a Python `list[str]` argv and pass it to `subprocess.run`
   without re-splitting, so paths with spaces stay intact. Only `gcta_run`
   splits its arbitrary argument string, using `shlex.split()`.
-- Relative input and output paths are resolved from `GCTA_WORK_DIR`.
-- `tests/regression/test_mcp_server.py` captures every tool's argv, checks it
-  against the command grammar (no retired raw flags), and runs
+- `tests/regression/test_mcp_server.py` captures the analysis tools' argv,
+  checks it against the command grammar (no retired raw flags), and runs
   representative tools against the built binary, so the server cannot quietly
   drift back to the retired CLI.
 - `pyproject.toml` exposes the same server through the `gcta-mcp` console

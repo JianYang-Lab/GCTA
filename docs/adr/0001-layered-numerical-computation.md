@@ -1,6 +1,6 @@
 # Layer the numerical core: CLI → Workflow → Analysis → Operator → Backend/Kernel
 
-The GCTA v2 rebuild must modernize numerical computation while keeping the typed CLI byte-identical to the pinned legacy reference binary. We place command execution and numerical work on a five-layer path — CLI → **Workflow** → **Analysis** → **Operator** → **Backend**/**Kernel** (see [Terminology](#terminology)) — with strict inward-only dependency direction for new code, and we port legacy code incrementally rather than rewriting it wholesale.
+The GCTA v2 rebuild must modernize numerical computation while keeping the typed CLI byte-identical to the pinned legacy reference binary. We place command execution and numerical work on a five-layer path — CLI → **Workflow** → **Analysis** → **Operator** → **Backend**/**Kernel** (see [Terminology](#terminology)) — with strict inward-only dependency direction for new layered numerical code, and we port legacy code incrementally rather than rewriting it wholesale.
 
 ## Terminology
 
@@ -52,11 +52,13 @@ These names are fixed so statistical methods and their numerical building blocks
 +------------------------------------------+
 ```
 
-Vertical arrows show the only permitted call direction; nothing in the numerical core calls upward. The horizontal arrow denotes data exchange with Workflow, not a numerical-core dependency. Data/I/O remains outside the numerical core, and Operators and Kernels see only in-memory numerical state.
+For new layered numerical code, the vertical arrows show the only permitted call direction; nothing in that new numerical core calls upward. The horizontal arrow denotes data exchange with Workflow, not a numerical-core dependency. Data/I/O remains outside the numerical core, and Operators and Kernels see only in-memory numerical state.
+
+The diagram and the inward-only rule describe the target layering for new numerical code, not every edge that exists in the current legacy tree. The tree still contains data<->analysis edges that the incremental port has not removed: `gcta_data` links `gcta_stat`, `analysis/grm/GRM.cpp` includes the `Geno`, `Marker` and `Pheno` data headers, and the legacy `GenotypeData`/`GenotypeGRM`/`GenotypeMKL`/`GenotypeSummary` sources under `src/data/individual` include analysis headers. Those edges are compatibility surface, and each port removes its own; they do not license new upward dependencies.
 
 ## Decisions
 
-- **Dependency direction**: new code calls only downward (CLI → Workflow → Analysis → Operator → Backend/Kernel). Nothing in the numerical core reaches upward into Workflow or Analysis.
+- **Dependency direction**: new layered numerical code calls only downward (CLI → Workflow → Analysis → Operator → Backend/Kernel). Nothing in that new numerical core reaches upward into Workflow or Analysis. The legacy data<->analysis edges listed above remain until their own port removes them; new code must not add more.
 - **Data and I/O live outside the numerical core**: genotype/phenotype file reading, output writing, and formatting belong to the data and command layers, so Operators and Kernels see only in-memory numerical state.
 - **Backend selection**: CPU is the default; CUDA is an optional Backend. There is no silent fallback — an Operator without a Kernel for the selected Backend fails explicitly. This record originally chose the backend at link time; [ADR 0002](0002-runtime-linalg-backend-dispatch.md) superseded that rule with runtime dispatch on `ExecutionContext`, so the two records are read together.
 - **Addressing**: the code targets LP64; public interfaces use 64-bit indices. Narrowing to a Backend's 32-bit API happens only through checked conversion with explicit chunking and loud errors, never silent truncation.

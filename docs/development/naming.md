@@ -2,57 +2,55 @@
 
 The project uses the STL/Boost spelling style: everything that names a value
 or a function is lower snake case, types are upper camel case, and macros and
-constants are upper case. The automatable rules are checked by
-`tests/audit_style.py` (`ctest -R style.audit`) and the root `.clang-tidy`.
-`AGENTS.md` is the short entry point for build, verification and the links to
-these pages.
+constants are upper case. The rules apply to new and renamed project-owned
+code. Third-party declarations and the legacy exceptions named below keep their
+existing spelling; a rename must leave behavior byte-identical.
 
-Project-owned identifiers follow this style. Third-party declarations and the
-explicit compatibility exceptions listed below keep their external names;
-every project rename must keep behavior byte-identical.
+`tests/audit_style.py` (`ctest -R style.audit`) checks the automatable subset
+described in [Where the rules live](#where-the-rules-live), and the root
+`.clang-tidy` provides the identifier checks for editors and reviewers.
 
 ## Rules
 
 | Object | Style | Examples |
 |---|---|---|
-| Functions, methods, free functions | `lower_snake_case` | `read_ld_target_snps`, `register_option`, `make_marker_x` |
+| Functions, methods, free functions | `lower_snake_case` | `read_ld_target_snps`, `make_marker_x` |
 | Variables and parameters | `lower_snake_case`, abbreviations lowercase too | `num_snps`, `ld_score`, `kept_id`, `ref_allele_file` |
 | Data members | `lower_snake_case_` with a trailing underscore | `sample_count_`, `window_size_` |
 | Local variables and parameters | never end with an underscore; the suffix belongs to data members | `sample_count`, not `sample_count_` |
 | Types (classes, structs, enums, `using` aliases) | `UpperCamelCase` | `GenotypeData`, `FastFAM`, `EigenVector` |
-| Enum constants | `UpperCamelCase`, distinct from upper-case macros | `OptionValueKind::Integer`, `Logger::Type::Info` |
+| Enum constants | `UpperCamelCase`, distinct from upper-case macros | `CojoAction::Select`, `Logger::Type::Info` |
 | Macros and `constexpr` constants | `UPPER_CASE` | `GCTA_VERSION`, `MARKERS_PER_BLOCK` |
 | Namespaces | lowercase | `cli`, `reml_analysis`, `genotype_matrix` |
 | Files that define a class | `UpperCamelCase`, matching the class | `GenotypeData.cpp`, `FastFAM.h` |
 | Function/macro-only headers under `infra/` | lowercase snake_case | `string_utils.h`, `numeric_backend.h` |
-| Header extensions | `.h` when a matching `.cpp` exists, `.hpp` for header-only headers | `file_utils.h`, `AsyncBuffer.hpp` |
+| Header extensions | `.h` for an interface, including when its implementation has another filename; `.hpp` for fully header-only or template definitions | `GenotypeData.h` (also completed by `GenotypeGRM.cpp`, `GenotypeMKL.cpp` and `GenotypeSummary.cpp`), `AsyncBuffer.hpp` |
 | C files, `main.cpp`, tests | lowercase; tests are `snake_case_test.cpp` | `main.cpp`, `reml_report_test.cpp` |
 | CMake module targets | `gcta_` + the architecture layer; analysis families are `gcta_analysis_<family>` | `gcta_infra`, `gcta_data`, `gcta_analysis_reml` |
 | CMake legacy per-source targets | the file stem, lowercased (the six preserved exceptions only) | `genotypedata`, `genotypesummary` |
 
 ### Meaning over brevity
 
-- `i`, `j`, `k` are used only as plain loop counters. No other single-letter
-  names, and no `temp`/`tmp` names.
-- Mathematical formula letters are not identifiers: keep the formula in a
-  comment and name the value by its role (`conditional_beta`, `joint_pval`,
-  `variance_genetic`, `grammar_gamma`).
+- `i`, `j`, `k` are plain loop counters only. New code adds no other
+  single-letter names and no `temp`/`tmp`; the style audit rejects tracked
+  occurrences.
+- Formula letters are not identifiers: keep the formula in a comment and name
+  the value by role (`conditional_beta`, `joint_pval`, `variance_genetic`).
 - Do not use `using namespace` or `using std::`/`using Eigen::`/`using boost::`
   declarations; write `std::string`, `Eigen::MatrixXd` and so on.
-- Loop indices are `std::size_t` when they only address standard containers and
-  `Eigen::Index` when a bound comes from Eigen; otherwise keep `int` and compare
-  it against a named count hoisted before the loop
-  (`const int num_values = static_cast<int>(values.size());`), never a cast
-  inside a loop condition and never an `int` compared with `.size()` directly.
+- Loop indices: `std::size_t` for standard containers, `Eigen::Index` for Eigen
+  bounds, otherwise `int` against a named hoisted count, never a cast in the loop
+  condition and never `int` against `.size()`.
 - Names that are already meaningful are not restyled merely for symmetry.
 
 ## Approved abbreviations
 
-Use exactly one spelling per concept. Short words (`size`, `count`, `value`,
-`mean`, `name`, `index`) stay whole words; abbreviations are for long or
-domain-specific terms.
+For new and renamed code, use one spelling per concept; short words (`size`,
+`count`, `value`, `mean`, `name`, `index`) stay whole. Existing legacy spelling
+(`p_value`, `h2`) remains until that path is replaced; no bulk rename for
+symmetry.
 
-| Concept | Use | Do not use |
+| Concept | Use in new code | Avoid in new code |
 |---|---|---|
 | number of X | `num_xxx` (`num_snps`, `num_indi`) | `n_xxx`, `count_of_xxx` |
 | counter or accumulated count | `cnt` (`snp_cnt`) | `ct`, `counter` |
@@ -80,19 +78,18 @@ this list.
 
 ## Where the rules live
 
-- `AGENTS.md`: the entry point (build, gates, and the links to these pages).
-- `docs/development/dev.md`: module boundaries and verification requirements.
-- `docs/development/known_issues.md`: preserved legacy quirks that are not
-  subject to these rules.
-- `tests/audit_style.py`: the automated checks (naming, member suffix,
-  loop-condition casts, include groups, `#pragma once`, OpenMP alignment,
-  filename rules).
-- The same rules are available to clang-tidy and clangd through the root
-  `.clang-tidy` (`readability-identifier-naming`): verify a translation unit
-  with `clang-tidy -p build/Release <file.cpp>`; it must report no naming
-  findings. The configuration excludes third-party headers and preserves the
-  legacy `Logger::Log`/`Logger::GetLogger` API, the architecture-detecting
-  `GCTA_ARCH_*`/`GCTA_CPU_*` macros and the ABI interposition symbol in
-  `tests/random_device_determinism.cpp`.
+- `tests/audit_style.py`: automated formatting/lint, include groups,
+  `#pragma once`, OpenMP alignment, temporary-name and declaration checks,
+  file names, and the platform-macro rule. It does not enforce the full case
+  table above.
+- The root `.clang-tidy` (`readability-identifier-naming`) is the editor and
+  reviewer check for namespaces, types, functions, enum constants, locals,
+  parameters, data-member case and the trailing underscore. It excludes
+  third-party headers and preserves the legacy `Logger::Log`/`Logger::GetLogger`
+  API, the architecture-detecting `GCTA_ARCH_*`/`GCTA_CPU_*` macros and the ABI
+  interposition symbol in `tests/random_device_determinism.cpp`. Verify a
+  translation unit with `clang-tidy -p build/Release <file.cpp>`; it must report
+  no naming findings. It does not check file names or include order, so the
+  two checks are complementary rather than identical.
 - Python files follow the same snake_case convention, formatted and linted by
   `ruff` with the root `ruff.toml`.
