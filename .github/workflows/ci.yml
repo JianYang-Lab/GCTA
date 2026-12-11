@@ -160,10 +160,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-14 is the deployment target of CMakeLists.txt: its Homebrew
-        # libraries load on every supported macOS, so the release package is
-        # built there. The newest image covers the current Apple Clang.
-        image: [macos-14, macos-latest]
+        # macos-15 is the deployment target of CMakeLists.txt: the Homebrew
+        # bottles of its libraries carry the same 15.0 floor, so the release
+        # package is built there. The newest image covers the current Apple
+        # Clang.
+        image: [macos-15, macos-latest]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -189,10 +190,10 @@ jobs:
       - name: Package
         # Built on the oldest supported image only: its Homebrew libraries
         # satisfy the version floor that scripts/mac/build.sh checks.
-        if: matrix.image == 'macos-14'
+        if: matrix.image == 'macos-15'
         run: scripts/mac/build.sh
       - name: Upload package
-        if: matrix.image == 'macos-14'
+        if: matrix.image == 'macos-15'
         uses: actions/upload-artifact@v4
         with:
           name: gcta64-macos-arm64

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-# macOS 14 is the oldest system the macOS package supports, and the compiler
+# macOS 15 is the oldest system the macOS package supports, and the compiler
 # enforces that floor: it rejects any API newer than the target, which is how
 # infra::parse_double came to replace the floating-point std::from_chars that
 # libc++ provides from macOS 26 on. Without a deployment target a build takes
@@ -8,7 +8,7 @@ cmake_minimum_required(VERSION 3.16)
 # to an older macOS. An explicit -DCMAKE_OSX_DEPLOYMENT_TARGET still wins;
 # other platforms ignore the variable.
 if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 15.0)
 endif()
 
 project(GCTA2 LANGUAGES C CXX)

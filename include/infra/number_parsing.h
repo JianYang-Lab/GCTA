@@ -26,7 +26,7 @@ namespace infra {
 // nor an underflow to zero is; otherwise it returns false and leaves value
 // unchanged. The NaN and infinity spellings do parse, so a caller that needs a
 // finite number checks for one. libc++ provides the floating-point
-// std::from_chars only from macOS 26 on while the project supports macOS 14.
+// std::from_chars only from macOS 26 on while the project supports macOS 15.
 // Implemented per operating system in src/infra/os/<os>/number_parsing.cpp.
 bool parse_double(const char* first, const char* last, double& value);
 
