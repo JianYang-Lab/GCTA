@@ -64,7 +64,7 @@ or run result. Valid commands prepare the log, thread count and numeric backend,
 then use the shared option and loader code in `NextOptions.cpp`,
 `SharedLoader.cpp` and `CliRuntime.cpp` before calling the owning analysis or
 workflow. The contract of every family (inputs, options, artifacts, exit
-codes and test anchors) is in the [typed CLI family specifications](cli_specs.md).
+codes and test anchors) is in the [typed CLI family specifications](../adr/0003-typed-cli-family-specifications.md).
 A new command or option must be wired through its family parser and
 runner, with focused parser tests, the applicable regression or capability
 ledger coverage, and an update of its section there.

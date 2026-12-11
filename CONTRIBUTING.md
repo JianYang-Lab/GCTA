@@ -5,12 +5,11 @@
 Read [`AGENTS.md`](AGENTS.md), [`docs/development/dev.md`](docs/development/dev.md)
 and [`docs/development/naming.md`](docs/development/naming.md). They define the
 build graph, the typed command architecture, the verification gates, and the
-identifier and file rules. [`docs/README.md`](docs/README.md) indexes all
-documentation.
+identifier and file rules.
 
 ## Build prerequisites
 
-The full list is in [`docs/build/build.md`](docs/build/build.md). In short:
+The full list is in [`docs/build.md`](docs/build.md). In short:
 
 - CMake 3.16+ for a manual configure, or 3.21+ for `cmake --preset`.
 - Ninja and a C++17 compiler (GCC 7.0+ or Clang 8.0+).
@@ -106,7 +105,7 @@ require separate validation.
 - In the pull request, state what changed, why, which commands ran, and the
   result. Call out anything that could not be verified and why.
 - Update the family's section in
-  [`docs/development/cli_specs.md`](docs/development/cli_specs.md) when a
-  typed command or option changes, and update
+  [`docs/adr/0003-typed-cli-family-specifications.md`](docs/adr/0003-typed-cli-family-specifications.md)
+  when a typed command or option changes, and update
   [`docs/development/known_issues.md`](docs/development/known_issues.md) when a
   documented defect is fixed or a preserved quirk is intentionally changed.

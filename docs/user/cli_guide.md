@@ -1,10 +1,10 @@
-# Typed CLI guide
+# CLI guide
 
-This is the user-facing entry point for the typed `gcta64` command line. Every
+This is the user-facing entry point for the `gcta64` command line. Every
 analysis is selected by a command (and usually a subcommand) instead of a raw
 `--flag` trigger. The raw flag interface has been removed from the binary; the
 pinned legacy reference binary is kept only for differential verification of
-the typed commands.
+the current commands.
 
 ## Invocation
 
@@ -151,12 +151,12 @@ The family parsers reuse the slices in `src/cli/NextOptions.cpp` and
   inverted with LU on the CPU, with a warning in the log for each such
   inversion.
 
-## Legacy flag to typed command
+## Legacy flags to commands
 
 The table maps the commonly used retired flags. The pinned legacy reference
-binary accepts the left column; the typed binary accepts the right column.
+binary accepts the left column; the current binary accepts the right column.
 
-| Legacy flag | Typed command / option |
+| Legacy flag | Command / option |
 |---|---|
 | `--make-grm` | `grm build` (legacy workflow) or `grm build --part 1 1` (the reference's v2 full-sample path) |
 | `--make-grm-v1`, `--make-grm-bin` | `grm build` |
@@ -243,9 +243,9 @@ binary accepts the left column; the typed binary accepts the right column.
 | `--out <prefix>` | `--out <prefix>` (required) |
 
 `--fastGWA` and `--fastGWA-gram` were obsolete errors in the reference parser
-and have no typed command. `--reml-bendV`, `--cojo-actual-geno`, `--ld-step`,
-`--bfile2`, `--ssq` and `--dosage` were no-ops or dead entries in the retired
-parser and are not carried over.
+and have no corresponding command. `--reml-bendV`, `--cojo-actual-geno`,
+`--ld-step`, `--bfile2`, `--ssq` and `--dosage` were no-ops or dead entries in
+the retired parser and are not carried over.
 
 ## Behavior notes
 
@@ -265,9 +265,9 @@ parser and are not carried over.
   errors in that run. `reml bivariate` requires a GRM.
 - `--maf` is in `[0, 0.5]`; `--max-maf` is finite and in `(0, 0.5]` on every
   family that accepts both, and `--maf` may not exceed `--max-maf`.
-- The [typed CLI family specifications](../development/cli_specs.md) are the
-  complete per-command reference for options, defaults, artifacts and error
-  contracts.
+- The [CLI family specifications](../adr/0003-typed-cli-family-specifications.md)
+  are the complete per-command reference for options, defaults, artifacts and
+  error contracts.
 
 ## Examples
 

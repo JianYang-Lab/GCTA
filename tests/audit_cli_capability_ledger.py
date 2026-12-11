@@ -2,9 +2,9 @@
 """Audit the new-CLI capability ledger for every CLI action family.
 
 The ledger (tests/cli_capability_ledger.json) is the machine-readable companion
-of the family specification docs/development/cli_specs.md, which several
-families may share: every entry under `families` declares its commands, the
-mapping of its legacy flags, the shared option slice, the key legacy
+of the family specification docs/adr/0003-typed-cli-family-specifications.md,
+which several families may share: every entry under `families` declares its
+commands, the mapping of its legacy flags, the shared option slice, the key legacy
 interactions, and the existing oracle ctests that pin the underlying behavior,
 plus the audit metadata (command root, legacy flag expectations, required
 interactions) that keeps this auditor family-agnostic. A command may override

@@ -16,11 +16,9 @@ instructions, naming rules, or API inventories into this file.
 2. Before changing code, read the [naming conventions](../../../docs/development/naming.md)
    and [known issues](../../../docs/development/known_issues.md).
 3. For a typed-command change, also read the family's section of the
-   [typed CLI family specifications](../../../docs/development/cli_specs.md).
+   [typed CLI family specifications](../../../docs/adr/0003-typed-cli-family-specifications.md).
    Check the specification against current source and tests; report any conflict
    instead of silently choosing between them.
-
-The [documentation index](../../../docs/README.md) lists every page.
 
 ## Task map
 

@@ -1,8 +1,8 @@
 # Typed CLI family specifications
 
-**Status: implemented.** Every command in this file is a typed `gcta64` entry; the raw `--flag` interface has been removed from the binary. The pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`, see [Differential reference binary](dev.md#differential-reference-binary)) keeps the retired spellings only as the historical oracle of the differential tests. Typed runs reproduce the reference's primary artifacts byte for byte and change no scientific behavior: each command maps onto the options of the existing workflow or module under new names.
+**Status: implemented.** Every command in this file is a typed `gcta64` entry; the raw `--flag` interface has been removed from the binary. The pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`, see [Differential reference binary](../development/dev.md#differential-reference-binary)) keeps the retired spellings only as the historical oracle of the differential tests. Typed runs reproduce the reference's primary artifacts byte for byte and change no scientific behavior: each command maps onto the options of the existing workflow or module under new names.
 
-The machine-readable companion is `tests/cli_capability_ledger.json`, with one entry per ledger family named in the headings (commands, option ranges and defaults, the complete legacy-flag mapping, legacy interactions and ctest anchors). `tests/audit_cli_capability_ledger.py` (`ctest -R cli.capability_ledger.audit`) audits it and requires every command spelling of a family to appear here. The user-facing command tree and legacy-flag migration table are in the [typed CLI guide](../user/cli_guide.md); the "Legacy mapping" lines below summarize the retired triggers and modifiers of each family, and the ledger holds the complete mapping.
+The machine-readable companion is `tests/cli_capability_ledger.json`, with one entry per ledger family named in the headings (commands, option ranges and defaults, the complete legacy-flag mapping, legacy interactions and ctest anchors). `tests/audit_cli_capability_ledger.py` (`ctest -R cli.capability_ledger.audit`) audits it and requires every command spelling of a family to appear here. The user-facing command tree and legacy-flag migration table are in the [CLI guide](../user/cli_guide.md); the "Legacy mapping" lines below summarize the retired triggers and modifiers of each family, and the ledger holds the complete mapping.
 
 ## Run contract
 
@@ -234,7 +234,7 @@ Legacy mapping, v2: `--make-grm-part` → `--part`; `--make-grm-d-part` → `--p
 
 Legacy mapping, input operations: `--grm[-bin]`/`--mgrm[-bin]` → `--grm`/`--mgrm`; `--grm-gz`/`--mgrm-gz` → `--input-format gz`; `--grm-cutoff-v1` → `--grm-cutoff`; `--grm-align` → `grm align`; `--pca` → `grm pca`; `--make-bK` and `--save-ram` → the dense `prune-big-k --threshold`; `--grm-singleton <x>` → `grm singleton <x>`; `--cutoff-detail`, `--unify-grm` and `--subtract-grm` keep their roles on `cutoff`, `unify` and `subtract`.
 
-Tests: `cli.grm_cli`, `cli.grm_input_cli`, `cli.typed_grm.artifacts`, `cli.typed_grm.errors`, `cli.typed_grm.operations`, `cli.typed_grm.operation_errors`, `cli.typed_grm.v2_artifacts`, `cli.typed_grm.v2_errors`. Oracles: `grm.standard`, `grm.weighted`, `grm.missing`, `grm.threads`, `grm.xchr`, `grm.dominance`, `grm.subpopulation`, `grm.keep_remove`, `grm.partitions`, `grm.sparse`, `grm.prune_value`, `grm.cutoff_without_counts`, `analysis.grm_matrix.*`, `analysis.pca_oracle`, `workflow.fst`, `format.mbfile`, `error.grm_partitions`, `cli.v2_flags.partitions`, `cli.typed_entry.contract`. The PGEN X-chromosome construction drifted scientifically between HEAD and the pinned reference (K22 in [Known issues](known_issues.md)); the PGEN X row of `cli.typed_grm.v2_artifacts` is pinned by the independent numerical oracle, not by a byte comparison.
+Tests: `cli.grm_cli`, `cli.grm_input_cli`, `cli.typed_grm.artifacts`, `cli.typed_grm.errors`, `cli.typed_grm.operations`, `cli.typed_grm.operation_errors`, `cli.typed_grm.v2_artifacts`, `cli.typed_grm.v2_errors`. Oracles: `grm.standard`, `grm.weighted`, `grm.missing`, `grm.threads`, `grm.xchr`, `grm.dominance`, `grm.subpopulation`, `grm.keep_remove`, `grm.partitions`, `grm.sparse`, `grm.prune_value`, `grm.cutoff_without_counts`, `analysis.grm_matrix.*`, `analysis.pca_oracle`, `workflow.fst`, `format.mbfile`, `error.grm_partitions`, `cli.v2_flags.partitions`, `cli.typed_entry.contract`. The PGEN X-chromosome construction drifted scientifically between HEAD and the pinned reference (K22 in [Known issues](../development/known_issues.md)); the PGEN X row of `cli.typed_grm.v2_artifacts` is pinned by the independent numerical oracle, not by a byte comparison.
 
 ## REML (`reml_univariate`, `reml_bivariate`)
 
@@ -308,7 +308,7 @@ Input: exactly one of `--grm`/`--mgrm`, read as binary GRM streams only: there i
 
 - Not offered: the GRM manipulation options, `--qcovar`/`--covar`, `--prevalence` and every REML or MLMA spelling; all are unknown options.
 - Legacy mapping: `--HEreg` → `he univariate`; `--HEreg-bivar [t1 t2]` → `he bivariate [t1 t2]`; `--grm-bin`/`--mgrm-bin` merge into `--grm`/`--mgrm`.
-- Preserved: the bivariate cross-trait diagonal correction compares list positions, not GRM individuals (K9 in [Known issues](known_issues.md)), and a `--mgrm` list whose GRMs disagree on sample count is still a runtime error with exit 1.
+- Preserved: the bivariate cross-trait diagonal correction compares list positions, not GRM individuals (K9 in [Known issues](../development/known_issues.md)), and a `--mgrm` list whose GRMs disagree on sample count is still a runtime error with exit 1.
 
 Artifacts: `<out>.HEreg` every run, the HE-CP and HE-SD proportion table for the univariate and the HE-CP cross-trait table for the bivariate run.
 
@@ -392,7 +392,7 @@ Reader options: the shared filters, `--maf` (default 0) and `--max-maf` (default
 - `load-model` rejects the phenotype, covariate, sparse-GRM, analysis-mode, variance and inverse controls the model already embeds; `--model-only` cannot be combined with model loading.
 - Explicit `--maf 0` or `--geno 0` has the legacy side effect of enabling `--nofilter`; an unset zero default does not.
 - `--envir` is rejected on `exact` and `binary`; the exact-plus-environment combination crashed the reference's association kernel.
-- The GLMM burden second step is valid and byte-reproduced. Burden over an LR, MLM or exact model crashes inside the reference, so the typed command reports a clean runtime error instead (K21 in [Known issues](known_issues.md)).
+- The GLMM burden second step is valid and byte-reproduced. Burden over an LR, MLM or exact model crashes inside the reference, so the typed command reports a clean runtime error instead (K21 in [Known issues](../development/known_issues.md)).
 - `--fastGWA` and `--fastGWA-gram` were obsolete errors in the reference and have no typed command. `--no-marker`, `--gwa-no-constrain` and `--dosage` were legacy no-ops and are omitted. The seven legacy inverse spellings (`--ldlt`, `--llt`, `--cg`, `--pardiso`, `--tcg`, `--lscg`, `--inv-t1`) merge into `--inverse`; `--save-fastGWA-mlm-residual` becomes `--save-residual` and `--noSandwich` becomes `--no-sandwich`.
 
 Artifacts, with `<out>` the `--out` prefix:

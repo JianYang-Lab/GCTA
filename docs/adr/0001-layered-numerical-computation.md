@@ -1,6 +1,58 @@
 # Layer the numerical core: CLI → Workflow → Analysis → Operator → Backend/Kernel
 
-The GCTA v2 rebuild must modernize numerical computation while keeping the typed CLI byte-identical to the pinned legacy reference binary. We place command execution and numerical work on a five-layer path — CLI → **Workflow** → **Analysis** → **Operator** → **Backend**/**Kernel** (see `GLOSSARY.md`) — with strict inward-only dependency direction for new code, and we port legacy code incrementally rather than rewriting it wholesale.
+The GCTA v2 rebuild must modernize numerical computation while keeping the typed CLI byte-identical to the pinned legacy reference binary. We place command execution and numerical work on a five-layer path — CLI → **Workflow** → **Analysis** → **Operator** → **Backend**/**Kernel** (see [Terminology](#terminology)) — with strict inward-only dependency direction for new code, and we port legacy code incrementally rather than rewriting it wholesale.
+
+## Terminology
+
+These names are fixed so statistical methods and their numerical building blocks are never conflated; use them in code, reviews and documentation, and avoid the listed synonyms.
+
+- **Workflow**: orchestration of one CLI command: it brings together the data, an **Analysis**, and the output. _Avoid_: pipeline, driver, runner, main flow.
+- **Analysis**: a statistical method and its control flow (for example REML or GRM construction), expressed as a sequence of **Operators**. _Avoid_: module, routine, method, estimator.
+- **Legacy Path**: behavior pinned byte-identical to the reference CLI; it exists only until the corresponding **Workflow** or **Analysis** is replaced and verified against it. _Avoid_: old code, compat mode, v1 code.
+- **Operator**: a backend-neutral numerical operation, including coarse solvers such as eigen-decomposition; it knows nothing about the platform that runs it. _Avoid_: op, primitive, math routine.
+- **Backend**: a platform implementation family (CPU, CUDA) that supplies a **Kernel** for each **Operator** it supports. _Avoid_: provider, device, implementation.
+- **Kernel**: the concrete implementation of one **Operator** within one **Backend**. The word is reserved for this role; a statistical routine is an **Analysis**, never a kernel. _Avoid_: using kernel loosely for statistical routines, solver, impl.
+
+## Layering overview
+
+```text
++------------------------------------------+
+| CLI                                      |
+| Routers, parsers, runtime setup          |
++---------------------+--------------------+
+                      |
+                      v
++------------------------------------------+    +--------------------------+
+| Workflow                                 |<-->| Data / I/O               |
+| One command: data + Analysis + output    |    | Readers, writers, output |
++---------------------+--------------------+    +--------------------------+
+                      |
+                      v
++------------------------------------------+
+| Analysis                                 |
+| REML, GRM, association methods           |
++---------------------+--------------------+
+                      |
+                      v
++------------------------------------------+
+| Operator                                 |
+| GEMM, SYRK, eigendecomposition, solvers  |
++---------------------+--------------------+
+                      |
+                      v
++------------------------------------------+
+| Backend                                  |
+| CPU (default) / CUDA (optional)          |
++---------------------+--------------------+
+                      |
+                      v
++------------------------------------------+
+| Kernel                                   |
+| Concrete Operator implementation         |
++------------------------------------------+
+```
+
+Vertical arrows show the only permitted call direction; nothing in the numerical core calls upward. The horizontal arrow denotes data exchange with Workflow, not a numerical-core dependency. Data/I/O remains outside the numerical core, and Operators and Kernels see only in-memory numerical state.
 
 ## Decisions
 

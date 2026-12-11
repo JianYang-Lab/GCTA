@@ -2,7 +2,7 @@
   "schema_version": 2,
   "families": {
     "cojo": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "cojo",
       "implementation_tests": [
@@ -848,7 +848,7 @@
       ]
     },
     "data": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "data",
       "implementation_tests": [
@@ -2149,7 +2149,7 @@
       ]
     },
     "grm_build": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "grm",
       "implementation_tests": [
@@ -2159,7 +2159,7 @@
       ],
       "notes": [
         "Second slice of the CLI redesign: only the core GRM construction action is implemented, as `gcta64 grm build ...`, the top-level entry since the Phase-1 entry switch; the raw flag interface has been removed from the binary (the pinned legacy reference binary retains the retired spellings only as the historical oracle of the typed differential tests), and the v2 GRM path stays untouched and byte-identical to the reference binary.",
-        "Core GRM input, manipulation, merge/subtract/unify and PCA operations are implemented by the separate grm_input family. The v2 partition and sparse-construction capabilities, deferred when this slice shipped, are now implemented by the separate grm_v2 family (docs/development/cli_specs.md, GRM section); REML/MLMA and the post-migration subcommand spelling are independent families.",
+        "Core GRM input, manipulation, merge/subtract/unify and PCA operations are implemented by the separate grm_input family. The v2 partition and sparse-construction capabilities, deferred when this slice shipped, are now implemented by the separate grm_v2 family (docs/adr/0003-typed-cli-family-specifications.md, GRM section); REML/MLMA and the post-migration subcommand spelling are independent families.",
         "The bare --make-grm trigger is dual-registered as a v2 flag and dispatches to the separate v2 BLAS implementation, so the byte oracle of this family uses the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the ledger still records the bare trigger as the primary alias.",
         "Every capability maps onto the existing GRMConstructionWorkflow::Options fields and the shared GenotypeData constructor; no analysis-layer CLI types are added.",
         "--dominance also modifies other legacy analyses (for example LD); only its GRM construction role is mapped here.",
@@ -2646,7 +2646,7 @@
       ]
     },
     "grm_input": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "grm",
       "implementation_tests": [
@@ -2658,7 +2658,7 @@
         "Core GRM input operations under the typed top-level entry; the raw flag interface has been removed from the binary (the pinned legacy reference binary retains the retired spellings only as the historical oracle of the typed differential tests) and v2 dispatch is unchanged.",
         "The typed runners call existing workflows/modules directly and never construct canonical legacy argv.",
         "v2-only --grm-singleton/--cutoff-detail/--unify-grm/--subtract-grm are specified but are not legacy-parser inventory entries, so they are not falsely listed in legacy_flags.",
-        "Partitions, dominance-part, xchr-part, sparse-cutoff and the v2 sparse/custom-value big-K were deferred here; they are implemented by the separate grm_v2 family (docs/development/cli_specs.md, GRM section) and stay out of this family's command surface and legacy flag ownership."
+        "Partitions, dominance-part, xchr-part, sparse-cutoff and the v2 sparse/custom-value big-K were deferred here; they are implemented by the separate grm_v2 family (docs/adr/0003-typed-cli-family-specifications.md, GRM section) and stay out of this family's command surface and legacy flag ownership."
       ],
       "input_rule": {
         "exactly_one": [
@@ -3495,7 +3495,7 @@
         {
           "id": "v2-deferred",
           "legacy": "partitions/dominance-part/xchr-part/sparse-cutoff use the distinct v2 BLAS construction module and static configuration",
-          "resolution": "not exposed by this family; the grm_v2 family (docs/development/cli_specs.md, GRM section) now implements them as gcta64 grm build --part/--sparse-cutoff and gcta64 grm prune-big-k --sparse/--set-value, with its own 1/4-thread v2 differentials",
+          "resolution": "not exposed by this family; the grm_v2 family (docs/adr/0003-typed-cli-family-specifications.md, GRM section) now implements them as gcta64 grm build --part/--sparse-cutoff and gcta64 grm prune-big-k --sparse/--set-value, with its own 1/4-thread v2 differentials",
           "oracle_tests": [
             "cli.v2_flags.partitions"
           ],
@@ -3514,7 +3514,7 @@
       ]
     },
     "grm_v2": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "grm",
       "implementation_tests": [
@@ -3527,7 +3527,7 @@
         "Latest slice of the CLI redesign: the v2 BLAS construction and big-K pruner capabilities that grm_build and grm_input deferred are implemented, as `gcta64 grm build --part/--sparse-cutoff ...` and `gcta64 grm prune-big-k --sparse/--set-value ...`.",
         "Both commands keep their previous default dispatch: build still runs GRMConstructionWorkflow without a v2 dispatcher, and prune-big-k still runs the dense legacy workflow without --sparse/--set-value; the raw flag interface has been removed from the binary, and the pinned legacy reference binary retains the retired spellings only as the historical oracle of the typed differential tests.",
         "The runner drives GRM::process_construction/GRM::process_big_k through the typed ConstructionOptions/BigKOptions without canonical legacy argv; the .part_<total>_<index> output suffix is appended to the runtime prefix before the logger opens, matching the legacy register_option behavior.",
-        "--geno is a v2-parser-only inventory spelling and is specified in the GRM section of docs/development/cli_specs.md instead of the legacy ledger, like the other v2-only spellings; --dc stays owned by grm_input (write role) and its construction X role is exposed as the distinct --xchr-dc.",
+        "--geno is a v2-parser-only inventory spelling and is specified in the GRM section of docs/adr/0003-typed-cli-family-specifications.md instead of the legacy ledger, like the other v2-only spellings; --dc stays owned by grm_input (write role) and its construction X role is exposed as the distinct --xchr-dc.",
         "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is claimed by two families."
       ],
       "input_rule": {
@@ -4151,7 +4151,7 @@
       ]
     },
     "reml_univariate": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "reml",
       "implementation_tests": [
@@ -4934,7 +4934,7 @@
       ]
     },
     "reml_bivariate": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "reml",
       "implementation_tests": [
@@ -5535,7 +5535,7 @@
       ]
     },
     "he": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "he",
       "implementation_tests": [
@@ -5776,7 +5776,7 @@
       ]
     },
     "mlma": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "mlma",
       "implementation_tests": [
@@ -6727,7 +6727,7 @@
       ]
     },
     "population_pc": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "population",
       "implementation_tests": [
@@ -7407,7 +7407,7 @@
       ]
     },
     "bat": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "bat",
       "implementation_tests": [
@@ -8266,7 +8266,7 @@
       ]
     },
     "acat": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "acat",
       "implementation_tests": [
@@ -8432,7 +8432,7 @@
       ]
     },
     "ld": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "ld",
       "implementation_tests": [
@@ -9441,7 +9441,7 @@
       ]
     },
     "blup_snp": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "blup-snp",
       "implementation_tests": [
@@ -9687,7 +9687,7 @@
       ]
     },
     "simulation": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "simu",
       "implementation_tests": [
@@ -10164,7 +10164,7 @@
       ]
     },
     "hapmap_distance": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "hapmap-distance",
       "implementation_tests": [
@@ -10260,7 +10260,7 @@
       ]
     },
     "mr": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "gsmr",
       "implementation_tests": [
@@ -10845,7 +10845,7 @@
       ]
     },
     "erm": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "erm",
       "implementation_tests": [
@@ -10994,7 +10994,7 @@
       ]
     },
     "fastgwa": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "fastgwa",
       "implementation_tests": [
@@ -12558,7 +12558,7 @@
       ]
     },
     "ecojo": {
-      "spec": "docs/development/cli_specs.md",
+      "spec": "docs/adr/0003-typed-cli-family-specifications.md",
       "status": "implemented",
       "command_root": "ecojo",
       "implementation_tests": [

@@ -11,6 +11,6 @@ Never touch `third_party/` or `cmake/CPM.cmake`. The one exception is a local Wi
 
 Rules and layout: `docs/development/naming.md` and `docs/development/dev.md`.
 Known issues and preserved legacy quirks: `docs/development/known_issues.md`.
-Typed CLI contracts: `docs/development/cli_specs.md`; update the family's section when a command or option changes. `docs/README.md` indexes all documentation.
+Typed CLI contracts: `docs/adr/0003-typed-cli-family-specifications.md`; update the family's section when a command or option changes.
 Agent skill: `.opencode/skills/gcta-development/SKILL.md`.
 Format with clang-format for C/C++ and ruff for Python; `ctest -R style.audit` enforces the rules.

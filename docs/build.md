@@ -17,9 +17,9 @@ Initialize the plink-ng submodule before configuring:
 git submodule update --init
 ```
 
-CPM fetches Eigen 3.4.0, Boost 1.86.0, CLI11 2.7.2, fmt 11.2.0, spdlog 1.15.3, the zlib 1.3.1 headers, zstr 1.2.0, zstd 1.5.6, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time (see the README for why). Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a build backend. On macOS the build uses Apple's Accelerate framework.
+CPM fetches Eigen 3.4.0, Boost 1.86.0, CLI11 2.7.2, fmt 11.2.0, spdlog 1.15.3, the zlib 1.3.1 headers, zstr 1.2.0, zstd 1.5.6, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time instead of the fetched copy, because deflate output differs between zlib implementations and gzip artifacts must stay byte-identical to the differential reference. Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a build backend. On macOS the build uses Apple's Accelerate framework.
 
-The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation.
+The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation. The build writes the executable to `build/Release/gcta64`.
 
 ## Linux
 
@@ -31,7 +31,7 @@ cmake -DCMAKE_BUILD_TYPE=Release -DMKL_DIR="<your_mkl_cmake_path>" -G Ninja -B b
 cmake --build build/Release
 ```
 
-Run the regression tests:
+Regression tests build by default (`GCTA_BUILD_TESTING=ON`). The suite combines C++ unit tests, Python regression scenarios with independent numerical oracles, format and error paths, 1/4-thread comparisons, and audits (CLI ledger, coding style). Run it with:
 
 ```sh
 ctest --test-dir build/Release --output-on-failure -j 4
@@ -39,7 +39,7 @@ ctest --test-dir build/Release --output-on-failure -j 4
 
 Configure with `-DGCTA_ENABLE_CUDA=ON` (Linux/Windows with the CUDA Toolkit, `cuBLAS` and `cuSOLVER`) to compile the optional GPU backend for `gcta::linalg` (selectable at run time with `--device cuda`, e.g. on `gcta64 grm build`). The default remains `GCTA_ENABLE_CUDA=OFF` with zero CUDA dependencies; macOS rejects `GCTA_ENABLE_CUDA=ON` at configure time. CI compiles this configuration in a CUDA container on every push to `main` or `dev` and on every pull request; that runner has no GPU, so `linalg.cuda.operators` reports a skip there.
 
-Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to also register the differential tests against a reference binary. Two further gates exist: `tests/run_coverage.sh` (coverage with per-file and branch floors; GCC with `gcovr` and `gcov` on Linux, Apple Clang with the `llvm-profdata` and `llvm-cov` of the Command Line Tools on macOS) and `tests/run_sanitizer.sh` (AddressSanitizer and UndefinedBehaviorSanitizer over the integration tests and every unit test except the two documented exclusions, plus the LeakSanitizer drivers; GCC's libasan on Linux). On macOS the sanitizer gate runs with Apple Clang, whose linked runtime provides AddressSanitizer and UndefinedBehaviorSanitizer but no LeakSanitizer, and the coverage gate reports llvm-cov's line and branch counts, which are not the same metric as gcovr's. Both rebuild their own `build/Coverage` or `build/Sanitizer` directory.
+Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to also register the differential tests against a reference binary. Two further gates exist: `tests/run_coverage.sh` (coverage with per-file and branch floors; GCC with `gcovr` and `gcov` on Linux, Apple Clang with the `llvm-profdata` and `llvm-cov` of the Command Line Tools on macOS) and `tests/run_sanitizer.sh` (AddressSanitizer and UndefinedBehaviorSanitizer over the integration tests and every unit test except the two documented exclusions, plus the LeakSanitizer drivers; GCC's libasan on Linux). On macOS the sanitizer gate runs with Apple Clang, whose linked runtime provides AddressSanitizer and UndefinedBehaviorSanitizer but no LeakSanitizer, and the coverage gate reports llvm-cov's line and branch counts, which are not the same metric as gcovr's. Both rebuild their own `build/Coverage` or `build/Sanitizer` directory. The coverage gate writes text, HTML, JSON-summary and Cobertura XML reports under `build/Coverage/coverage`, uses 8 build and test jobs by default (`BUILD_JOBS` and `TEST_JOBS`, with `JOBS` as a backward-compatible test override), and accepts `GCOVR`, `GCOV` and `MKL_DIR` when the defaults do not fit. `MIN_LINE_COVERAGE`, `MIN_FILE_LINE_COVERAGE` and `MIN_BRANCH_COVERAGE` override the documented coverage floors.
 
 Install to the configured prefix, or stage the installation with `DESTDIR`:
 

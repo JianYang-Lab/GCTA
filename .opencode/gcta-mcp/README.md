@@ -2,7 +2,7 @@
 
 Expose all GCTA functionality to AI tools (Claude, Codex, opencode, etc.) via the MCP (Model Context Protocol) protocol, enabling users to invoke various GCTA analysis functions through natural language conversations.
 
-Every tool drives the typed GCTA CLI (`gcta64 <command> [options]`). The
+Every tool drives the GCTA command line (`gcta64 <command> [options]`). The
 retired raw-flag spelling (`gcta64 --bfile ... --make-grm ...`) is no longer
 accepted by the binary.
 
@@ -49,8 +49,8 @@ starts the client.
 
 ### 2. Build GCTA (if needed)
 
-Follow the root README's CMake Release build instructions, then verify the
-typed entry:
+Follow the [build instructions](../../docs/build.md), then verify the
+command-line entry:
 
 ```bash
 build/Release/gcta64 --help
@@ -127,9 +127,9 @@ Edit `~/.codex/config.json`:
 | `GCTA_WORK_DIR` | Working directory (where input/output files reside) | Source or release package root |
 | `GCTA_TIMEOUT` | Execution timeout (seconds) | `3600` |
 
-## Typed CLI
+## Command line
 
-Every tool translates its arguments into a typed argv list, for example:
+Every tool translates its arguments into an argv list, for example:
 
 ```bash
 gcta64 grm build --bfile test --out test_grm --threads 4
@@ -138,18 +138,18 @@ gcta64 mlma loco --bfile test --grm test_grm --pheno test.phen --out test_mlma
 ```
 
 Run `gcta64 --help` for the command list and `gcta64 <command> --help` for the
-options of one command. `gcta_run` accepts exactly these typed arguments
+options of one command. `gcta_run` accepts exactly these arguments
 (shell quoting applies); the other tools expose the common subset directly.
 
 ## Tool List
 
 This MCP service provides 23 tools covering all major GCTA analysis functions:
 
-| Tool | Typed command | Function |
-|------|---------------|----------|
-| `gcta_run` | any | Generic execution (arbitrary typed arguments) |
+| Tool | Command | Function |
+|------|---------|----------|
+| `gcta_run` | any | Generic execution (arbitrary arguments) |
 | `gcta_help` | - | Get GCTA documentation |
-| `gcta_check` | `gcta64 --help` | Check GCTA configuration and the typed command tree |
+| `gcta_check` | `gcta64 --help` | Check GCTA configuration and the command tree |
 | `gcta_make_grm` | `grm build` | Build GRM (Genetic Relationship Matrix) |
 | `gcta_reml` | `reml univariate` | REML analysis (estimate variance components/heritability) |
 | `gcta_bivariate_reml` | `reml bivariate` | Bivariate REML (estimate genetic correlation) |
@@ -193,7 +193,7 @@ The AI will call `gcta_read_file(filepath="test_reml.hsq")`.
 
 > "Run a command the dedicated tools do not wrap"
 
-The AI will call `gcta_run` with typed arguments, for example
+The AI will call `gcta_run` with arguments, for example
 `gcta_run("grm pca 10 --grm test_grm --out test_pca")`.
 
 ## Technical Details
@@ -208,7 +208,7 @@ The AI will call `gcta_run` with typed arguments, for example
   splits its arbitrary argument string, using `shlex.split()`.
 - Relative input and output paths are resolved from `GCTA_WORK_DIR`.
 - `tests/regression/test_mcp_server.py` captures every tool's argv, checks it
-  against the typed command grammar (no retired raw flags), and runs
+  against the command grammar (no retired raw flags), and runs
   representative tools against the built binary, so the server cannot quietly
   drift back to the retired CLI.
 - `pyproject.toml` exposes the same server through the `gcta-mcp` console
