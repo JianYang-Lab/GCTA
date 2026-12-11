@@ -490,7 +490,7 @@ fastBAT and mBAT: required `--out`, exactly one of `--bfile`/`--mbfile`, and the
 | `--ld-cutoff` | the legacy r² value, finite and `> 0.01`; the runner applies `sqrt` before setting `ld_cutoff_` | 0.9 | all five |
 | `--genomic-control` | `auto` or a finite value in `[1, 10]` | unset | all five |
 | `--write-snpset` | flag | off | all five |
-| `--svd-gamma` | finite, `> 0.8` | 0.9 | mBAT |
+| `--svd-gamma` | finite, `(0.8, 1)` | 0.9 | mBAT |
 | `--print-all-p` | flag | off | mBAT |
 | `--diff-freq <x>` | finite `[0, 1]` | `0.2` | all five; `frequency_threshold_` |
 

@@ -56,7 +56,23 @@ bool test_svd() {
             if (!check(close(values[index], 4.0 - count + index + 1.0), "mBAT SVD eigenvalues differ")) return false;
         }
     }
-    return true;
+    // A share at or above 1 keeps the whole spectrum instead of stepping
+    // below the first column, and a single eigenvalue stays in bounds.
+    for (const double proportion : {1.0, 1.5}) {
+        int count = 0;
+        Eigen::VectorXd values;
+        Eigen::MatrixXd vectors;
+        mbat::svd_decomposition(matrix, proportion, count, values, vectors);
+        if (!check(count == 4 && values.size() == 4 && vectors.cols() == 4,
+                   "mBAT SVD share at or above 1 must keep every dimension")) return false;
+    }
+    Eigen::MatrixXf singleton = Eigen::MatrixXf::Identity(1, 1);
+    int count = 0;
+    Eigen::VectorXd values;
+    Eigen::MatrixXd vectors;
+    mbat::svd_decomposition(singleton, 0.9, count, values, vectors);
+    return check(count == 1 && values.size() == 1 && vectors.cols() == 1,
+                 "mBAT SVD of a single eigenvalue must keep it");
 }
 
 #ifndef _WIN32

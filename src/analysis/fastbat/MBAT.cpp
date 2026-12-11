@@ -9,6 +9,7 @@
 
 #include <Eigen/Eigenvalues>
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -93,7 +94,9 @@ void mbat::svd_decomposition(Eigen::MatrixXf& matrix, double proportion, int& ei
     sum = eigenvalues(reverse);
     reverse--;
 
-    while (eigenvalues(reverse) > 1e-10) {
+    // A single eigenvalue leaves reverse at -1 here; the loop must not
+    // read below the first eigenvalue.
+    while (reverse >= 0 && eigenvalues(reverse) > 1e-10) {
         sum += eigenvalues(reverse);
         cumulative(reverse) = eigenvalues(reverse) + cumulative(reverse + 1);
         reverse--;
@@ -109,6 +112,9 @@ void mbat::svd_decomposition(Eigen::MatrixXf& matrix, double proportion, int& ei
         }
     }
     if (!have_value) reverse = eigenvalues.size() - 1;
+    // A proportion at or above 1 selects the whole spectrum instead of
+    // stepping below the first column.
+    reverse = std::max(reverse, 0);
 
     vectors_used = eigenvectors.rightCols(eigenvalues.size() - reverse);
     eigenvalues_used = eigenvalues.tail(eigenvalues.size() - reverse);

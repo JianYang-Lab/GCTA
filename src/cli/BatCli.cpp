@@ -161,8 +161,8 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
             error = "--ld-cutoff must be a finite value > 0.01";
         }
         if (error.empty() && mbat && used->get_option("--svd-gamma")->count() > 0 &&
-            (!std::isfinite(command.svd_gamma_) || command.svd_gamma_ <= 0.8)) {
-            error = "--svd-gamma must be a finite value > 0.8";
+            (!std::isfinite(command.svd_gamma_) || command.svd_gamma_ <= 0.8 || command.svd_gamma_ >= 1.0)) {
+            error = "--svd-gamma must be a finite value > 0.8 and < 1";
         }
         if (error.empty() && used->get_option("--diff-freq")->count() > 0 &&
             !std::isfinite(command.frequency_threshold_)) {

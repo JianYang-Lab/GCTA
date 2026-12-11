@@ -642,6 +642,9 @@ def check_errors(gcta, work):
         "genomic_control_out_of_range", [*mbat_gene, "--bfile", prefix, "--genomic-control", 20, "--threads", 1]
     )
     expect_error("svd_gamma_below_floor", [*mbat_gene, "--bfile", prefix, "--svd-gamma", 0.8, "--threads", 1])
+    # A share of 1 or more stepped below the first column of the eigenvectors.
+    expect_error("svd_gamma_at_one", [*mbat_gene, "--bfile", prefix, "--svd-gamma", 1, "--threads", 1])
+    expect_error("svd_gamma_above_one", [*mbat_gene, "--bfile", prefix, "--svd-gamma", 1.5, "--threads", 1])
     expect_error("fastbat_rejects_svd_gamma", [*fastbat_gene, "--bfile", prefix, "--svd-gamma", 0.9, "--threads", 1])
     expect_error(
         "mbat_set_rejects_window", ["mbat", "set", meta, sets, "--bfile", prefix, "--window-kb", 10, "--threads", 1]

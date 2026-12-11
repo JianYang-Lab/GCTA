@@ -373,6 +373,10 @@ void check_non_finite_rejections(const TempFiles& files) {
     expect_usage_error("svd gamma at floor", extend(mbat_gene, {"--svd-gamma", "0.8"}));
     const cli::BatParseResult gamma_above_floor = parse(extend(mbat_gene, {"--svd-gamma", "0.8001"}));
     check(gamma_above_floor.should_run_, "svd gamma 0.8001 must be accepted: " + gamma_above_floor.error_message_);
+    expect_usage_error("svd gamma at one", extend(mbat_gene, {"--svd-gamma", "1"}));
+    expect_usage_error("svd gamma above one", extend(mbat_gene, {"--svd-gamma", "1.5"}));
+    const cli::BatParseResult gamma_below_one = parse(extend(mbat_gene, {"--svd-gamma", "0.9999"}));
+    check(gamma_below_one.should_run_, "svd gamma 0.9999 must be accepted: " + gamma_below_one.error_message_);
 
     expect_usage_error("shared maf nan", extend(gene, {"--maf", "nan"}));
     expect_usage_error("shared max maf inf", extend(gene, {"--max-maf", "inf"}));

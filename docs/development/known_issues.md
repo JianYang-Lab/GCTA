@@ -72,6 +72,12 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K31: `mbat::svd_decomposition` stepped its column cursor to -1 when the
+  cumulative share was 1 or more (`rightCols(n + 1)` read before the
+  eigenvector buffer) and read `eigenvalues[-1]` for a 1x1 matrix. The
+  cursor now stays at the first column, and `--svd-gamma` is a usage
+  error outside `(0.8, 1)` instead of reaching that path
+  (`tests/mbat_test.cpp`, `cli.bat_cli`, `cli.typed_bat.errors`).
 - K30: three defects in the GSMR/mtCOJO instrument handling. mtCOJO's
   fallback computed the rg-based `bxy` when GSMR had too few instruments
   and then overwrote it with the NaN GSMR estimate, so every conditional
