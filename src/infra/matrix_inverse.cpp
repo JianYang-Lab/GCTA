@@ -5,15 +5,20 @@
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 namespace matrix_operations {
 
 bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet) {
     int size = matrix.cols();
-    std::vector<double> values(size * size);
-    for (int row = 0; row < size; row++) {
-        for (int column = 0; column < size; column++) values[row * size + column] = matrix(row, column);
+    // The flat index leaves int range above 46,340 rows.
+    const std::size_t width = static_cast<std::size_t>(size);
+    std::vector<double> values(width * width);
+    for (std::size_t row = 0; row < width; row++) {
+        for (std::size_t column = 0; column < width; column++) {
+            values[row * width + column] = matrix(static_cast<Eigen::Index>(row), static_cast<Eigen::Index>(column));
+        }
     }
 
     int info = 0;
@@ -23,17 +28,18 @@ bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet) {
     if (info > 0) return false;
 
     logdet = 0.0;
-    for (int index = 0; index < size; index++) {
-        double diagonal = values[index * size + index];
+    for (std::size_t index = 0; index < width; index++) {
+        const double diagonal = values[index * width + index];
         logdet += log(diagonal * diagonal);
     }
     numeric_backend::potri(&uplo, &size, values.data(), &size, &info);
     if (info < 0) LOGGER.e(0, "invalid values found in the variance-covariance (V) matrix.\n");
     if (info > 0) return false;
 
-    for (int column = 0; column < size; column++) {
-        for (int row = 0; row <= column; row++) {
-            matrix(row, column) = matrix(column, row) = values[row * size + column];
+    for (std::size_t column = 0; column < width; column++) {
+        for (std::size_t row = 0; row <= column; row++) {
+            matrix(static_cast<Eigen::Index>(row), static_cast<Eigen::Index>(column)) =
+                matrix(static_cast<Eigen::Index>(column), static_cast<Eigen::Index>(row)) = values[row * width + column];
         }
     }
     return true;

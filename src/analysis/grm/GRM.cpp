@@ -356,7 +356,8 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
         std::vector<uint64_t> start_pos(largest_grm_size);
         const int num_grm_samples = static_cast<int>(largest_grm_size);
         for (int j = 0; j < num_grm_samples; j++) {
-            uint64_t byte_start_grm = (1 + j) * j / 2 * sizeof(float);
+            // The row offset in bytes leaves int range above 46,340 samples.
+            const uint64_t byte_start_grm = static_cast<uint64_t>(j + 1) * j / 2 * sizeof(float);
             start_pos[j] = byte_start_grm;
         }
 

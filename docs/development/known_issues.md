@@ -72,6 +72,15 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K34: `acat` copied the gene name into a 20-byte stack buffer with `strcpy`
+  although a field may hold 510 characters, and dereferenced the NULL of a
+  failed output `fopen`. Both buffers now hold a full field and are filled
+  with bounded copies; a failed output open exits with `error, open output
+  file failed.` (`analysis.acat`, `error.acat_missing_input`). In the same
+  class, `grm unify` computed its row offsets with `int` arithmetic
+  (overflow above 46,340 samples) and `matrix_operations::inverse_llt` its
+  flat index (above 46,340 rows); both use 64-bit arithmetic now, which no
+  test exercises at that size.
 - K33: `hapmap-distance` carried its own BIM reader with the stale-token
   loop of K28, indexed `hap_map` outside the table for the second and later
   markers of a chromosome without a map file, and read the rate at index -1

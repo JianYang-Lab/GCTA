@@ -46,7 +46,8 @@ struct SnpNode {
 
 struct GeneNode {
     unsigned long gene_pos_s_e_[2];
-    char gene_name_[20];
+    /* A gene name can be as long as one field of the gene list. */
+    char gene_name_[FIELD_BUFFER_LEN];
     struct SnpPointerNode* snp_pointer_;
     struct SnpPointerNode* snp_pointer_tail_;
     struct GeneNode* prev_;
@@ -187,7 +188,7 @@ structure_gene_data(struct HashNode* hash_dt, const char* gene_list_name, bool h
     char line_buffer[LINE_BUFFER_LEN];
     char field_buffer[FIELD_BUFFER_LEN];
     unsigned int i = 0, j = 0, k = 0;
-    char gene_name[20];
+    char gene_name[FIELD_BUFFER_LEN];
     unsigned char chrom_hash = 0;
     unsigned long gene_start = 0;
     unsigned long gene_end = 0;
@@ -227,7 +228,7 @@ structure_gene_data(struct HashNode* hash_dt, const char* gene_list_name, bool h
                     gene_end = atol(field_buffer);
                     break;
                 case 3:
-                    strcpy(gene_name, field_buffer);
+                    snprintf(gene_name, sizeof(gene_name), "%s", field_buffer);
                     break;
                 default:
                     break;
@@ -250,7 +251,7 @@ structure_gene_data(struct HashNode* hash_dt, const char* gene_list_name, bool h
         new = (struct GeneNode*)malloc(sizeof(struct GeneNode));
         (new->gene_pos_s_e_)[0] = gene_start;
         (new->gene_pos_s_e_)[1] = gene_end;
-        strcpy(new->gene_name_, gene_name);
+        snprintf(new->gene_name_, sizeof(new->gene_name_), "%s", gene_name);
         new->snp_pointer_ = NULL;
         new->snp_pointer_tail_ = NULL;
         new->prev_ = NULL;
@@ -522,6 +523,10 @@ thread_worker_1(void* hash_dt) {
 static void
 print_res_file(struct HashNode* hash_dt, const char* f_out_name) {
     FILE* f_out = fopen(f_out_name, "w");
+    if (f_out == NULL) {
+        fprintf(stderr, "error, open output file failed.\n");
+        exit(EXIT_FAILURE);
+    }
     unsigned char i = 0;
     struct GeneNode* gene_dt;
     struct SnpPointerNode* snp_pt_node;

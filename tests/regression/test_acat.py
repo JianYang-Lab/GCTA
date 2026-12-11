@@ -286,6 +286,29 @@ def main():
             ["acat", "--gene-list", bad_genes, "--snp-list", snps],
             "error, chrom M not recognized.",
         )
+        # An output file that cannot be created used to dereference NULL.
+        result = subprocess.run(
+            [
+                str(Path(args.gcta).resolve()),
+                "acat",
+                "--gene-list",
+                str(genes),
+                "--snp-list",
+                str(snps),
+                "--out",
+                str(work / "absent_directory" / "acat.csv"),
+            ],
+            cwd=work,
+            env=os.environ.copy(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        (work / "unwritable_output.console").write_text(result.stdout, encoding="utf-8")
+        assert result.returncode == 1, f"Unwritable --out ended with {result.returncode}:\n{result.stdout}"
+        assert "error, open output file failed." in result.stdout, result.stdout
     else:
         output = run_acat(
             args.gcta,
@@ -303,6 +326,21 @@ def main():
         run_filtering(args.gcta, work)
         run_window(args.gcta, work)
         run_associations(args.gcta, work)
+        # A gene name longer than the former 20-byte buffer overflowed it.
+        long_name = "LONGGENE" * 8
+        long_genes = work / "input" / "long_genes.txt"
+        write_gene_list(long_genes, [("1", 100, 200, long_name)])
+        short_genes = work / "input" / "short_genes.txt"
+        write_gene_list(short_genes, [("1", 100, 200, "SHORT")])
+        shared_arguments = ["acat", "--snp-list", snps, "--max-maf", 0.05]
+        long_rows = read_table(
+            run_acat(args.gcta, work, "long_gene.csv", [*shared_arguments, "--gene-list", long_genes])
+        )
+        short_rows = read_table(
+            run_acat(args.gcta, work, "short_gene.csv", [*shared_arguments, "--gene-list", short_genes])
+        )
+        assert long_rows[1][1] == long_name and len(long_rows[1]) == 6, long_rows[1]
+        assert long_rows[1][5] == short_rows[1][5], (long_rows[1], short_rows[1])
     print(f"Passed ACAT regression scenario: {args.scenario}")
 
 
