@@ -64,7 +64,9 @@ tests/run_sanitizer.sh build/Sanitizer
   runs on macOS with Apple Clang, whose runtime has no LeakSanitizer.
 - `style.audit` (`ctest -R style.audit`) checks clang-format, ruff, include
   order, `#pragma` rules, and the naming rules. It registers only when
-  `clang-format` and `ruff` are on `PATH`.
+  `clang-format` and `ruff` are on `PATH`. CI checks with clang-format 23.1.5
+  and ruff 0.17.6 (`python -m pip install clang-format==23.1.5 ruff==0.17.6`);
+  clang-format 21 and older cannot read `.clang-format`.
 - Differential tests compare typed commands with the pinned reference binary
   configured through `GCTA_LEGACY_REFERENCE`. See
   [`docs/development/dev.md`](docs/development/dev.md) for how to rebuild the
