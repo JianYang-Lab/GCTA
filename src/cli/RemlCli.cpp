@@ -20,10 +20,12 @@ RemlParseResult parse_reml_command(int argc, char* argv[]) {
     CLI::App app{"REML variance-component estimation", "gcta64 reml"};
     app.require_subcommand(1);
 
-    auto* univariate = app.add_subcommand("univariate", "Univariate REML on one GRM or a GRM list");
+    auto* univariate = app.add_subcommand(
+        "univariate", "Univariate REML on one GRM, a GRM list, or no GRM (the null model)");
     add_out_option(*univariate, command.runtime_);
     std::string input_format = "binary";
-    add_grm_input_options(*univariate, command.grm_, input_format);
+    // The legacy --reml without --grm/--mgrm fitted the null model y = Xb + e.
+    add_grm_input_options(*univariate, command.grm_, input_format, false);
     add_pheno_covar_options(*univariate, command.pheno_);
     std::vector<int> lrt_drop;
     add_reml_solver_options(*univariate, command.solver_, lrt_drop, RemlSolverScope::Univariate);
@@ -77,6 +79,7 @@ RemlParseResult parse_reml_command(int argc, char* argv[]) {
     }
 
     const bool multi_grm = used->get_option("--mgrm")->count() > 0;
+    const bool has_grm = multi_grm || used->get_option("--grm")->count() > 0;
     command.grm_.multi_grm_ = multi_grm;
     command.grm_.input_binary_ = input_format == "binary";
 
@@ -222,6 +225,19 @@ RemlParseResult parse_reml_command(int argc, char* argv[]) {
                     error = "--fixed-correlation values must be finite values in [-1, 1]";
                     break;
                 }
+            }
+        }
+    }
+    if (error.empty() && used == univariate && !has_grm) {
+        // The null model has no GRM to prune, adjust, parameterize, test or
+        // predict from. The legacy path silently dropped these modifiers when
+        // neither --grm nor --mgrm was given; the typed command rejects them.
+        for (const std::string& flag : {"--grm-cutoff", "--grm-adj", "--dc", "--update-sex", "--input-format",
+                                        "--gxe", "--pred-rand", "--cvblup", "--lrt", "--no-lrt", "--bending",
+                                        "--diag-one", "--within-family"}) {
+            if (used->get_option(flag)->count() > 0) {
+                error = flag + " requires a GRM input: pass --grm or --mgrm";
+                break;
             }
         }
     }

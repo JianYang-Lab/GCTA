@@ -1051,9 +1051,50 @@ def check_univariate(gcta, work):
         ["--grm", grm, "--pheno", pheno, "--no-lrt", "--within-family", "--maxit", 100],
     )
 
+    # The null model: the documented legacy `--reml --pheno <file>` without a
+    # GRM fits y = Xb + e. The sample filters, covariates, residual weights,
+    # prevalence and fixed-effect estimates keep their effect.
+    check_pair(gcta, work, "null_model", ["--pheno", pheno, "--reml"], ["--pheno", pheno], threads=4)
+    check_pair(
+        gcta,
+        work,
+        "null_model_keep",
+        ["--pheno", pheno, "--keep", keep, "--reml"],
+        ["--pheno", pheno, "--keep", keep],
+    )
+    check_pair(
+        gcta,
+        work,
+        "null_model_covariates",
+        ["--pheno", pheno, "--qcovar", qcovar, "--covar", covar, "--reml"],
+        ["--pheno", pheno, "--qcovar", qcovar, "--covar", covar],
+    )
+    check_pair(
+        gcta,
+        work,
+        "null_model_est_fix",
+        ["--pheno", pheno, "--reml", "--reml-est-fix", "--reml-est-fix-varcov"],
+        ["--pheno", pheno, "--est-fix-varcov"],
+    )
+    check_pair(
+        gcta,
+        work,
+        "null_model_weights",
+        ["--pheno", pheno, "--reml", "--reml-res-diag", weights],
+        ["--pheno", pheno, "--res-diag", weights],
+    )
+    check_pair(
+        gcta,
+        work,
+        "null_model_case_control",
+        ["--pheno", binary, "--reml", "--prevalence", 0.1],
+        ["--pheno", binary, "--prevalence", 0.1],
+    )
+
 
 def check_errors(gcta, work):
     prefix, pheno, grm = make_fixture(gcta, work)
+    sex = write_sex(work, grm)
 
     reml = ["reml"]
 
@@ -1072,7 +1113,20 @@ def check_errors(gcta, work):
 
     expect_error("missing_out", ["univariate", "--grm", grm, "--pheno", pheno])
     expect_error("missing_pheno", ["univariate", "--grm", grm, "--out", "missing_pheno"])
-    expect_error("missing_grm", ["univariate", "--pheno", pheno, "--out", "missing_grm"])
+    # The null model needs no GRM, but nothing can act on a GRM that is absent.
+    null_model = ["univariate", "--pheno", pheno]
+    expect_error("null_model_cutoff", [*null_model, "--out", "null_model_cutoff", "--grm-cutoff", 0.05])
+    expect_error("null_model_adj", [*null_model, "--out", "null_model_adj", "--grm-adj", 0])
+    expect_error("null_model_dc", [*null_model, "--out", "null_model_dc", "--dc", "1", "--update-sex", sex])
+    expect_error("null_model_sex", [*null_model, "--out", "null_model_sex", "--update-sex", sex])
+    expect_error("null_model_input_format", [*null_model, "--out", "null_model_input_format", "--input-format", "gz"])
+    expect_error("null_model_pred_rand", [*null_model, "--out", "null_model_pred_rand", "--pred-rand"])
+    expect_error("null_model_cvblup", [*null_model, "--out", "null_model_cvblup", "--cvblup"])
+    expect_error("null_model_lrt", [*null_model, "--out", "null_model_lrt", "--lrt", 1])
+    expect_error("null_model_no_lrt", [*null_model, "--out", "null_model_no_lrt", "--no-lrt"])
+    expect_error("null_model_within_family", [*null_model, "--out", "null_model_within_family", "--within-family"])
+    console = (work / "null_model_cutoff.console").read_text(encoding="utf-8")
+    assert "--grm-cutoff requires a GRM input" in console, console
     expect_error(
         "both_grm_inputs",
         ["univariate", "--grm", grm, "--mgrm", grm, "--pheno", pheno, "--out", "both_grm_inputs"],
@@ -1252,6 +1306,9 @@ def check_errors(gcta, work):
 
     expect_bivariate_error("bivariate_missing_out", [*bivariate, "--grm", grm, "--pheno", pheno])
     expect_bivariate_error("bivariate_missing_pheno", [*bivariate, "--grm", grm, "--out", "bivariate_missing_pheno"])
+    # Only the univariate command fits the null model; the legacy bivariate
+    # run without a GRM crashed, so the bivariate input stays required.
+    expect_bivariate_error("bivariate_missing_grm", [*bivariate, "--pheno", pheno, "--out", "bivariate_missing_grm"])
     expect_bivariate_error(
         "bivariate_single_trait", [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_single_trait", "2"]
     )

@@ -3820,13 +3820,11 @@
         "--reml-detail is a fastGWA/FastFAM flag, not a REML flag, and is claimed by neither this family nor any other capability family yet.",
         "The command is assembled from the reusable typed slices GrmInputOptions, PhenoCovarOptions and RemlSolverOptions (include/cli/RemlOptions.h); the bivariate and MLMA slices reuse them, so their legacy GRM-input and sample-slice spellings are declared in shared_legacy_flags instead of being claimed exclusively here.",
         "--reml-pred-rand and --cvblup are mutually exclusive because the legacy path silently dropped --reml-pred-rand behind --cvblup; --cvblup writes the same random-effect estimates plus the cross-validation columns, so the suppression never changed the effective output.",
+        "The GRM input is optional on the univariate command: without --grm/--mgrm the workflow fits the null model y = Xb + e, as the documented legacy `--reml --pheno <file>` did (pinned by cli.typed_reml.univariate null_model*). The GRM-dependent modifiers (--grm-cutoff, --grm-adj, --dc, --update-sex, --input-format, --gxe, --pred-rand, --cvblup, --lrt, --no-lrt, --bending, --diag-one and --within-family) had no effect on the legacy null model and are usage errors without a GRM input; the sample filters, the covariates, --gxqe, --res-diag and the solver options keep their effect.",
         "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is exclusively claimed by two families."
       ],
       "input_rule": {
-        "exactly_one": [
-          "--grm",
-          "--mgrm"
-        ],
+        "exactly_one": [],
         "required_options": [
           "--out",
           "--pheno"

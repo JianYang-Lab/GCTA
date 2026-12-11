@@ -80,7 +80,14 @@ struct RemlSolverOptions {
 // declare CLI::App so callers never include CLI11. The command parser owns
 // the cross-option rules (for example the multi-GRM default of the
 // likelihood-ratio test), so the helpers stay pure registration.
-void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string& input_format);
+//
+// require_grm selects the GRM file rule of the group: the required pair
+// (exactly one of --grm/--mgrm) or the optional pair (none or exactly one)
+// that the univariate REML command uses to fit the null model, as the legacy
+// --reml without a GRM did. The manipulation options follow the group either
+// way; the command parser rejects them when no GRM input is given.
+void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string& input_format,
+                           bool require_grm = true);
 void add_pheno_option(CLI::App& app, PhenoCovarOptions& options);
 void add_mpheno_option(CLI::App& app, PhenoCovarOptions& options);
 void add_covariate_options(CLI::App& app, PhenoCovarOptions& options);
@@ -97,7 +104,8 @@ void add_sample_filter_options(CLI::App& app, GrmInputOptions& options);
 
 // The same GRM input rule with the GRM itself optional: none or exactly one
 // of --grm/--mgrm, split out for the MLMA commands, whose workflow constructs
-// the GRM from the PLINK genotypes when neither spelling is given. The
+// the GRM from the PLINK genotypes when neither spelling is given, and for
+// the univariate REML command, whose workflow fits the null model. The
 // multi_grm_ resolution and the empty grm_file_ stay with the command parser.
 void add_optional_grm_file_options(CLI::App& app, GrmInputOptions& options);
 

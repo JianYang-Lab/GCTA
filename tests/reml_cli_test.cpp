@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -282,7 +283,6 @@ void check_non_finite_rejections() {
 void check_usage_errors(const TempFiles& files) {
     expect_usage_error("missing out", {"reml", "univariate", "--grm", "grm", "--pheno", "pheno.txt"});
     expect_usage_error("missing pheno", {"reml", "univariate", "--grm", "grm", "--out", "out"});
-    expect_usage_error("no grm input", {"reml", "univariate", "--pheno", "pheno.txt", "--out", "out"});
     expect_usage_error("both grm inputs",
                        {"reml", "univariate", "--grm", "grm", "--mgrm", "grms.txt", "--pheno",
                         "pheno.txt", "--out", "out"});
@@ -325,6 +325,56 @@ void check_usage_errors(const TempFiles& files) {
     const cli::RemlParseResult dc_with_sex =
         parse(extend(base_arguments(), {"--dc", "0", "--update-sex", path_text(files.sex_)}));
     check(dc_with_sex.should_run_, "dc with update-sex must parse: " + dc_with_sex.error_message_);
+}
+
+void check_null_model(const TempFiles& files) {
+    // The legacy --reml without --grm/--mgrm fitted the null model; the GRM
+    // input is optional on the univariate command and stays empty.
+    const std::vector<std::string> null_model = {"reml", "univariate", "--pheno", pheno_text, "--out", "out"};
+    const cli::RemlParseResult plain = parse(null_model);
+    if (check(plain.should_run_, "null model: parse unexpectedly failed: " + plain.error_message_)) {
+        check(plain.command_.grm_.grm_file_.empty(), "null model: no GRM prefix");
+        check(!plain.command_.grm_.multi_grm_, "null model: not a multi-GRM run");
+        check(!plain.command_.solver_.no_likelihood_ratio_test_, "null model: likelihood-ratio flag unset");
+    }
+
+    // The phenotype and solver modifiers still take effect: sample filters,
+    // covariates, the residual weights, fixed effects and the solver policy.
+    const std::vector<std::string> with_modifiers =
+        extend(null_model, {"--keep", path_text(files.keep_), "--remove", path_text(files.remove_),
+                            "--qcovar", path_text(files.qcovar_), "--covar", path_text(files.covar_),
+                            "--gxqe", path_text(files.gxqe_), "--res-diag", path_text(files.weights_),
+                            "--est-fix", "--prevalence", "0.01", "--algorithm", "1", "--maxit", "50"});
+    const cli::RemlParseResult modifiers = parse(with_modifiers);
+    check(modifiers.should_run_, "null model with modifiers must parse: " + modifiers.error_message_);
+    check(modifiers.command_.grm_.keep_file_ == path_text(files.keep_), "null model: keep file recorded");
+
+    // Nothing can prune, adjust, parameterize, test or predict from a GRM
+    // that is not there: the legacy path dropped these silently.
+    const std::string sex = path_text(files.sex_);
+    const std::vector<std::pair<std::string, std::vector<std::string>>> dependent = {
+        {"--grm-cutoff", {"--grm-cutoff", "0.05"}},
+        {"--grm-adj", {"--grm-adj", "0"}},
+        {"--dc", {"--dc", "1", "--update-sex", sex}},
+        {"--update-sex", {"--update-sex", sex}},
+        {"--input-format", {"--input-format", "gz"}},
+        {"--gxe", {"--gxe", path_text(files.gxe_)}},
+        {"--pred-rand", {"--pred-rand"}},
+        {"--cvblup", {"--cvblup"}},
+        {"--lrt", {"--lrt", "1"}},
+        {"--no-lrt", {"--no-lrt"}},
+        {"--bending", {"--bending"}},
+        {"--diag-one", {"--diag-one"}},
+        {"--within-family", {"--within-family"}},
+    };
+    for (const auto& [flag, extra] : dependent) {
+        const cli::RemlParseResult result = parse(extend(null_model, extra));
+        const std::string label = "null model with " + flag;
+        check(!result.should_run_, label + ": unexpectedly parsed as a run");
+        check(result.exit_code_ == 2, label + ": exit code is " + std::to_string(result.exit_code_));
+        check(result.error_message_ == flag + " requires a GRM input: pass --grm or --mgrm",
+              label + ": unexpected message '" + result.error_message_ + "'");
+    }
 }
 
 void check_config_file(const TempFiles& files) {
@@ -520,7 +570,8 @@ void check_bivariate_usage_errors(const TempFiles& files) {
     expect_usage_error("bivariate missing out",
                        {"reml", "bivariate", "--grm", "grm", "--pheno", "pheno.txt"});
     expect_usage_error("bivariate missing pheno", {"reml", "bivariate", "--grm", "grm", "--out", "out"});
-    expect_usage_error("bivariate no grm input", {"reml", "bivariate", "--pheno", "pheno.txt", "--out", "out"});
+    expect_usage_error("bivariate no grm input",
+                       {"reml", "bivariate", "--pheno", pheno_text, "--out", "out"});
     expect_usage_error("bivariate both grm inputs",
                        {"reml", "bivariate", "--grm", "grm", "--mgrm", "grms.txt", "--pheno", "pheno.txt",
                         "--out", "out"});
@@ -619,6 +670,7 @@ int main() {
     check_resolution_rules();
     check_non_finite_rejections();
     check_usage_errors(files);
+    check_null_model(files);
     check_config_file(files);
     check_help();
     check_bivariate_defaults();

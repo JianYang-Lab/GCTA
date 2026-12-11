@@ -241,6 +241,10 @@ parser and are not carried over.
   the single conversion to bp.
 - `--chr` is in `[1, 100]` on the shared slice; `--autosome-num` is in
   `[1, 100]` and defaults to 22.
+- `reml univariate` also runs without `--grm`/`--mgrm` and then fits the null
+  model (the legacy `--reml --pheno <file>`); the GRM-dependent modifiers such
+  as `--grm-cutoff`, `--pred-rand`, `--cvblup`, `--lrt` and `--gxe` are usage
+  errors in that run. `reml bivariate` requires a GRM.
 - `--maf` is in `[0, 0.5]`; `--max-maf` is finite and in `(0, 0.5]` on every
   family that accepts both, and `--maf` may not exceed `--max-maf`.
 - The [typed CLI family specifications](../development/cli_specs.md) are the

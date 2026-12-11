@@ -35,8 +35,10 @@ void add_sample_filter_options(CLI::App& app, GrmInputOptions& options) {
         ->check(CLI::ExistingFile);
 }
 
-void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string& input_format) {
-    add_grm_file_options(app, options);
+void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string& input_format,
+                           bool require_grm) {
+    if (require_grm) add_grm_file_options(app, options);
+    else add_optional_grm_file_options(app, options);
 
     app.add_option("--input-format", input_format, "GRM file format: binary or gz")
         ->check(CLI::IsMember({"binary", "gz"}));
