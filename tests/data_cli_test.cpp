@@ -1,6 +1,8 @@
 // Parser unit tests for the migration-period `next data` command tree.
 
+#include "cli/CliRuntime.h"
 #include "cli/DataCli.h"
+#include "cli/SharedLoaderOptions.h"
 
 #include <filesystem>
 #include <fstream>
@@ -285,6 +287,31 @@ void check_regions() {
     check(result.command_.region_.extract_region_snp_kb_ == 25 &&
               result.command_.region_.exclude_region_kb_ == 25,
           "combined equal windows");
+
+    // The loader keeps one window per side, as the legacy option parser does:
+    // a window named on one side must not widen the other side's single-SNP
+    // spelling.
+    result = expect_ok("exclude-side window",
+                       extend(bfile("freq-v1"), {"--extract-snp", "rs1", "--exclude-region-snp", "rs2", "25"}));
+    cli::SharedLoaderOptions exclude_side;
+    cli::apply_next_regions(result.command_.region_, exclude_side);
+    check(exclude_side.extract_snp_name_ == "rs1" && exclude_side.extract_region_wind_ == 0 &&
+              exclude_side.exclude_snp_name_ == "rs2" && exclude_side.exclude_region_wind_ == 25000,
+          "an exclude-side window leaves the extract side windowless");
+    result = expect_ok("extract-side window",
+                       extend(bfile("recode"), {"--extract-region-snp", "rs1", "30", "--exclude-snp", "rs2"}));
+    cli::SharedLoaderOptions extract_side;
+    cli::apply_next_regions(result.command_.region_, extract_side);
+    check(extract_side.extract_region_wind_ == 30000 && extract_side.exclude_snp_name_ == "rs2" &&
+              extract_side.exclude_region_wind_ == 0,
+          "an extract-side window leaves the exclude side windowless");
+    result = expect_ok("bp windows on both sides",
+                       extend(bfile("recode"), {"--extract-region-bp", "1", "1000", "25",
+                                                "--exclude-region-bp", "2", "2000", "25"}));
+    cli::SharedLoaderOptions bp_sides;
+    cli::apply_next_regions(result.command_.region_, bp_sides);
+    check(bp_sides.extract_region_wind_ == 25000 && bp_sides.exclude_region_wind_ == 25000,
+          "a bp window reaches its own side");
 }
 
 void check_real_errors(const TempFiles& files) {

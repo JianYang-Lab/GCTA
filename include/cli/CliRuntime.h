@@ -41,7 +41,8 @@ class RuntimeScope {
 void configure_reference_input(const GenotypeInputOptions& input, double maf, double max_maf);
 
 // Applies the legacy region filters of one typed command to the shared
-// loader state, keeping the legacy wind-size quirks intact.
+// loader state: one region window per side, as the legacy option parser keeps
+// them, so a window never widens the other side's single-SNP spelling.
 void apply_next_regions(const RegionFilterOptions& region, SharedLoaderOptions& data);
 
 // Whether the typed command carries a legacy region filter that the v2

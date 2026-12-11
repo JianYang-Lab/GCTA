@@ -76,9 +76,9 @@ void read_bfile_genotypes(SharedLoaderOptions& data, GenotypeData& genotype_data
         else genotype_data.extract_single_snp(data.extract_snp_name_);
     }
     if (!data.exclude_snp_file_.empty()) genotype_data.exclude_snp(data.exclude_snp_file_);
-    if (data.exclude_region_chr_ > 0) genotype_data.exclude_region_bp(data.exclude_region_chr_, data.exclude_region_bp_, data.extract_region_wind_);
+    if (data.exclude_region_chr_ > 0) genotype_data.exclude_region_bp(data.exclude_region_chr_, data.exclude_region_bp_, data.exclude_region_wind_);
     if (!data.exclude_snp_name_.empty()) {
-        if (data.extract_region_wind_ > 0) genotype_data.exclude_region_snp(data.exclude_snp_name_, data.extract_region_wind_);
+        if (data.exclude_region_wind_ > 0) genotype_data.exclude_region_snp(data.exclude_snp_name_, data.exclude_region_wind_);
         else genotype_data.exclude_single_snp(data.exclude_snp_name_);
     }
     if (!data.update_ref_a_file_.empty()) genotype_data.update_ref_a(data.update_ref_a_file_);

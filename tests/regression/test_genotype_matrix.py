@@ -375,6 +375,39 @@ def check_filters(gcta, work):
         ["--bfile", spaced, "--exclude-region-bp", "1", "3000001", "2"],
     )
 
+    # The loader keeps one region window per side, as the reference does: a
+    # window named on one side must not widen the other side's single-SNP
+    # spelling. The markers are 1 Mb apart, so 2000 kb around rs3 hold rs1 to
+    # rs5.
+    output = run_make_bed(
+        gcta,
+        work,
+        "extract_region_exclude_snp",
+        ["--bfile", spaced, "--extract-region-snp", "rs3", 2000, "--exclude-snp", "rs4"],
+        ["--bfile", spaced, "--extract-region-snp", "rs3", "2000", "--exclude-snp", "rs4"],
+    )
+    assert [row[1] for row in read_table(f"{output}.bim")] == ["rs1", "rs2", "rs3", "rs5"]
+    expect_error(
+        gcta,
+        work / "errors",
+        "extract_snp_exclude_region",
+        [
+            "data",
+            "make-bed",
+            "--bfile",
+            spaced,
+            "--extract-snp",
+            "rs3",
+            "--exclude-region-snp",
+            "rs4",
+            "2000",
+            "--out",
+            work / "errors" / "extract_snp_exclude_region",
+        ],
+    )
+    console = (work / "errors" / "extract_snp_exclude_region.console").read_text(encoding="utf-8")
+    assert "cannot find the SNP [rs4]" in console
+
     run_grm_build(gcta, work, "chr_single", prefix, ("--chr", 1))
 
     x_prefix = make_fixture(work / "xchr", chromosomes=[1] * 10 + [23, 23])

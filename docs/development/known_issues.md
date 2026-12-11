@@ -24,11 +24,12 @@ exist, and it is used only for differential verification.
 
 These are intentional for compatibility with the pinned reference binary.
 
-- The shared loader keeps a single region window, `extract_region_wind_`
-  (`include/cli/SharedLoaderOptions.h`), and the exclusion path reads it too
-  (`src/cli/SharedLoader.cpp`). An exclusion window therefore shares the kb
-  value of an extraction window; the typed data parser rejects differing
-  windows instead of letting the last one win.
+- The shared loader keeps one region window per side, as the reference
+  does, so a window named on one side never widens the other side's
+  single-SNP spelling. The typed parsers still reject commands whose region
+  windows use different kb values (`resolve_region_filters`,
+  `src/cli/NextOptions.cpp`), where the reference applies each side's window
+  and lets a later spelling override an earlier one within a side.
 - Dead branches kept for byte-identical behavior: the fastGWA GRAMMAR-Gamma
   `Vg = 0.99 * Vp` fallback (`src/analysis/fastgwa/FastFAM.cpp`) because the
   instance option map always records `no_constrain`, and the non-BLAS

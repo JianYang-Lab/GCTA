@@ -130,12 +130,14 @@ void apply_next_regions(const RegionFilterOptions& region, SharedLoaderOptions& 
         data.extract_snp_name_ = region.extract_region_snp_;
         data.extract_region_wind_ = region.extract_region_snp_kb_ * 1000;
     }
+    // One window per side, as in the legacy option parser: a window named on
+    // one side must not widen the single-SNP spelling of the other side.
     if (!region.exclude_region_snp_.empty()) {
         data.exclude_snp_name_ = region.exclude_region_snp_;
-        data.extract_region_wind_ = region.exclude_region_snp_kb_ * 1000;
+        data.exclude_region_wind_ = region.exclude_region_snp_kb_ * 1000;
     }
     if (region.extract_region_kb_ > 0) data.extract_region_wind_ = region.extract_region_kb_ * 1000;
-    if (region.exclude_region_kb_ > 0) data.extract_region_wind_ = region.exclude_region_kb_ * 1000;
+    if (region.exclude_region_kb_ > 0) data.exclude_region_wind_ = region.exclude_region_kb_ * 1000;
 }
 
 bool has_legacy_region_filter(const RegionFilterOptions& region) {

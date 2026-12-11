@@ -2064,8 +2064,8 @@
         },
         {
           "id": "region-shared-window",
-          "legacy": "the legacy layer keeps one shared extract_region_wind_ field, so the region spellings overwrite each other's window value in flag order",
-          "resolution": "windows are validated in [1,100000] kb and every region window given on a command must use the same kb value, a usage error otherwise; each single-SNP spelling and its region-snp alternative are mutually exclusive",
+          "legacy": "the legacy reference keeps one region window per side, extract_region_wind and exclude_region_wind, and lets a later spelling override an earlier one within a side",
+          "resolution": "the loader keeps the same two windows, so a window on one side never widens the single-SNP spelling of the other side; region windows are validated in [1,100000] kb and every region window given on a command must use the same kb value, a usage error otherwise; each single-SNP spelling and its region-snp alternative are mutually exclusive",
           "oracle_tests": [
             "cli.data_cli",
             "cli.typed_entry.contract"
