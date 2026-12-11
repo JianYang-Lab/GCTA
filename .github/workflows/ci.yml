@@ -112,9 +112,8 @@ jobs:
       - name: Build
         run: cmake --build build/Release -j "$(nproc)"
       - name: Test
+        # Runs the whole suite, install.runtime included.
         run: ctest --test-dir build/Release --output-on-failure -j 4
-      - name: Install runtime smoke test
-        run: ctest --test-dir build/Release --output-on-failure -R '^install\.runtime$'
 
   linux-sanitizer:
     name: Linux sanitizer
