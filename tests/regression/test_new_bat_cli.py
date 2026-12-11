@@ -683,6 +683,21 @@ def check_errors(gcta, work):
     assert code == 1, f"runtime unknown SNP: expected exit 1, got {code}"
     console = (work / "runtime_unknown_snp.console").read_text(encoding="utf-8")
     assert "cannot find the SNP [rsAbsent]" in console, console
+    # --write-snpset used to leave no file behind when the output could not
+    # be created: a directory sits at each artifact path.
+    for name, command, artifact in (
+        ("runtime_unwritable_fastbat_snpset", fastbat_gene, ".gene.snpset"),
+        ("runtime_unwritable_mbat_snpset", mbat_gene, ".gene.snpset.mbat"),
+        ("runtime_unwritable_fastbat_set", fastbat_set, ".snpset"),
+    ):
+        output = Path(work) / name
+        Path(f"{output}{artifact}").mkdir(parents=True, exist_ok=True)
+        code = run_next(
+            gcta, work, name, [*command, "--bfile", prefix, "--out", output, "--write-snpset", "--threads", 1]
+        )
+        assert code == 1, f"{name}: expected runtime exit 1, got {code}"
+        console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert "cannot open the file [" in console, console
     expect_error(
         "extract_snp_with_region",
         [*fastbat_gene, "--bfile", prefix, "--extract-snp", "rs1", "--extract-region-snp", "rs2", 50, "--threads", 1],

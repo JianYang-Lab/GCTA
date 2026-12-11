@@ -96,6 +96,7 @@ void reml_prediction::write_individual_effects(
     const Vector<Scalar>& py, const Vector<Scalar>& variance,
     const Matrix<Scalar>& blup_values) {
     std::ofstream output(filename.c_str());
+    if (!output) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     for (std::size_t i = 0; i < keep.size(); i++) {
         output << fid[keep[i]] << "\t" << pid[keep[i]] << "\t";
         for (Eigen::Index j = 0; j < variance.size(); j++) {

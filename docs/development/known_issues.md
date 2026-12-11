@@ -16,7 +16,6 @@ exist, and it is used only for differential verification.
 | K9 | The bivariate HE regression compares list positions, not GRM individuals, in its cross-trait diagonal correction; this is pinned legacy behavior that the `hereg-bivar` oracle reproduces | `src/analysis/he/HEBivariate.cpp` | `tests/regression/test_he_matrix.py` |
 | K14 | A PgenReader leak is known and not suppressed; the LSan step covers only non-PGEN workflows (including BED genotype loading) and excludes every PGEN workflow | `tests/run_sanitizer.sh` | Sanitizer gate |
 | K19 | `SummaryFile.cpp` uses the same `snp_indx > 0` test fixed in MTCOJO (K8), so a reference SNP at index 0 is treated as not found | `src/data/summary/SummaryFile.cpp` | code review during the K8 fix, 2026-12 |
-| K20 | The `.mdl.bin2` stream is opened without a null check (pre-existing TODO) | `src/analysis/fastgwa/FastFAM.cpp` | code review during the K5 fix, 2026-12 |
 | K21 | The pinned legacy reference crashes (SIGSEGV in `FastFAM::process_fam_reg`, reading GLMM/SPA state that model loading never initializes) on the burden second step (`--load-model --burden --set-list`) built from an LR/MLM/exact `--model-only` save; the GLMM (`binary`) chain is valid and is the oracle. The typed command fails those models with a clean runtime error instead of reproducing the crash | `src/analysis/fastgwa/FastFAM.cpp` (reference build `2357c4a`) | burden adjudication, 2026-12; pinned by `analysis.fastgwa_matrix.burden_features` |
 | K22 | PGEN X-chromosome GRM construction drifted scientifically between HEAD and the pinned reference: the typed `grm build --pfile ... --xchr` matches HEAD raw, not the reference. The X scenario is pinned by the independent numerical oracle and must not be forced to a pinned byte comparison; BGEN X and the other BGEN/PGEN builds keep the normal reference differentials | X-chromosome GRM construction (reference build `2357c4a`) | production adjudication of the BGEN/PGEN typed inputs, 2026-12; pinned by `cli.typed_grm.v2_artifacts` pgen X oracle row |
 | K26 | `grm_manipulation::dosage_compensate` scales `matrix(i, j)` while testing `sex[keep[i]] * sex[keep[j]]`, so with `--keep`/`--remove` (which run before the subset) it scales the top-left block of the GRM instead of the kept entries; the pinned reference shares this across `grm write`, univariate and bivariate REML | `src/analysis/grm/GRMManipulation.cpp` | code review during the bivariate adjustment fix, 2026-12 |
@@ -72,6 +71,15 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K35: fifteen writers opened their output without checking the stream and
+  left no file behind with exit 0: the `.indi.blp` and `.indi.cvblp` writers,
+  the five LD text writers, the five `--write-snpset` writers,
+  `.optimalrho`, and the GLMM `.mdl.bin2` container (K20). `ld matrix`
+  ignored the failed flush at the end of a batch, and glibc then still lets
+  `fclose` succeed, so `~LD` now checks `ferror` as well. Each failure ends
+  the run with `cannot open the file [...] to write.` or `cannot write to
+  the file [...]` (`cli.typed_ld.errors`, `cli.typed_reml.errors`,
+  `cli.typed_bat.errors`, `cli.typed_fastgwa.errors`).
 - K34: `acat` copied the gene name into a 20-byte stack buffer with `strcpy`
   although a field may hold 510 characters, and dereferenced the NULL of a
   failed output `fopen`. Both buffers now hold a full field and are filled

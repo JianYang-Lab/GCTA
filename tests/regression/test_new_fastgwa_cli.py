@@ -950,6 +950,41 @@ def check_errors(gcta, work):
         assert diagnostic in console, f"Missing {diagnostic!r} for {name}:\n{console}"
         print(f"Passed typed fastgwa runtime error contract: {name}")
 
+    # The GLMM model container used to be written without checking its
+    # stream (K20): a directory at its path now ends the run. The fit needs
+    # the 2000-SNP tuning set of the artifacts fixture.
+    model_work = work / "model_fixture"
+    model_prefix, model_pheno, model_qcovar, _, _ = make_family_fixture(
+        model_work, sample_count=64, marker_count=2049, case_fraction=0.4
+    )
+    model_sparse = make_sparse(gcta, model_work, model_prefix, 1)
+    Path(f"{model_work}/unwritable_model.fastGWA.mdl.bin2").mkdir(parents=True, exist_ok=True)
+    status, _ = next_status(
+        gcta,
+        model_work,
+        "unwritable_model",
+        [
+            "binary",
+            "--bfile",
+            model_prefix,
+            "--grm-sparse",
+            model_sparse,
+            "--pheno",
+            model_pheno,
+            "--mpheno",
+            2,
+            "--qcovar",
+            model_qcovar,
+            "--joint-covar",
+            "--model-only",
+            "--seed",
+            12345,
+        ],
+    )
+    assert status == 1, f"unwritable_model returned {status}"
+    console = (model_work / "unwritable_model.console").read_text(encoding="utf-8")
+    assert "cannot open the file [" in console, console
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

@@ -862,6 +862,9 @@ FastFAM::FastFAM(const Options& options) {
                     std::ofstream o_optimal_rho;
                     if (options_.find("optimal-rho") != options_.end()) {
                         o_optimal_rho.open(options_["out"] + ".optimalrho");
+                        if (!o_optimal_rho) {
+                            LOGGER.e(0, "cannot open the file [" + options_["out"] + ".optimalrho] to write.");
+                        }
                         o_optimal_rho << optimal_rho << std::endl;
                         o_optimal_rho.close();
                     }
@@ -3534,7 +3537,7 @@ void FastFAM::init_binary(const SpMat& fam) {
 
         std::string bin_file = options_["out"] + ".mdl.bin2";
         FILE* p_file = fopen(bin_file.c_str(), "wb");
-        // TODO check the output
+        if (p_file == nullptr) LOGGER.e(0, "cannot open the file [" + bin_file + "] to write.");
         fwrite(magic, 5, sizeof(char), p_file);
         fwrite(&num_indi_, 1, sizeof(uint32_t), p_file);
         uint32_t col_covar = covar_.cols();

@@ -122,6 +122,7 @@ void ld_pruning::run_legacy(const float* genotypes, int sample_count, int marker
 
     const std::string pruned_file = output_prefix + ".prune.in";
     std::ofstream output(pruned_file.c_str());
+    if (!output) LOGGER.e(0, "cannot open the file [" + pruned_file + "] to write.");
     for (unsigned long i = 0; i < remaining; i++) output << marker_names[retained[i]] << std::endl;
     output << std::endl;
 

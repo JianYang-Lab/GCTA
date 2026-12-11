@@ -233,6 +233,7 @@ void ld_multi_score::write(const ld_score::Input& input, int window_size, double
 
     const std::string filename = output_prefix + (dominance ? ".d.multi_score.ld" : ".multi_score.ld");
     std::ofstream output(filename.data());
+    if (!output) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     output << "SNP chr bp MAF";
     for (int j = 0; j < set_count; j++) {
         output << " mean_rsq_" << j + 1 << " snp_num_" << j + 1 << " max_rsq" << j + 1 << " ldscore" << j + 1;

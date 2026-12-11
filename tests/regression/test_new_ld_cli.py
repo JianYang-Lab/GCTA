@@ -839,6 +839,42 @@ def check_errors(gcta, work):
     console = (work / "runtime_unknown_snp.console").read_text(encoding="utf-8")
     assert "cannot find the SNP" in console, console
 
+    # An artifact that cannot be created ends the run instead of leaving no
+    # file behind: a directory sits at each artifact path.
+    sets = write_sets(work)
+    max_prefix = write_max_fixture(work)
+    for name, arguments, artifact in (
+        ("prune", ["prune", 0.5, "--bfile", prefix], ".prune.in"),
+        ("score", ["score", "--bfile", prefix], ".score.ld"),
+        ("score_multi", ["score-multi", sets, "--bfile", prefix], ".multi_score.ld"),
+        ("score_region", ["score-region", 10, "--bfile", region_prefix], ".score.ld"),
+        ("max_rsq", ["max-rsq", "--bfile", max_prefix], ".max_rsq.ld"),
+    ):
+        output = Path(work) / f"unwritable_{name}"
+        Path(f"{output}{artifact}").mkdir(parents=True, exist_ok=True)
+        code = run_next(
+            gcta, work, f"unwritable_{name}", [*ld, *arguments, "--out", f"unwritable_{name}", "--threads", 1]
+        )
+        assert code == 1, f"unwritable_{name}: expected exit 1, got {code}"
+        console = (work / f"unwritable_{name}.console").read_text(encoding="utf-8")
+        assert "cannot open the file [" in console, console
+
+    # ld matrix writes through a FILE*: a failing final flush is reported
+    # when the file is closed instead of leaving a truncated matrix behind.
+    full_matrix = Path(work).joinpath("unwritable_matrix.zld")
+    if full_matrix.is_symlink():
+        full_matrix.unlink()
+    full_matrix.symlink_to("/dev/full")
+    code = run_next(
+        gcta,
+        work,
+        "unwritable_matrix",
+        [*ld, "matrix", "--bfile", prefix, "--out", "unwritable_matrix", "--threads", 1],
+    )
+    assert code == 1, f"unwritable_matrix: expected exit 1, got {code}"
+    console = (work / "unwritable_matrix.console").read_text(encoding="utf-8")
+    assert "cannot write to the file [" in console, console
+
     runtime_out = Path(work) / "runtime_small_region"
     code = run_next(
         gcta,

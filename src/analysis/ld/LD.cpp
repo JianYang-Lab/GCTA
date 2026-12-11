@@ -89,7 +89,11 @@ LD::LD(Geno* initial_geno, const Options& options)
 }
 
 LD::~LD() {
-    fclose(h_ld_);
+    // glibc drops the buffer of a failed flush and still lets fclose succeed,
+    // so the error flag is the only trace of a lost write.
+    const bool write_failed = ferror(h_ld_) != 0;
+    const bool close_failed = fclose(h_ld_) != 0;
+    if (write_failed || close_failed) LOGGER.e(0, "cannot write to the file [" + output_file_ + "].");
 }
 
 void LD::calc_ld(const double* window_geno, int num_window_marker, const double* next_geno, int num_next_marker) {

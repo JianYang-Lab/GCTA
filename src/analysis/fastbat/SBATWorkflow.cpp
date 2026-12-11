@@ -94,7 +94,10 @@ void SBATWorkflow::run_gene() {
     std::string rgoodsnpfile = out_ + ".gene.snpset";
     std::ofstream rogoodsnp;
 
-    if (options_.write_snpset_) rogoodsnp.open(rgoodsnpfile.c_str());
+    if (options_.write_snpset_) {
+        rogoodsnp.open(rgoodsnpfile.c_str());
+        if (!rogoodsnp) LOGGER.e(0, "cannot open the file [" + rgoodsnpfile + "] to write.");
+    }
     const int num_snps = static_cast<int>(snp_name.size());
     for (i = 0; i < num_snps; i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));
     for (i = 0; i < gene_num; i++) {
@@ -200,7 +203,10 @@ void SBATWorkflow::run_set() {
 
     std::string rgoodsnpfile = out_ + ".snpset";
     std::ofstream rogoodsnp;
-    if (options_.write_snpset_) rogoodsnp.open(rgoodsnpfile.c_str());
+    if (options_.write_snpset_) {
+        rogoodsnp.open(rgoodsnpfile.c_str());
+        if (!rogoodsnp) LOGGER.e(0, "cannot open the file [" + rgoodsnpfile + "] to write.");
+    }
 
     const int num_snps = static_cast<int>(snp_name.size());
     for (i = 0; i < num_snps; i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));
@@ -306,7 +312,10 @@ void SBATWorkflow::run_segment() {
 
     std::string rgoodsnpfile = out_ + ".seg.snpset";
     std::ofstream rogoodsnp;
-    if (options_.write_snpset_) rogoodsnp.open(rgoodsnpfile.c_str());
+    if (options_.write_snpset_) {
+        rogoodsnp.open(rgoodsnpfile.c_str());
+        if (!rogoodsnp) LOGGER.e(0, "cannot open the file [" + rgoodsnpfile + "] to write.");
+    }
 
     for (i = 0; i < set_num; i++) {
         bool skip = false;

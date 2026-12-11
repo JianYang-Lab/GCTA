@@ -112,6 +112,7 @@ void MBATWorkflow::run_gene() {
     std::ofstream rogoodsnp;
     if (options_.write_snpset_) {
         rogoodsnp.open(rgoodsnpfile.c_str());
+        if (!rogoodsnp) LOGGER.e(0, "cannot open the file [" + rgoodsnpfile + "] to write.");
     }
     ////////////////////////////////////////////////////
     Eigen::VectorXd p_mbat_combo, p_mbat_svd_prop, fastbat_gene_pvalue, chisq_mbat, chisq_o;
@@ -312,6 +313,7 @@ void MBATWorkflow::run_set() {
     std::ofstream rogoodsnp;
     if (options_.write_snpset_) {
         rogoodsnp.open(rgoodsnpfile.c_str());
+        if (!rogoodsnp) LOGGER.e(0, "cannot open the file [" + rgoodsnpfile + "] to write.");
     }
     const int num_snps = static_cast<int>(snp_name.size());
     for (i = 0; i < num_snps; i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));

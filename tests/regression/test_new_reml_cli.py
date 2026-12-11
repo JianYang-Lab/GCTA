@@ -1579,6 +1579,14 @@ def check_errors(gcta, work):
         [*bivariate, "--grm", grm, "--pheno", disjoint_two, "--out", "bivariate_runtime_disjoint_samples"],
         "no individuals are in common among the input files.",
     )
+    # An artifact that cannot be created ends the run instead of leaving no
+    # file behind: a directory sits at each artifact path.
+    for name, arguments, artifact in (
+        ("runtime_unwritable_blp", ["univariate", "--grm", grm, "--pheno", pheno, "--pred-rand"], ".indi.blp"),
+        ("runtime_unwritable_cvblp", ["univariate", "--grm", grm, "--pheno", pheno, "--cvblup"], ".indi.cvblp"),
+    ):
+        Path(work).joinpath(f"{name}{artifact}").mkdir(parents=True, exist_ok=True)
+        expect_runtime_error(name, [*arguments, "--out", name], "cannot open the file [")
 
 
 def main():

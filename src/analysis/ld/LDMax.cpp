@@ -157,6 +157,7 @@ void ld_max::write(const ld_score::Input& input, int window_size, double rsq_cut
 
     const std::string filename = output_prefix + (dominance ? ".d.max_rsq.ld" : ".max_rsq.ld");
     std::ofstream output(filename.data());
+    if (!output) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     output << "SNP freq max_rsq max_snp multi_rsq multi_rsq_adj" << std::endl;
     for (int i = 0; i < num_marker; i++) {
         if (max_rsq[i] > 0.0 || multi_rsq[i] > -998.0) {

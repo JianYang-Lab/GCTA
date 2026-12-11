@@ -142,6 +142,7 @@ void ld_region::write(const ld_score::Input& input, int segment_bp, bool dominan
     const std::string filename = output_prefix + (dominance ? ".d.score.ld" : ".score.ld");
     LOGGER << "Writing the regional LD score to file [" + filename + "] ..." << std::endl;
     std::ofstream output(filename.data());
+    if (!output) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     output << "SNP chr bp freq mean_rsq snp_num max_rsq ldscore_SNP ldscore_region" << std::endl;
     for (int i = 0; i < num_marker; i++) {
         output << snp_names[input.include_[i]] << " " << input.chromosomes_[input.include_[i]] << " "

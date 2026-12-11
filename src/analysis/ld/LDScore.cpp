@@ -225,6 +225,7 @@ void ld_score::write(const Input& input, int window_size, double rsq_cutoff, boo
 
     const std::string filename = output_prefix + (dominance ? ".d.score.ld" : ".score.ld");
     std::ofstream output(filename.data());
+    if (!output) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     output << "SNP chr bp MAF mean_rsq snp_num max_rsq ldscore" << std::endl;
     for (int i = 0; i < num_marker; i++) {
         output << snp_names[input.include_[i]] << " " << input.chromosomes_[input.include_[i]] << " "

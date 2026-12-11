@@ -266,6 +266,7 @@ reml_analysis::Result<Scalar> reml_analysis::run(const Input<Scalar>& input) {
     if (input.cross_validation_) {
         const std::string random_effect_file = input.output_prefix_ + ".indi.cvblp";
         std::ofstream random_effect_output(random_effect_file.c_str());
+        if (!random_effect_output) LOGGER.e(0, "cannot open the file [" + random_effect_file + "] to write.");
         double logdet = 0.0;
         reml_inversion::invert_v(input.components_, input.component_indices_, sample_count,
                                  variance, input.inversion_, input.inverse_v_, logdet);
