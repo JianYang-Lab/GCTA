@@ -53,10 +53,14 @@ The installed executable finds bundled libraries through `$ORIGIN/../lib`. MKL a
 
 ## macOS
 
-The build uses Apple Clang and OpenMP. Install the toolchain and the native dependencies with Homebrew, plus `dylibbundler` if you want to package a release. The configuration searches Homebrew `libomp` under `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp`; set `GCTA_LIBOMP_ROOT` to the prefix of another installation.
+The build uses Apple Clang and OpenMP. Install the toolchain and the native dependencies with Homebrew, plus `dylibbundler` if you want to package a release. Keep the Homebrew Python: the BGEN drivers locate libzstd through ctypes, and an isolated venv on that interpreter installs the pinned style tools without replacing it. The configuration searches Homebrew `libomp` under `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp`; set `GCTA_LIBOMP_ROOT` to the prefix of another installation.
 
 ```sh
-brew install cmake ninja libomp gsl clang-format ruff
+brew install cmake ninja libomp gsl
+python3 -m venv build/style-tools
+build/style-tools/bin/python -m pip install --upgrade pip
+build/style-tools/bin/python -m pip install 'clang-format==23.1.5' 'ruff==0.17.6'
+export PATH="$PWD/build/style-tools/bin:$PATH"
 export CPM_SOURCE_CACHE="$HOME/.cache/CPM"   # optional: reuse the CPM package cache
 cmake --preset release
 cmake --build build/Release -j8
@@ -67,7 +71,7 @@ Regression status on macOS arm64 (Apple Clang 21):
 
 - The suite runs on macOS. BLAS-dependent scenarios read per-platform baselines from `tests/baselines/<sys.platform>/` and fall back to the shared baselines when no override exists, and a few unit assertions have Apple-specific forms. `cli.typed_*` differential scenarios skip the legacy side unless `GCTA_LEGACY_REFERENCE` names a reference binary. The test drivers and the benchmark pin the BLAS thread count with `MKL_NUM_THREADS` and, because Accelerate reads neither it nor `OMP_NUM_THREADS`, with `VECLIB_MAXIMUM_THREADS`.
 - Apple builds evaluate the folded operator's panel products through the linked GEMM backend (Accelerate); K23 in `docs/development/known_issues.md` records why the row keeps `HostFoldedBlas.cpp`. Non-Apple builds keep the original Eigen expressions.
-- Not available on macOS: the differential against the pinned Linux reference binary and the `analysis.he.perturbed` test. `style.audit` registers only when `clang-format` and `ruff` are on `PATH`: use the releases CI checks with (clang-format 23.1.5 and ruff 0.17.6; the current Homebrew packages read `.clang-format` too), because the `clang-format` bundled with the Command Line Tools cannot read it. Configure with `-DGCTA_REQUIRE_STYLE_TOOLS=ON` to fail instead of skipping when they are missing.
+- Not available on macOS: the differential against the pinned Linux reference binary and the `analysis.he.perturbed` test. `style.audit` registers only when `clang-format` and `ruff` are on `PATH`: use the releases CI checks (clang-format 23.1.5 and ruff 0.17.6 from the `build/style-tools` venv), because the `clang-format` bundled with the Command Line Tools cannot read `.clang-format` and other releases may format differently. Configure with `-DGCTA_REQUIRE_STYLE_TOOLS=ON` to fail instead of skipping when they are missing.
 
 `scripts/mac/build.sh` packages the release through the release preset: it stages the installation with `cmake --install --prefix`, so the build directory keeps the configuration the developer gave it, and bundles the runtime libraries with `dylibbundler`. It refuses to archive a package whose bundled libraries require a newer macOS than the executable's deployment target, because the linker only warns about such libraries; build the release package on the oldest supported macOS, or set `GCTA_PACKAGE_MIN_MACOS` to state a higher floor. The macOS CI job builds the package on `macos-15` for that reason.
 

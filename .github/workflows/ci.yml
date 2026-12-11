@@ -241,9 +241,17 @@ jobs:
       - name: Install dependencies
         # No setup-python here: the BGEN drivers locate libzstd through ctypes,
         # which only the runner's Homebrew Python searches, and pip cannot
-        # install into that interpreter, so the style tools come from Homebrew
-        # too. They let style.audit register on macOS.
-        run: brew install clang-format dylibbundler gsl libomp ninja ruff
+        # install into that interpreter. A venv on the Homebrew Python permits
+        # pip without replacing the interpreter, so its ctypes behavior stays,
+        # and the pinned style tools let style.audit register on macOS.
+        run: |
+          set -euo pipefail
+          brew install dylibbundler gsl libomp ninja
+          python3 -m venv "$RUNNER_TEMP/style-tools"
+          "$RUNNER_TEMP/style-tools/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/style-tools/bin/python" -m pip install \
+            "clang-format==${CLANG_FORMAT_VERSION}" "ruff==${RUFF_VERSION}"
+          echo "$RUNNER_TEMP/style-tools/bin" >> "$GITHUB_PATH"
       - name: Configure
         # The release preset takes MKL_DIR and GCTA_LEGACY_REFERENCE from the
         # environment; both are unset here, so macOS uses Accelerate and the
