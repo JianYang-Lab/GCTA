@@ -1364,21 +1364,6 @@ double FastFAM::mcreml(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
     return h2;
 }
 
-Eigen::SimplicialLDLT<SpMat>& FastFAM::factorize_covariance(const SpMat& covariance_matrix) {
-    // compute() repeats the ordering and the symbolic factorization on every
-    // grid point although V only changes its values.
-    if (ldlt_solver_.rows() != covariance_matrix.rows() ||
-        ldlt_pattern_size_ != covariance_matrix.nonZeros()) {
-        ldlt_solver_.analyzePattern(covariance_matrix);
-        ldlt_pattern_size_ = covariance_matrix.nonZeros();
-    }
-    ldlt_solver_.factorize(covariance_matrix);
-    if (ldlt_solver_.info() != Eigen::Success) {
-        LOGGER.e(0, "the V matrix is not invertible.");
-    }
-    return ldlt_solver_;
-}
-
 void FastFAM::log_lreml(const Eigen::Ref<const Eigen::VectorXd> pheno_values, const std::vector<double>& varcomp, double& log_l, double* hinv) {
     int n_comp = varcomp.size();
     int sample_count = components_[0].cols();
@@ -1388,7 +1373,11 @@ void FastFAM::log_lreml(const Eigen::Ref<const Eigen::VectorXd> pheno_values, co
         covariance_matrix += varcomp[j] * components_[j];
     }
 
-    Eigen::SimplicialLDLT<SpMat>& v_ldlt_solver = factorize_covariance(covariance_matrix);
+    Eigen::SimplicialLDLT<SpMat> v_ldlt_solver;
+    v_ldlt_solver.compute(covariance_matrix);
+    if (v_ldlt_solver.info() != Eigen::Success) {
+        LOGGER.e(0, "the V matrix is not invertible.");
+    }
 
     Eigen::VectorXd diagonal = v_ldlt_solver.vectorD();
     double logdet_v = diagonal.array().log().sum();
@@ -3166,7 +3155,11 @@ double var_vector(const Eigen::Ref<Eigen::VectorXd> vec) {
 
 double FastFAM::bin_log_l(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix) {
     SpMat covariance_matrix = weight_matrix + cur_tao * fam;
-    Eigen::SimplicialLDLT<SpMat>& v_ldlt_solver = factorize_covariance(covariance_matrix);
+    Eigen::SimplicialLDLT<SpMat> v_ldlt_solver;
+    v_ldlt_solver.compute(covariance_matrix);
+    if (v_ldlt_solver.info() != Eigen::Success) {
+        LOGGER.e(0, "the V matrix is not invertible.");
+    }
 
     Eigen::MatrixXd solved_covariates = v_ldlt_solver.solve(design_matrix); // n*c
     if (v_ldlt_solver.info() != Eigen::Success) {
