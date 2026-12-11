@@ -204,27 +204,33 @@ bool test_hard_recode_tiles() {
 }
 
 bool test_hard_recode_short_row() {
-    // 100 kept samples need two words and every plane row holds only the
-    // first: the 36 samples beyond it decode as missing instead of being read
-    // from past the end of the row.
+    // 100 kept samples need two words. A plane row can hold a whole first word
+    // (64 stored samples) or a partially filled second word (70 stored
+    // samples): every sample beyond the stored count must decode as missing
+    // instead of reading a word that is not there or decoding zero padding as
+    // genotype 0.
     const std::size_t sample_count = 100;
-    const std::size_t stored_count = 64;
     std::vector<int> keep(sample_count);
     for (std::size_t i = 0; i < sample_count; i++) keep[i] = static_cast<int>(i);
     const std::vector<int> include{0};
     const std::vector<std::string> allele1{"A"};
     const std::vector<std::string> ref_a{"A"};
-    const std::vector<int> codes = make_genotype_codes(stored_count, 0);
-    const std::pair<BitRows, BitRows> planes = make_planes({codes});
-    std::vector<float> genotypes(sample_count, -123.0f);
-    std::vector<std::vector<float>> geno_dose;
-    capture_stdout([&]() {
-        mlma_genotype::recode(genotypes.data(), keep, include, false, geno_dose, planes.first, planes.second,
-                              allele1, ref_a);
-    });
-    std::vector<float> expected(sample_count, 1e6f);
-    for (std::size_t i = 0; i < stored_count; i++) expected[i] = expected_recode_value(codes[i], true);
-    return equals(genotypes, expected, "MLMA genotype recode of a short row differs");
+    for (std::size_t stored_count : {std::size_t{64}, std::size_t{70}}) {
+        const std::vector<int> codes = make_genotype_codes(stored_count, 0);
+        const std::pair<BitRows, BitRows> planes = make_planes({codes});
+        std::vector<float> genotypes(sample_count, -123.0f);
+        std::vector<std::vector<float>> geno_dose;
+        capture_stdout([&]() {
+            mlma_genotype::recode(genotypes.data(), keep, include, false, geno_dose, planes.first, planes.second,
+                                  allele1, ref_a);
+        });
+        std::vector<float> expected(sample_count, 1e6f);
+        for (std::size_t i = 0; i < stored_count; i++) expected[i] = expected_recode_value(codes[i], true);
+        const char* message = stored_count == 64 ? "MLMA genotype recode of a whole-word short row differs"
+                                                 : "MLMA genotype recode of a partial-word short row differs";
+        if (!equals(genotypes, expected, message)) return false;
+    }
+    return true;
 }
 
 bool test_hard_standardize() {
