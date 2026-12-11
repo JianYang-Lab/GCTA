@@ -6,10 +6,10 @@
 #include <vector>
 
 // One marker's hard-call plane: one bit per retained sample, packed into
-// 64-bit words. The words are exposed read-only because the packing is part
+// 64-bit words. Readers get the words read-only because the packing is part
 // of the storage contract for callers that read a row a word at a time: bit i
 // lies in word i / 64 at position i % 64, and every bit from size() to the end
-// of the last word stays zero.
+// of the last word stays zero. Only the BED decoder writes whole words.
 class BitRow {
   public:
     // Assigns one bit; it can stand in for the bit like std::vector<bool>::reference.
@@ -76,6 +76,10 @@ class BitRow {
     }
 
     const std::uint64_t* data() const noexcept {
+        return words_.data();
+    }
+
+    std::uint64_t* data() noexcept {
         return words_.data();
     }
 

@@ -2,10 +2,14 @@
 #include "data/individual/formats/BedFile.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 #include <iostream>
+#include <random>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -157,6 +161,84 @@ bool test_indexed_truncated() {
     return check(!ok, "truncated indexed BED was accepted");
 }
 
+// The two alleles of one sample's code, read bit by bit from its byte.
+std::pair<bool, bool> code_planes(std::uint8_t byte, int sample) {
+    const int low = (byte >> (2 * (sample % 4))) & 1;
+    const int high = (byte >> (2 * (sample % 4) + 1)) & 1;
+    return {high == 0, low == 0};
+}
+
+bool planes_match_codes(const BitRow& first, const BitRow& second, const std::uint8_t* row,
+                        int individual_count, const std::string& label) {
+    for (int sample = 0; sample < individual_count; sample++) {
+        const std::pair<bool, bool> expected = code_planes(row[sample / 4], sample);
+        if (!check(first[sample] == expected.first && second[sample] == expected.second,
+                   label + ": code of sample " + std::to_string(sample) + " differs")) {
+            return false;
+        }
+    }
+    for (std::size_t word_index = 0; word_index < first.word_count(); word_index++) {
+        const std::size_t bits_left = individual_count - word_index * 64;
+        const std::uint64_t used =
+            bits_left >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits_left) - 1;
+        if (!check((first.data()[word_index] & ~used) == 0 && (second.data()[word_index] & ~used) == 0,
+                   label + ": a bit past the last sample is set")) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The whole-row path must agree with a bit-at-a-time reading of the codes for
+// every sample count, including a partly used last byte whose unused codes are
+// set. Random bytes stand in for the padding, so every sample count appears
+// with each of the four codes in its last byte.
+bool test_whole_rows_match_codes() {
+    std::mt19937 generator(12345);
+    const int snp_count = 3;
+    for (const int individual_count : {1, 2, 3, 4, 5, 7, 8, 63, 64, 65, 100, 129, 257, 1000}) {
+        const std::size_t row_bytes = (static_cast<std::size_t>(individual_count) + 3) / 4;
+        std::string bytes;
+        std::vector<std::uint8_t> raw;
+        for (std::size_t index = 0; index < row_bytes * snp_count; index++) {
+            const auto value = static_cast<std::uint8_t>(generator());
+            bytes.push_back(static_cast<char>(value));
+            raw.push_back(value);
+        }
+        const std::string label = std::to_string(individual_count) + " samples";
+        std::istringstream input(bytes);
+        bed_file::Planes planes;
+        if (!check(bed_file::read_snp_major(input, snp_count, individual_count, {1, 1, 1},
+                                            std::vector<int>(individual_count, 1), snp_count,
+                                            individual_count, planes),
+                   "whole-row read failed for " + label)) {
+            return false;
+        }
+        for (int snp = 0; snp < snp_count; snp++) {
+            if (!planes_match_codes(planes.first_[snp], planes.second_[snp], raw.data() + snp * row_bytes,
+                                    individual_count, "whole row, " + label)) {
+                return false;
+            }
+        }
+
+        std::istringstream indexed_input(bytes);
+        BitRows first(snp_count, BitRow(individual_count));
+        BitRows second(snp_count, BitRow(individual_count));
+        if (!check(bed_file::read_snp_major_indexed(indexed_input, {{0, 0}, {1, 1}, {2, 2}},
+                                                    std::vector<int>(individual_count, 1), first, second),
+                   "indexed whole-row read failed for " + label)) {
+            return false;
+        }
+        for (int snp = 0; snp < snp_count; snp++) {
+            if (!planes_match_codes(first[snp], second[snp], raw.data() + snp * row_bytes, individual_count,
+                                    "indexed whole row, " + label)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -172,6 +254,7 @@ int main() {
     ok = test_indexed_individual_subset() && ok;
     ok = test_indexed_empty_pairs() && ok;
     ok = test_indexed_truncated() && ok;
+    ok = test_whole_rows_match_codes() && ok;
     if (!ok) return 1;
     std::cout << "bed_file tests passed" << std::endl;
     return 0;
