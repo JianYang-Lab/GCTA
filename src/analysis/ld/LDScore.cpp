@@ -2,6 +2,9 @@
 
 #include "infra/Logger.h"
 
+#include "linalg/Gemm.h"
+#include "linalg/MatrixView.hpp"
+
 #include <Eigen/Dense>
 
 #include <algorithm>
@@ -12,6 +15,22 @@
 #include <vector>
 
 namespace {
+
+Eigen::MatrixXf compute_gram(const gcta_linalg::ExecutionContext& context, const Eigen::MatrixXf& genotypes,
+                             int start_col, int sub_size) {
+    if (context.backend == gcta_linalg::BackendKind::Cuda) {
+        Eigen::MatrixXf product(sub_size, genotypes.cols());
+        const gcta_linalg::ConstMatrixView<float> left_view(
+            genotypes.data() + static_cast<Eigen::Index>(start_col) * genotypes.outerStride(), genotypes.rows(),
+            sub_size, genotypes.outerStride());
+        const gcta_linalg::ConstMatrixView<float> right_view(genotypes);
+        gcta_linalg::MatrixView<float> out_view(product);
+        gcta_linalg::gemm(context, left_view, right_view, out_view, gcta_linalg::Transpose::Yes,
+                          gcta_linalg::Transpose::No);
+        return product;
+    }
+    return genotypes.block(0, start_col, genotypes.rows(), sub_size).transpose() * genotypes;
+}
 
 template <typename Scalar>
 void accumulate_split(const ld_score::Input& input, int size, int size_limit,
@@ -37,7 +56,7 @@ void accumulate_split(const ld_score::Input& input, int size, int size_limit,
         if (sub_size < 3) continue;
 
         ld_score::Vector<Scalar> ssx_sub = ssx_sqrt_inv.segment(points[i], sub_size);
-        Eigen::MatrixXf rsq_sub = genotypes.block(0, points[i], input.sample_count_, sub_size).transpose() * genotypes;
+        Eigen::MatrixXf rsq_sub = compute_gram(input.execution_context_, genotypes, points[i], sub_size);
         ld_score::Vector<Scalar> rsq_size_sub(sub_size), mean_sub(sub_size);
         ld_score::Vector<Scalar> max_sub = ld_score::Vector<Scalar>::Constant(sub_size, -1.0);
 
@@ -163,7 +182,7 @@ void ld_score::accumulate(const Input& input, const std::vector<int>& points,
             accumulate_split(input, size, size_limit, genotypes, ssx_sqrt_inv, rsq_cutoff,
                              rsq_size, mean_sub, max_sub, s1, s2, second);
         } else {
-            Eigen::MatrixXf rsq_sub = genotypes.transpose() * genotypes;
+            Eigen::MatrixXf rsq_sub = compute_gram(input.execution_context_, genotypes, 0, size);
             #pragma omp parallel for
             for (int j = 0; j < size; j++) {
                 rsq_size[j] = 0.0;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <Eigen/Dense>
 
 #include <functional>
@@ -19,6 +21,7 @@ struct Input {
     int sample_count_;
     bool adjust_;
     const MatrixReader& read_matrix_;
+    gcta_linalg::ExecutionContext execution_context_ = {};
 };
 
 struct Partitions {

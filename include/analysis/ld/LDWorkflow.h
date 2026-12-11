@@ -2,6 +2,8 @@
 
 #include "data/individual/GenotypeData.h"
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <Eigen/Dense>
 
 #include <string>
@@ -36,6 +38,7 @@ class LDWorkflow : public GenotypeData {
         int segment_size_ = 100000;
         double pruning_cutoff_ = -1.0;
         bool adjust_ld_score_ = false;
+        gcta_linalg::ExecutionContext execution_context_;
     };
 
     LDWorkflow(GenotypeData&& data, Options options);

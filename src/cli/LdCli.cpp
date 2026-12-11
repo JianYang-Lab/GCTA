@@ -49,6 +49,10 @@ CLI::App* add_prune(CLI::App& app, LdCommand& command, DosageOptionValues& value
     add_threads_option(*prune, command.runtime_);
     prune->add_option("--window-kb", command.window_kb_, "LD window size in kb")
         ->check(CLI::Range(1.0, 20000.0));
+    prune->add_option("--device", command.device_, "Compute device for LD pruning: cpu or cuda")
+        ->check(CLI::IsMember({"cpu", "cuda"}));
+    prune->add_option("--gpu-id", command.gpu_id_, "CUDA device index (used with --device cuda)")
+        ->check(CLI::NonNegativeNumber);
     return prune;
 }
 
@@ -67,6 +71,10 @@ CLI::App* add_score(CLI::App& app, LdCommand& command, DosageOptionValues& value
         ->check(CLI::Range(0.0, 1.0));
     score->add_flag("--adjust", command.adjust_, "Adjust LD scores for the sample size");
     score->add_flag("--dominance", command.dominance_, "Code genotypes for dominance effects");
+    score->add_option("--device", command.device_, "Compute device for LD score calculation: cpu or cuda")
+        ->check(CLI::IsMember({"cpu", "cuda"}));
+    score->add_option("--gpu-id", command.gpu_id_, "CUDA device index (used with --device cuda)")
+        ->check(CLI::NonNegativeNumber);
     return score;
 }
 
@@ -272,7 +280,8 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     if (error.empty()) error = float_error(*used, command);
     if (error.empty()) error = validate_dosage_filters(*used, values);
     if (error.empty()) error = score_file_error(*used);
-    if (error.empty() && used == matrix && given_count(*used, "--gpu-id") > 0 && command.device_ != "cuda") {
+    if (error.empty() && (used == matrix || used == score || used == prune) && given_count(*used, "--gpu-id") > 0 &&
+        command.device_ != "cuda") {
         error = "--gpu-id requires --device cuda";
     }
     if (!error.empty()) {

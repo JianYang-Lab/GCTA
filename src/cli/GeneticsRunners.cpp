@@ -368,8 +368,15 @@ void run_ld_command(const cli::LdCommand& command) {
     options.segment_size_ = command.segment_kb_ * 1000;
     options.pruning_cutoff_ = command.prune_rsq_;
     options.adjust_ld_score_ = command.adjust_;
-    LDWorkflow workflow(std::move(genotype_data), std::move(options));
-    workflow.run();
+    options.execution_context_.backend =
+        command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    options.execution_context_.device_id = command.gpu_id_;
+    try {
+        LDWorkflow workflow(std::move(genotype_data), std::move(options));
+        workflow.run();
+    } catch (const std::exception& error) {
+        LOGGER.e(0, error.what());
+    }
 }
 
 int cli::run_next_population(int argc, char* argv[]) {

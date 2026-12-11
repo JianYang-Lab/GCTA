@@ -4,6 +4,9 @@
 
 #include "infra/Logger.h"
 
+#include "linalg/Gemm.h"
+#include "linalg/MatrixView.hpp"
+
 #include <algorithm>
 #include <fstream>
 #include <functional>
@@ -54,7 +57,8 @@ std::vector<int> ld_pruning::correlated_markers(int size, int start, const float
 void ld_pruning::prune_blocks(const float* genotypes, int sample_count, int marker_count,
                               const std::vector<int>& points, const std::vector<int>& include,
                               const std::vector<int>& chromosomes, double cutoff,
-                              std::vector<int>& removed) {
+                              std::vector<int>& removed,
+                              const gcta_linalg::ExecutionContext& execution_context) {
     const unsigned long num_indi = sample_count;
     const unsigned long num_marker = marker_count;
     for (std::size_t i = 0; i < points.size() - 1; i++) {
@@ -62,14 +66,24 @@ void ld_pruning::prune_blocks(const float* genotypes, int sample_count, int mark
         const unsigned long size = points[i + 1] - points[i] + 1;
         if (size < 3) continue;
 
-        auto* block = new float[num_indi * size];
+        std::vector<float> block(num_indi * size);
         #pragma omp parallel for
         for (unsigned long j = 0; j < num_indi; j++) {
-            for (unsigned long k = 0, source_idx = points[i]; k < size; k++, source_idx++) block[j * size + k] = genotypes[j * num_marker + source_idx];
+            for (unsigned long k = 0, source_idx = points[i]; k < size; k++, source_idx++) {
+                block[j * size + k] = genotypes[j * num_marker + source_idx];
+            }
         }
 
-        auto* rsq = new float[size * size];
-        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, size, size, num_indi, 1.0, block, size, block, size, 0.0, rsq, size);
+        // Row-major block (num_indi x size) is column-major B (size x num_indi),
+        // so row-major rsq = block^T * block equals column-major B * B^T.
+        std::vector<float> rsq(size * size);
+        const gcta_linalg::ConstMatrixView<float> block_view(block.data(), static_cast<Eigen::Index>(size),
+                                                             static_cast<Eigen::Index>(num_indi),
+                                                             static_cast<Eigen::Index>(size));
+        gcta_linalg::MatrixView<float> rsq_view(rsq.data(), static_cast<Eigen::Index>(size),
+                                                static_cast<Eigen::Index>(size), static_cast<Eigen::Index>(size));
+        gcta_linalg::gemm(execution_context, block_view, block_view, rsq_view, gcta_linalg::Transpose::No,
+                          gcta_linalg::Transpose::Yes);
         #pragma omp parallel for
         for (unsigned long j = 0; j < size; j++) {
             for (unsigned long k = 0; k < size; k++) {
@@ -78,11 +92,8 @@ void ld_pruning::prune_blocks(const float* genotypes, int sample_count, int mark
                 rsq[index] = rsq[index] * rsq[index];
             }
         }
-        const std::vector<int> block_removed = correlated_markers(static_cast<int>(size), points[i], rsq, cutoff);
+        const std::vector<int> block_removed = correlated_markers(static_cast<int>(size), points[i], rsq.data(), cutoff);
         removed.insert(removed.end(), block_removed.begin(), block_removed.end());
-
-        delete[] block;
-        delete[] rsq;
     }
 }
 
@@ -94,16 +105,17 @@ void ld_pruning::run_legacy(const float* genotypes, int sample_count, int marker
                             const std::vector<std::string>& marker_names,
                             const std::vector<int>& retained,
                             const std::string& output_prefix,
-                            const std::function<void(const std::vector<std::string>&)>& remove_callback) {
+                            const std::function<void(const std::vector<std::string>&)>& remove_callback,
+                            const gcta_linalg::ExecutionContext& execution_context) {
     const std::vector<int> original_include(include);
 
     LOGGER << "\nPruning SNPs for LD ..." << std::endl;
     std::vector<int> removed;
     prune_blocks(genotypes, sample_count, marker_count, primary_points, original_include,
-                 chromosomes, cutoff, removed);
+                 chromosomes, cutoff, removed, execution_context);
     if (secondary_points.size() > 1) {
         prune_blocks(genotypes, sample_count, marker_count, secondary_points, original_include,
-                     chromosomes, cutoff, removed);
+                     chromosomes, cutoff, removed, execution_context);
     }
 
     std::stable_sort(removed.begin(), removed.end());

@@ -8680,6 +8680,21 @@
               "default": 10000,
               "config": "window_kb_ * 1000 -> window_size_"
             },
+            "--device": {
+              "values": [
+                "cpu",
+                "cuda"
+              ],
+              "default": "cpu",
+              "config": "device_ -> LDWorkflow::Options::execution_context_.backend; cpu stays default and cuda runs FP32 block GEMM via gcta::linalg"
+            },
+            "--gpu-id": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "gpu_id_ -> LDWorkflow::Options::execution_context_.device_id; requires --device cuda"
+            },
             "--exclude-region-bp": {
               "values": [
                 "<chr> <bp> <kb>"
@@ -8772,6 +8787,21 @@
               ],
               "default": false,
               "config": "dominance_"
+            },
+            "--device": {
+              "values": [
+                "cpu",
+                "cuda"
+              ],
+              "default": "cpu",
+              "config": "device_ -> LDWorkflow::Options::execution_context_.backend; cpu stays default and cuda runs FP32 window GEMM via gcta::linalg"
+            },
+            "--gpu-id": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "gpu_id_ -> LDWorkflow::Options::execution_context_.device_id; requires --device cuda"
             },
             "--exclude-region-bp": {
               "values": [

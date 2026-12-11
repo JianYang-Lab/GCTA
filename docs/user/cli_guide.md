@@ -142,13 +142,14 @@ The family parsers reuse the slices in `src/cli/NextOptions.cpp` and
 - **Runtime.** `--out <prefix>` (required) and `--threads <n>`.
 - **Accelerator.** `--device <cpu|cuda>` (default `cpu`) and `--gpu-id <n>`
   (default `0`, requires `--device cuda`) select run-time CUDA execution on the
-  commands that support it: `grm build`, `grm pca`, `ld matrix`,
-  `reml univariate` and `reml bivariate`. CUDA requires a build configured with
-  `-DGCTA_ENABLE_CUDA=ON`; a CPU-only build, an unknown device or an invalid
-  GPU id fails loudly instead of falling back to the CPU, and it fails before
-  the command creates an output file, so only the log is left. `reml` is the
-  one logged exception: a V that is not positive definite is inverted with LU
-  on the CPU, with a warning in the log for each such inversion.
+  commands that support it: `grm build`, `grm pca`, `ld matrix`, `ld score`,
+  `ld prune`, `reml univariate` and `reml bivariate`. CUDA requires a build
+  configured with `-DGCTA_ENABLE_CUDA=ON`; a CPU-only build, an unknown device
+  or an invalid GPU id fails loudly instead of falling back to the CPU, and it
+  fails before the command creates an output file, so only the log is left.
+  `reml` is the one logged exception: a V that is not positive definite is
+  inverted with LU on the CPU, with a warning in the log for each such
+  inversion.
 
 ## Legacy flag to typed command
 

@@ -428,8 +428,8 @@ Tests: `cli.fastgwa_cli`, `cli.typed_fastgwa.artifacts`, `cli.typed_fastgwa.erro
 | Action | Sources | Positional | Options (default) | Operation | Artifacts |
 |---|---|---|---|---|---|
 | `blocks` | `--bfile`, `--mbfile` | `<snp-list>` | `--window-kb` (10000, `[1, 20000]`), `--alpha` (0.05, finite `> 0`), `--include-q` | `Blocks` | `.rsq.ld`, `.r.ld`, `.snp.ld` |
-| `prune` | PLINK or a dosage pair | `<rsq>`: finite `[0.0001, 0.9999]` | `--window-kb` (10000) | `Prune` | `.prune.in` |
-| `score` | PLINK or a dosage pair | none | `--window-kb`, `--rsq-cutoff` (0, `[0, 1]`), `--adjust`, `--dominance` | `MeanRsq` | `.score.ld`, or `.d.score.ld` with `--dominance` |
+| `prune` | PLINK or a dosage pair | `<rsq>`: finite `[0.0001, 0.9999]` | `--window-kb` (10000), `--device` (`cpu`\|`cuda`, default `cpu`), `--gpu-id` (integer ≥ 0, default `0`, requires `--device cuda`) | `Prune` | `.prune.in` |
+| `score` | PLINK or a dosage pair | none | `--window-kb`, `--rsq-cutoff` (0, `[0, 1]`), `--adjust`, `--dominance`, `--device` (`cpu`\|`cuda`, default `cpu`), `--gpu-id` (integer ≥ 0, default `0`, requires `--device cuda`) | `MeanRsq` | `.score.ld`, or `.d.score.ld` with `--dominance` |
 | `score-multi` | PLINK or a dosage pair | `<set-list>` | as `score` | `MultiSet` | `.multi_score.ld`, or `.d.multi_score.ld` |
 | `score-region` | `--bfile`, `--mbfile` or `--score-file <file>` | `[size]`: integer `[10, 2147483]` kb, default 200 | as `score`, plus `--score-file` | `Region` | `.score.ld`, or `.d.score.ld` |
 | `max-rsq` | PLINK or a dosage pair | none | as `score` | `MaxRsq` | `.max_rsq.ld`, or `.d.max_rsq.ld` |

@@ -401,6 +401,21 @@ void check_matrix(const TempFiles& files) {
     expect_usage_error("matrix gpu-id without cuda", extend(matrix_base, {"--gpu-id", "0"}));
     expect_usage_error("matrix negative gpu-id", extend(matrix_base, {"--device", "cuda", "--gpu-id", "-1"}));
 
+    const cli::LdParseResult cuda_score =
+        expect_ok("score cuda device", {"ld", "score", "--bfile", "data", "--out", "out", "--device", "cuda", "--gpu-id", "2"});
+    check(cuda_score.command_.action_ == cli::LdAction::Score && cuda_score.command_.device_ == "cuda" &&
+              cuda_score.command_.gpu_id_ == 2,
+          "score cuda device: records device and gpu_id");
+    expect_usage_error("score gpu-id without cuda", {"ld", "score", "--bfile", "data", "--out", "out", "--gpu-id", "0"});
+
+    const cli::LdParseResult cuda_prune = expect_ok(
+        "prune cuda device", {"ld", "prune", "0.5", "--bfile", "data", "--out", "out", "--device", "cuda", "--gpu-id", "1"});
+    check(cuda_prune.command_.action_ == cli::LdAction::Prune && cuda_prune.command_.device_ == "cuda" &&
+              cuda_prune.command_.gpu_id_ == 1,
+          "prune cuda device: records device and gpu_id");
+    expect_usage_error("prune gpu-id without cuda",
+                       {"ld", "prune", "0.5", "--bfile", "data", "--out", "out", "--gpu-id", "0"});
+
     expect_usage_error("matrix r and r2", extend(matrix_base, {"--r", "--r2"}));
     expect_usage_error("matrix window negative", extend(matrix_base, {"--window-kb", "-1"}));
     expect_usage_error("matrix window above ceiling", extend(matrix_base, {"--window-kb", "2147484"}));
