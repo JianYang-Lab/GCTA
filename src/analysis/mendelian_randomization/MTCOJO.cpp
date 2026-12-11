@@ -537,10 +537,13 @@ std::vector<int> rm_cor_elements(EigenMatrix r_mat, double r2_thresh, bool r2_fl
         std::stable_sort(rm_mat_id1.begin(), rm_mat_id1.end());
         rm_mat_id1.erase(std::unique(rm_mat_id1.begin(), rm_mat_id1.end()), rm_mat_id1.end());
 
+        // The cursor reaches the end of the list after the last removed ID,
+        // so every later SNP must stop comparing instead of reading past it.
+        const int num_rm = static_cast<int>(rm_mat_id1.size());
         int k = 0;
-        kept_id.resize(num_ld_snp - rm_mat_id1.size());
+        kept_id.resize(num_ld_snp - num_rm);
         for (i = 0, j = 0, k = 0; i < num_ld_snp; i++) {
-            if (i == rm_mat_id1[j]) {
+            if (j < num_rm && i == rm_mat_id1[j]) {
                 j++;
                 continue;
             }
@@ -1782,9 +1785,14 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
         for (j = 0; j < nsnp; j++) snp_pair_flag[j] = snp_val_flag_[0][meta_remain_snp_[j]] && snp_val_flag_[i][meta_remain_snp_[j]];
         gsmr_rst = gsmr_meta(snp_instru, meta_snp_b_.col(i), meta_snp_se_.col(i), meta_snp_pval_.col(i), meta_snp_b_.col(0), meta_snp_se_.col(0), meta_snp_pval_.col(0), 0, snp_pair_flag, gwas_thresh, clump_wind_size, clump_r2_thresh, std_heidi_thresh, global_heidi_thresh, ld_fdr_thresh, nsnp_gsmr, pleio_snps, err_msg);
         if (std::isnan(gsmr_rst[3])) {
+            // gsmr_meta returns all NaN when it fails: keep the rg-based
+            // estimate instead of replacing it with the NaN below.
             LOGGER.w(0, err_msg);
             LOGGER.i(0, "bxy is estimated from rg.");
             bxy_est(i - 1) = ldsc_slope(i, 0) * sqrt(ldsc_slope(0, 0) / ldsc_slope(i, i));
+            LOGGER.i(0, "bxy " + std::to_string(bxy_est(i - 1)) + " NA");
+        } else {
+            bxy_est(i - 1) = gsmr_rst[0];
             LOGGER.i(0, "bxy " + std::to_string(gsmr_rst[0]) + " " + std::to_string(gsmr_rst[1]));
         }
         // Saving pleiotropic SNPs
@@ -1792,8 +1800,6 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
             ss_pleio << covar_pheno_name_[i - 1] << " " << target_pheno_name_ << " " << pleio_snps << std::endl;
             pleio_flag = true;
         }
-        bxy_est(i - 1) = gsmr_rst[0];
-        LOGGER.i(0, "bxy " + std::to_string(gsmr_rst[0]) + " " + std::to_string(gsmr_rst[1]));
         LOGGER.i(0, "GSMR analysis for covariate #" + std::to_string(i) + " (" + trait_name[i] + ") completed.");
     }
     if (pleio_flag) {

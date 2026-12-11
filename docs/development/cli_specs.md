@@ -540,6 +540,7 @@ Input: exactly one of `--bfile`/`--mbfile` (the PLINK fileset is the LD referenc
 - `--heidi-thresh 0` alone disables both HEIDI thresholds; `--heidi-thresh 0 <global>` keeps the explicit global value. `--snp-min` renames `--gsmr-snp-min` and absorbs the `--gsmr-snp` alias.
 - Nonexistent list, bxy and LD directory paths fail the `ExistingFile`/`ExistingDirectory` validators before the log opens; wrong but parseable file contents keep the runtime failure with the legacy diagnostic.
 - `--gsmr-ld-fdr` and `--gsmr2-beta` keep their published GSMR2 names. `--gsmr-alg`, `--heidi-snp` and `--clump-p1` were obsolete errors and are not carried.
+- mtCOJO falls back to the rg-based `bxy` when GSMR finds fewer instruments than `--snp-min`; the estimate is logged as `bxy <value> NA` and drives the conditional columns (K30). The pinned reference overwrote it with NaN, so `workflow.mtcojo_beta_shortfall` is pinned by the conditional formula, not by a reference comparison.
 
 Artifacts: `gsmr` writes `<out>.gsmr` every run, `<out>.eff_plot.gz` with `--effect-plot` and enough instruments, and `<out>.pleio_snps` when HEIDI outliers were filtered. `mtcojo` writes `<out>.mtcojo.cma` every run and `<out>.pleio_snps` when outliers were filtered during the bxy estimation. Both write the QC side effects `<out>.badsnps`, `<out>.freq.badsnps` and `<out>.mono.badsnps` when the corresponding filter removes SNPs.
 

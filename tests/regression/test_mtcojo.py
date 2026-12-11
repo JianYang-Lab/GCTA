@@ -393,6 +393,17 @@ def run_beta_heidi_global(gcta, work_dir, threads):
     return result
 
 
+def read_fallback_bxy(output):
+    """The rg-based estimate logged right after the GSMR shortfall warning."""
+    lines = Path(f"{output}.log").read_text(encoding="utf-8").splitlines()
+    line = lines[lines.index("bxy is estimated from rg.") + 1]
+    fields = line.split()
+    assert len(fields) == 3 and fields[0] == "bxy", line
+    value = float(fields[1])
+    assert math.isfinite(value), line
+    return value
+
+
 def run_beta_heidi_shortfall(gcta, work_dir, threads):
     work_dir = Path(work_dir)
     prefix, trait_list, reference, weights = make_internal_fixture(work_dir)
@@ -406,12 +417,12 @@ def run_beta_heidi_shortfall(gcta, work_dir, threads):
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "Not enough SNPs to perform GSMR analysis. At least 10 SNPs are required." in log
     assert "bxy is estimated from rg." in log
-    assert "bxy nan nan" in log
+    assert "bxy nan nan" not in log
+    # The rg-based estimate used to be overwritten by the NaN GSMR result, so
+    # every conditional column came out NaN.
+    observed_bxy = read_fallback_bxy(output)
     result = Path(f"{output}.mtcojo.cma")
-    rows = read_table(result)
-    assert rows[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bC_se", "bC_pval"]
-    assert len(rows) == INTERNAL_COUNT + 1
-    assert all(math.isnan(float(row[column])) for row in rows[1:] for column in (8, 9, 10))
+    assert_single_covar_output(result, internal_statistics("Y"), internal_statistics("X"), observed_bxy)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     return result
 

@@ -460,7 +460,57 @@ def run_overlap(gcta, work_dir, algorithm, threads):
         correlation_line = lines[lines.index("Correlation:") + 1]
         observed_correlation = float(correlation_line.split()[1])
         assert math.isclose(observed_correlation, expected_correlation, rel_tol=2e-5, abs_tol=1e-6)
+    if algorithm == 0:
+        check_overlap_intercept_pairs(gcta, Path(work_dir) / "intercept_pairs", threads)
     return result
+
+
+def check_overlap_intercept_pairs(gcta, work_dir, threads):
+    """Each exposure-outcome pair must report its own LD-score intercept: the
+    reference gave every outcome of an exposure the first pair's value."""
+    work_dir = Path(work_dir)
+    prefix, exposures, outcomes, reference, weights = make_overlap_fixture(work_dir)
+    # A copy of the exposure as the second outcome: its intercept with the
+    # exposure differs from the mirrored first outcome's exact zero.
+    second_outcome = work_dir / "outcome2.ma"
+    second_outcome.write_text((work_dir / "exposure.ma").read_text(encoding="utf-8"), encoding="utf-8")
+    second_list = work_dir / "outcomes2.txt"
+    second_list.write_text(f"OUT2 {second_outcome}\n", encoding="utf-8")
+    both_list = work_dir / "outcomes_both.txt"
+    both_list.write_text(outcomes.read_text(encoding="utf-8") + f"OUT2 {second_outcome}\n", encoding="utf-8")
+
+    def intercepts(name, outcome_list):
+        output = run_gcta(
+            gcta,
+            work_dir,
+            name,
+            [
+                "gsmr",
+                exposures,
+                outcome_list,
+                "--bfile",
+                prefix,
+                "--sample-overlap",
+                0,
+                "--ref-ld-chr",
+                reference,
+                "--w-ld-chr",
+                weights,
+                "--snp-min",
+                2,
+                "--heidi-thresh",
+                0,
+            ],
+            threads=threads,
+        )
+        lines = output.with_suffix(".log").read_text(encoding="utf-8").splitlines()
+        return [float(value) for value in lines[lines.index("Intercept:") + 1].split()[1:]]
+
+    first = intercepts("intercept_first", outcomes)
+    second = intercepts("intercept_second", second_list)
+    assert len(first) == 1 and len(second) == 1
+    assert first != second, "the two outcomes need different intercepts for this check to tell the pairs apart"
+    assert intercepts("intercept_both", both_list) == [*first, *second]
 
 
 def expect_invalid_overlap(gcta, work_dir):

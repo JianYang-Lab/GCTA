@@ -232,7 +232,9 @@ EigenMatrix MRAnalysis::sample_overlap_ldsc(std::vector<std::vector<bool>> snp_v
     ldsc_var_rg = ldsc_snp_rg(ldsc_var_h2, bhat_z, bhat_n, ref_ld, w_ld, snp_flag, trait_indx1, trait_indx2, n_cm_ld_snps, ttl_mk_num, trait_name);
     for (i = 0, k = 0; i < nexpo; i++) {
         for (j = 0; j < noutcome; j++, k++) {
-            ldsc_intercept(i, j) = ldsc_var_rg(i, 0);
+            // ldsc_snp_rg returns one row per exposure-outcome pair in the
+            // order of k; indexing by i gives every outcome the first pair.
+            ldsc_intercept(i, j) = ldsc_var_rg(k, 0);
         }
     }
 

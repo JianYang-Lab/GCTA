@@ -72,6 +72,18 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K30: three defects in the GSMR/mtCOJO instrument handling. mtCOJO's
+  fallback computed the rg-based `bxy` when GSMR had too few instruments
+  and then overwrote it with the NaN GSMR estimate, so every conditional
+  estimate in `.mtcojo.cma` was NaN on that path
+  (`workflow.mtcojo_beta_shortfall` now checks the conditional formula
+  against the logged estimate). GSMR's LD-score sample-overlap intercept
+  indexed the per-pair regression results by the exposure instead of the
+  pair, giving every further outcome of an exposure the first pair's value
+  (log only: `rho_pheno` is not read by `gsmr_meta`;
+  `workflow.gsmr_overlap_ldsc` compares the two-outcome run with the
+  single-outcome runs). The HEIDI removed-ID cursor in `MTCOJO.cpp` read
+  one `int` past the end of its list after the last removed ID.
 - K29: `Geno::get_geno_double_bgen` and `Geno::get_geno_double_pgen` filled
   `GenoBufItem::missing_` with `resize(words, 0)` followed by `|=` only. The
   v2 GRM builder reuses one `GenoBufItem` per block slot (128 markers per
