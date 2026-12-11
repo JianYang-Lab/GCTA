@@ -822,7 +822,7 @@ void Geno::get_geno_double_pgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) 
     gbuf->sd_ = f_std_ ? sample_variance : mean * (1.0 - af);
     if (b_has_pre_af_) gbuf->sd_ = 2.0 * af * (1.0 - af);
 
-    if (b_make_miss_) gbuf->missing_.resize(miss_ptr_size_, 0);
+    if (b_make_miss_) gbuf->missing_.assign(miss_ptr_size_, 0);
     if (!b_make_geno_) return;
 
     double sd = gbuf->sd_;
@@ -1250,7 +1250,9 @@ void Geno::get_geno_double_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) 
                 }
             }
             if (b_make_miss_) {
-                gbuf->missing_.resize(miss_ptr_size_, 0);
+                // gbuf slots are reused across marker blocks; only set bits
+                // below, so clear the previous marker's mask first.
+                gbuf->missing_.assign(miss_ptr_size_, 0);
                 const int ptrsize = sizeof(uintptr_t) * CHAR_BIT;
                 for (std::size_t j = 0; j < miss_index.size(); j++) {
                     int cur_index = miss_index[j];

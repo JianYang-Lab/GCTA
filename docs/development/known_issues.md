@@ -72,6 +72,16 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K29: `Geno::get_geno_double_bgen` and `Geno::get_geno_double_pgen` filled
+  `GenoBufItem::missing_` with `resize(words, 0)` followed by `|=` only. The
+  v2 GRM builder reuses one `GenoBufItem` per block slot (128 markers per
+  block on CPU), so once a BGEN/PGEN input with missing calls spanned more
+  than one block, each slot's mask was the union of every marker it had
+  processed and `.grm.N.bin` (and the GRM values divided by it) undercounted.
+  Both readers now clear the mask with `assign(words, 0)` per marker. The
+  reference shares the defect; `check_multi_block_missing_grm` in
+  `tests/regression/test_new_grm_cli.py` pins the exact pairwise non-missing
+  counts of an 1,100-marker fixture against Python (`src/data/individual/Geno.cpp`).
 - K28: both shared PLINK BIM readers (`bim_file::read_token_bim` and
   `read_multi_bimfiles`'s `read_single_bimfile`) read the chromosome with
   `operator>> int` inside `while (input)`. A non-numeric label such as `X`

@@ -181,6 +181,7 @@ Input is exactly one genotype source: `--bfile`, `--mbfile`, a MACH/BEAGLE dosag
 - `--device cuda` is checked when the command starts, before any output file exists; `grm pca`, `ld matrix` and `reml` run the same check. A build without `GCTA_ENABLE_CUDA`, a host without a device or an out-of-range `--gpu-id` exits 1 with the log only.
 - v2 chromosome rule: an additive or dominance run pins the autosome span and keeps an explicit `--chr` only inside `1..--autosome-num`; an X-chromosome run keeps the explicit selections; `--autosome` with an `--chr` outside the autosomes is a usage error (legacy resolved it by argv order).
 - `--sparse-cutoff` has no range beyond finiteness: the legacy spelling compares raw GRM values against it.
+- BGEN and PGEN GRM builds clear each marker's missing mask before decoding, so pairwise non-missing counts stay exact across marker blocks; the pinned reference accumulated masks across blocks once missing calls met a second block (K29), so an 1,100-marker BGEN/`--mbgen`/PGEN fixture with missing calls is pinned by `check_multi_block_missing_grm` against Python rather than by the reference differential.
 
 | Variant | Artifacts, with `<out>` the `--out` prefix |
 |---|---|

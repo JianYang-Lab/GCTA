@@ -997,6 +997,91 @@ def check_v2_artifacts(gcta, work, reference=None):
         ["--bgen", compression_prefix.with_suffix(".bgen"), "--sample", compression_prefix.with_suffix(".sample")],
         standard,
     )
+    check_multi_block_missing_grm(gcta, work)
+
+
+def check_multi_block_missing_grm(gcta, work):
+    """GRM slots are reused across marker blocks (128 markers per block on
+    CPU, 1024 on CUDA). The reference only OR-ed each BGEN/PGEN marker's
+    missing bits into the slot without clearing them, so .grm.N.bin (and the
+    GRM values divided by it) undercounted once missing calls met a second
+    block. Compare the exact pairwise non-missing counts against Python."""
+    sample_count = 6
+    marker_count = 1100
+    genotypes = []
+    for marker in range(marker_count):
+        # Two samples of every genotype per marker, so removing one missing
+        # sample per marker never leaves a monomorphic marker behind.
+        genotypes.append([(sample + marker) % 3 for sample in range(sample_count)])
+    for sample in range(sample_count):
+        for marker in (
+            (sample * 131 + 7) % marker_count,
+            (sample * 131 + 135) % marker_count,
+            marker_count - 1 - sample,
+        ):
+            genotypes[marker][sample] = None
+
+    expected_counts = [
+        sum(
+            1 for marker in range(marker_count) if genotypes[marker][i] is not None and genotypes[marker][j] is not None
+        )
+        for i in range(sample_count)
+        for j in range(i + 1)
+    ]
+
+    bgen_dir = Path(work) / "input" / "multi_block_missing"
+    hard_probs = ((255, 0), (0, 255), (0, 0))
+    bgen_markers = [[None if value is None else hard_probs[value] for value in row] for row in genotypes]
+    soft = bgen_dir / "soft"
+    write_probability_bgen(soft, bgen_markers)
+    part_prefixes = []
+    for part, part_markers in enumerate((bgen_markers[:550], bgen_markers[550:])):
+        part_prefix = bgen_dir / f"part_{part}"
+        write_probability_bgen(part_prefix, part_markers)
+        part_prefixes.append(part_prefix.with_suffix(".bgen"))
+    mbgen_list = bgen_dir / "mbgen.txt"
+    mbgen_list.write_text("".join(f"{path}\n" for path in part_prefixes), encoding="utf-8")
+
+    pgen_prefix = bgen_dir / "pgen"
+    write_pgen(pgen_prefix, genotypes)
+
+    bgen_out = run_gcta(
+        gcta,
+        work,
+        "bgen_missing",
+        ["grm", "build", "--bgen", soft.with_suffix(".bgen"), "--sample", soft.with_suffix(".sample")],
+        thread_flag="--threads",
+    )
+    assert list(read_floats(f"{bgen_out}.grm.N.bin")) == expected_counts, "BGEN GRM N undercounted missing calls"
+
+    mbgen_out = run_gcta(
+        gcta,
+        work,
+        "mbgen_missing",
+        ["grm", "build", "--mbgen", mbgen_list, "--sample", soft.with_suffix(".sample")],
+        thread_flag="--threads",
+    )
+    assert list(read_floats(f"{mbgen_out}.grm.N.bin")) == expected_counts, "multi-BGEN GRM N undercounted missing calls"
+
+    pgen_out = run_gcta(
+        gcta,
+        work,
+        "pgen_missing",
+        ["grm", "build", "--pfile", pgen_prefix],
+        thread_flag="--threads",
+    )
+    assert list(read_floats(f"{pgen_out}.grm.N.bin")) == expected_counts, "PGEN GRM N undercounted missing calls"
+
+    converted = Path(work) / "converted_missing"
+    run_gcta(
+        gcta,
+        work,
+        "converted_missing",
+        ["data", "make-bed", "--bgen", soft.with_suffix(".bgen"), "--sample", soft.with_suffix(".sample")],
+        thread_flag="--threads",
+    )
+    bed_out = run_gcta(gcta, work, "bed_missing", ["grm", "build", "--bfile", converted], thread_flag="--threads")
+    assert list(read_floats(f"{bed_out}.grm.N.bin")) == expected_counts, "converted BED GRM N differs"
 
 
 def check_v2_errors(gcta, work):
