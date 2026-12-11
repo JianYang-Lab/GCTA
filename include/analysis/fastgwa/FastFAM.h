@@ -166,7 +166,8 @@ class FastFAM {
     int num_grammar_markers_;
     Eigen::VectorXd inverse_variance_phenotype_;
     Eigen::VectorXd inverse_variance_phenotype_scaled_;
-    double grammar_gamma_;
+    // Neutral outside the GRAMMAR models, which overwrite it in grammar().
+    double grammar_gamma_ = 1.0;
     uint64_t finished_rand_marker_ = 0;
     Eigen::ConjugateGradient<SpMat, Eigen::Lower | Eigen::Upper> solver_;
     void grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index, const SpMat& fam);
@@ -188,7 +189,7 @@ class FastFAM {
     Eigen::VectorXd envir_vec_;
     Eigen::VectorXd envir_vec_scaled_;
     Eigen::VectorXd raw_pheno_vec_;
-    double variance_residual_saved_;
+    double variance_residual_saved_ = 0.0;
 
     void inverse_fam(SpMat& fam, double variance_genetic, double variance_residual);
     void make_ih(Eigen::MatrixXd& covariate_matrix);

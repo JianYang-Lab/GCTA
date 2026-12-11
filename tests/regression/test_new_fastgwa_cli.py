@@ -985,6 +985,16 @@ def check_errors(gcta, work):
     console = (model_work / "unwritable_model.console").read_text(encoding="utf-8")
     assert "cannot open the file [" in console, console
 
+    # An LR model estimates no variance components but still saves them: the
+    # container used to carry indeterminate bytes, so two saves differed.
+    model_arguments = ["lr", "--bfile", prefix, "--pheno", pheno, "--model-only"]
+    saved = []
+    for run in (1, 2):
+        status, _ = next_status(gcta, work, f"repeatable_model_{run}", model_arguments)
+        assert status == 0, f"repeatable_model_{run} returned {status}"
+        saved.append((work / f"repeatable_model_{run}.fastGWA.mdl.bin").read_bytes())
+    assert saved[0] == saved[1], "two saves of one LR model differ"
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

@@ -71,6 +71,14 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K36: the fastGWA model container carried indeterminate bytes: the LR and
+  `--load-inv` paths saved `variance_genetic`/`variance_residual`,
+  `variance_residual_saved_` and `grammar_gamma_` without ever assigning
+  them, and the header's padding was never cleared, so two saves of one LR
+  model differed. The values now start at 0 (gamma at its neutral 1.0) and
+  the header is value-initialized; two saves are byte-identical
+  (`cli.typed_fastgwa.errors`). Model containers stay out of the reference
+  comparison.
 - K35: fifteen writers opened their output without checking the stream and
   left no file behind with exit 0: the `.indi.blp` and `.indi.cvblp` writers,
   the five LD text writers, the five `--write-snpset` writers,

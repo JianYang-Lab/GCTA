@@ -540,8 +540,9 @@ FastFAM::FastFAM(const Options& options) {
         LOGGER << "Using random seed: " << seed_ << std::endl;
     }
 
-    double variance_genetic;
-    double variance_residual;
+    // An LR model estimates no variance components but still saves them.
+    double variance_genetic = 0.0;
+    double variance_residual = 0.0;
     bool flag_est_ge = true;
     if (options.has_fixed_ge_) {
         variance_genetic = options.fixed_genetic_variance_;
@@ -1068,7 +1069,9 @@ save_res:
         inv_id.close();
         LOGGER << "Sample information has been saved to [" << id_file << "]." << std::endl;
 
-        MDLHeader header;
+        // The header is written as a whole: value-initialization also
+        // clears its padding bytes.
+        MDLHeader header{};
         header.magic_[0] = 'f';
         header.magic_[1] = 'G';
         header.magic_[2] = 'W';
