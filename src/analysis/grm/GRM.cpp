@@ -25,6 +25,7 @@
 #include "infra/Logger.h"
 #include "infra/aligned_memory.h"
 #include "infra/file_utils.h"
+#include "infra/popcount.hpp"
 #include "infra/vector_utils.h"
 
 #include "linalg/MatrixView.hpp"
@@ -55,14 +56,6 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
-
-#if defined(_MSC_VER)
-#include <intrin.h>
-
-#define POPCOUNT __popcnt64
-#elif defined(__GNUC__) || defined(__GNUG__)
-#define POPCOUNT __builtin_popcountll
-#endif
 
 std::map<std::string, std::string> GRM::options_;
 std::map<std::string, double> GRM::options_d_;
@@ -894,7 +887,7 @@ __attribute__((target("default")))
 __attribute__((target("popcnt")))
 #endif
 uint32_t popcounts(uint64_t dw) {
-    return POPCOUNT(dw);
+    return infra::popcount64(dw);
 }
 
 void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>& marker_index) {

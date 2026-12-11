@@ -27,6 +27,7 @@
 #include "infra/file_utils.h"
 #include "infra/Logger.h"
 #include "infra/numeric_backend.h"
+#include "infra/popcount.hpp"
 
 #include <boost/algorithm/string.hpp>
 #include "omp.h"
@@ -60,16 +61,6 @@
 #include <thread>
 #include <tuple>
 #include <vector>
-
-#if defined(_MSC_VER)
-#include <intrin.h>
-
-#define POPCOUNT __popcnt64
-#elif defined(__GNUC__) || defined(__GNUG__)
-#define POPCOUNT __builtin_popcountll
-#else
-#error "Compiler is not supported"
-#endif
 
 constexpr double MAF_EPSILON = 0.00000000000005684341886080801486968994140625; // 2^-44
 constexpr int MAX_MOVE_MARKERS = 4;
@@ -1416,13 +1407,13 @@ void Geno::sum_geno_x(uint64_t* genobuf, int num_marker) {
             uint64_t g_buf_h = mask & (g_buf >> 1);
             uint64_t g_buf_l = g_buf & mask;
             uint64_t g_buf_b = g_buf & g_buf_h;
-            odd_ct += POPCOUNT(g_buf_l);
-            even_ct += POPCOUNT(g_buf_h);
-            both_ct += POPCOUNT(g_buf_b);
+            odd_ct += infra::popcount64(g_buf_l);
+            even_ct += infra::popcount64(g_buf_h);
+            both_ct += infra::popcount64(g_buf_b);
 
-            even_ct_m += POPCOUNT(g_buf_h & mask_gender);
-            odd_ct_m += POPCOUNT(g_buf_l & mask_gender);
-            both_ct_m += POPCOUNT(g_buf_b & mask_gender);
+            even_ct_m += infra::popcount64(g_buf_h & mask_gender);
+            odd_ct_m += infra::popcount64(g_buf_l & mask_gender);
+            both_ct_m += infra::popcount64(g_buf_b & mask_gender);
         }
 
         int all_bb = both_ct;
@@ -1469,12 +1460,12 @@ void Geno::freq64_x(uint64_t* genobuf, int num_marker) {
             uint64_t g_buf_h = mask & (g_buf >> 1);
             uint64_t g_buf_l = g_buf & mask;
             uint64_t g_buf_b = g_buf & g_buf_h;
-            odd_ct += POPCOUNT(g_buf_l);
-            even_ct += POPCOUNT(g_buf_h);
-            both_ct += POPCOUNT(g_buf_b);
+            odd_ct += infra::popcount64(g_buf_l);
+            even_ct += infra::popcount64(g_buf_h);
+            both_ct += infra::popcount64(g_buf_b);
 
-            odd_ct_m += POPCOUNT(g_buf_l & mask_gender);
-            both_ct_m += POPCOUNT(g_buf_b & mask_gender);
+            odd_ct_m += infra::popcount64(g_buf_l & mask_gender);
+            both_ct_m += infra::popcount64(g_buf_b & mask_gender);
         }
 
         int raw_index_marker = num_marker_freq_ + cur_marker_index;
@@ -1765,9 +1756,9 @@ void Geno::freq64(uint64_t* genobuf, int num_marker) {
         for (std::size_t index = 0; index < num_item_1geno_; index++) {
             uint64_t g_buf = p_buf[index];
             uint64_t g_buf_h = mask & (g_buf >> 1);
-            odd_ct += POPCOUNT(g_buf & mask);
-            even_ct += POPCOUNT(g_buf_h);
-            both_ct += POPCOUNT(g_buf & g_buf_h);
+            odd_ct += infra::popcount64(g_buf & mask);
+            even_ct += infra::popcount64(g_buf_h);
+            both_ct += infra::popcount64(g_buf & g_buf_h);
         }
 
         int raw_index_marker = num_marker_freq_ + cur_marker_index;

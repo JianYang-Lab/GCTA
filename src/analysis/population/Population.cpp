@@ -3,6 +3,7 @@
 #include "data/individual/GenotypeWordDecoder.hpp"
 
 #include "infra/Logger.h"
+#include "infra/popcount.hpp"
 
 #include <Eigen/Dense>
 
@@ -16,21 +17,7 @@
 #include <utility>
 #include <vector>
 
-#if defined(_MSC_VER)
-#include <intrin.h>
-#endif
-
 namespace {
-
-#if defined(_MSC_VER)
-std::uint64_t popcount64(std::uint64_t word) {
-    return static_cast<std::uint64_t>(__popcnt64(word));
-}
-#else
-std::uint64_t popcount64(std::uint64_t word) {
-    return static_cast<std::uint64_t>(__builtin_popcountll(word));
-}
-#endif
 
 // One block owns one word of the bit planes, so a block holds 64 samples and
 // walks the markers once. The block loop then reads each plane row a word at a
@@ -77,8 +64,8 @@ population::MuResult population::calculate_mu(const MuInput& input) {
     std::uint64_t kept_total = 0;
     std::uint64_t male_total = 0;
     for (std::size_t word_idx = 0; word_idx < mask_word_count; word_idx++) {
-        kept_total += popcount64(kept_mask[word_idx]);
-        male_total += popcount64(male_mask[word_idx]);
+        kept_total += infra::popcount64(kept_mask[word_idx]);
+        male_total += infra::popcount64(male_mask[word_idx]);
     }
     const bool mixed_x_weights = male_count > 0 && male_count < static_cast<int>(sample_count);
 
@@ -146,14 +133,14 @@ population::MuResult population::calculate_mu(const MuInput& input) {
                 const std::uint64_t hetero = ~first & second;
                 const std::uint64_t homo = first & second;
                 const std::uint64_t missing = first & ~second;
-                count01 += popcount64(hetero);
-                count11 += popcount64(homo);
-                count_missing += popcount64(missing);
+                count01 += infra::popcount64(hetero);
+                count11 += infra::popcount64(homo);
+                count_missing += infra::popcount64(missing);
                 if (male_weight_discount > 0.0) {
                     const std::uint64_t male = male_mask[word_idx];
-                    male01 += popcount64(hetero & male);
-                    male11 += popcount64(homo & male);
-                    male_missing += popcount64(missing & male);
+                    male01 += infra::popcount64(hetero & male);
+                    male11 += infra::popcount64(homo & male);
+                    male_missing += infra::popcount64(missing & male);
                 }
             }
             const double weight01 = base_weight * static_cast<double>(count01) -
