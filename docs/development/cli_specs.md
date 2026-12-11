@@ -626,6 +626,6 @@ An independent bypass, not a `simu` action and not a genotype workflow: the runn
 | `--autosome-num` | integer `[1, 100]` | 22 | `input_.autosome_num_` |
 | `--threads` | integer `[1, 1000]` | `OMP_NUM_THREADS`, otherwise 1 | `runtime_.threads_` |
 
-`--mbfile`, dosage inputs, genotype filters and the legacy `--hapmap-genet-dst` spelling are not accepted. Artifact: `<out>.genetdst`, byte-identical to the retired `--hapmap-genet-dst` invocation on the reference at the same thread count.
+`--mbfile`, dosage inputs, genotype filters and the legacy `--hapmap-genet-dst` spelling are not accepted. The `.bim` chromosomes must be numeric and at most `--autosome-num` (the map prefix holds one file per autosome); another label or chromosome fails at runtime with exit 1 (K28, K33). Artifact: `<out>.genetdst`, byte-identical to the retired `--hapmap-genet-dst` invocation on the reference at the same thread count.
 
 Tests: `cli.hapmap_distance_cli`, `cli.typed_hapmap_distance.artifacts`, `cli.typed_hapmap_distance.errors`. Oracle: `workflow.hapmap_distance_edges`.

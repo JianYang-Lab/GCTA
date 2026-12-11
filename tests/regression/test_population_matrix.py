@@ -141,8 +141,11 @@ def scenario_distance_edges(gcta, work):
     work = Path(work)
     prefix, _ = make_basic_fixture(work)
     # Duplicated SNP IDs and unusual map separators exercise the BIM reader and splitFields.
+    # rsChrom2 sits before the first map entry of its chromosome and
+    # rsChrom2b beyond the last one.
     prefix.with_suffix(".bim").write_text(
-        "1 rsDup 0 100 A G\n1 rsDup 0 200 C T\n1 rsMid 0 500 A C\n2 rsChrom2 0 25 T G\n",
+        "1 rsDup 0 100 A G\n1 rsDup 0 200 C T\n1 rsMid 0 500 A C\n"
+        "2 rsChrom2a 0 10 T G\n2 rsChrom2 0 25 T G\n2 rsChrom2b 0 120 T G\n",
         encoding="utf-8",
     )
     map_prefix = work / "input" / "map_"
@@ -152,7 +155,7 @@ def scenario_distance_edges(gcta, work):
         encoding="utf-8",
     )
     Path(f"{map_prefix}2_CEU_b36.txt").write_text(
-        "Position Rate Map\n0 10 0\n100 20 0.5\n",
+        "Position Rate Map\n50 10 0\n100 20 0.5\n",
         encoding="utf-8",
     )
     output = run_gcta(
@@ -166,10 +169,15 @@ def scenario_distance_edges(gcta, work):
         ["1", "rsDup"],
         ["1", "rsDup_2"],
         ["1", "rsMid"],
+        ["2", "rsChrom2a"],
         ["2", "rsChrom2"],
+        ["2", "rsChrom2b"],
     ]
     assert rows[0][4:] == ["A", "G"]
-    assert all(math.isfinite(float(row[2])) for row in rows)
+    # bp * cM/Mb over the intervals (100 bp at rate 4), the position
+    # difference where a marker lies beyond the last entry, and the first
+    # interval's rate before the first entry; all in cM.
+    assert [float(row[2]) for row in rows] == [0.0, 4e-4, 3e-4, 0.0, 1.5e-4, 9.5e-05]
 
     missing_prefix = work / "input" / "partial_"
     Path(f"{missing_prefix}1_CEU_b36.txt").write_text("0 2 0\n100 3 0.1\n", encoding="utf-8")

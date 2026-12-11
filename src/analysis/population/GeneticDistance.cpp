@@ -1,7 +1,8 @@
 #include "analysis/population/GeneticDistance.h"
 
+#include "data/individual/formats/BimFile.h"
+
 #include "infra/Logger.h"
-#include "infra/string_utils.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -44,31 +45,21 @@ int split_hap_map_fields(const std::string& text, std::vector<std::string>& fiel
 } // namespace
 
 std::vector<genetic_distance::Marker> genetic_distance::read_plink_bim(const std::string& bim_file) {
-    int chromosome = 0;
-    std::string name;
-    double genetic_distance = 0.0;
-    int position = 0;
-    std::string allele1;
-    std::string allele2;
-
     std::ifstream input(bim_file.c_str());
     if (!input) LOGGER.e(0, "cannot open the file [" + bim_file + "] to read.");
     LOGGER << "Reading PLINK BIM file from [" + bim_file + "]." << std::endl;
 
-    std::vector<Marker> markers;
-    while (input) {
-        input >> chromosome;
-        if (input.eof()) break;
-        input >> name;
-        input >> genetic_distance;
-        input >> position;
-        input >> allele1;
-        to_upper(allele1);
-        input >> allele2;
-        to_upper(allele2);
-        markers.push_back({chromosome, name, position, allele1, allele2});
-    }
+    // The shared reader stops at a non-numeric chromosome instead of
+    // appending a stale record and dropping the rest of the file.
+    const bim_file::Records records = bim_file::read_token_bim(input, bim_file);
     input.close();
+
+    std::vector<Marker> markers;
+    markers.reserve(records.chromosomes_.size());
+    for (std::size_t i = 0; i < records.chromosomes_.size(); i++) {
+        markers.push_back({records.chromosomes_[i], records.snp_names_[i], records.positions_[i],
+                           records.allele1_[i], records.allele2_[i]});
+    }
     LOGGER << markers.size() << " SNPs to be included from [" + bim_file + "]." << std::endl;
 
     std::map<std::string, int> name_map;
@@ -114,6 +105,13 @@ void genetic_distance::write_hap_map(const std::string& map_prefix, int autosome
             continue;
         }
         const int chromosome = markers[i].chromosome_ - 1;
+        if (chromosome < 0 || chromosome >= autosome_count) {
+            // The map prefix has one file per autosome; anything else would
+            // index outside hap_map.
+            LOGGER.e(0, "no HAPMAP genetic map for chromosome " + std::to_string(markers[i].chromosome_) +
+                            ": the map prefix covers chromosomes 1 to " +
+                            std::to_string(autosome_count) + ".");
+        }
         auto first = std::upper_bound(hap_map[chromosome][0].begin(), hap_map[chromosome][0].end(),
                                       markers[i - 1].position_);
         auto second = std::upper_bound(hap_map[chromosome][0].begin(), hap_map[chromosome][0].end(),
@@ -123,16 +121,19 @@ void genetic_distance::write_hap_map(const std::string& map_prefix, int autosome
             continue;
         }
 
+        // A marker before the first map entry has no interval of its own;
+        // it takes the rate of the first one instead of reading before it.
         int first_position = first - hap_map[chromosome][0].begin();
         const int second_position = second - hap_map[chromosome][0].begin();
         double previous = markers[i - 1].position_;
         while (first_position < second_position) {
             distances[i] += (hap_map[chromosome][0][first_position] - previous) *
-                            hap_map[chromosome][1][first_position - 1];
+                            hap_map[chromosome][1][std::max(first_position - 1, 0)];
             previous = hap_map[chromosome][0][first_position];
             first_position++;
         }
-        distances[i] += (markers[i].position_ - previous) * hap_map[chromosome][1][first_position - 1];
+        distances[i] +=
+            (markers[i].position_ - previous) * hap_map[chromosome][1][std::max(first_position - 1, 0)];
     }
 
     const std::string output_file = output_prefix + ".genetdst";

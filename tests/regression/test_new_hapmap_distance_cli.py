@@ -173,6 +173,31 @@ def check_errors(gcta, work):
     console = (work / "runtime_missing_map.console").read_text(encoding="utf-8")
     assert f"cannot open the HAPMAP genetic map file {partial_map}2_CEU_b36.txt." in console, console
 
+    # A marker on a chromosome without a map file indexed outside the map
+    # table (the first marker of a chromosome is skipped, so it takes two),
+    # and a non-numeric chromosome label appended a stale record and dropped
+    # the rest of the file; both used to end with exit 0.
+    for name, bim, diagnostic in (
+        (
+            "runtime_unmapped_chromosome",
+            RICH_BIM + "3 rsChrom3 0 10 a g\n3 rsNext3 0 20 a g\n",
+            "no HAPMAP genetic map for chromosome 3",
+        ),
+        ("runtime_non_numeric_chromosome", RICH_BIM.replace("2 rsChrom2", "X rsChrom2"), "non-numeric chromosome 'X'"),
+    ):
+        prefix = write_bim_prefix(work, name, bim)
+        runtime_out = Path(work) / name
+        code = run_next(
+            gcta,
+            work,
+            name,
+            ["hapmap-distance", rich_map, "--bfile", prefix, "--out", runtime_out, "--autosome-num", 2],
+        )
+        assert code == 1, f"runtime error: expected exit 1, got {code}"
+        assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
+        console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert diagnostic in console, console
+
     print("Passed typed hapmap-distance error matrix")
 
 

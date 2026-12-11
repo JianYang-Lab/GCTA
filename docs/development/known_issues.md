@@ -72,6 +72,14 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K33: `hapmap-distance` carried its own BIM reader with the stale-token
+  loop of K28, indexed `hap_map` outside the table for the second and later
+  markers of a chromosome without a map file, and read the rate at index -1
+  for a marker before the first map entry. It now reads through
+  `bim_file::read_token_bim`, fails with `no HAPMAP genetic map for
+  chromosome <n>`, and gives the segment before the first map entry the
+  first interval's rate (`workflow.hapmap_distance_edges`,
+  `cli.typed_hapmap_distance.errors`; `src/analysis/population/GeneticDistance.cpp`).
 - K32: `Pheno::read_check_mp_sample` stored `file_valids[i] = 1` after the
   sample-list comparison whatever the loop had found, so a later
   `--mbfile`/`--mpfile`/`--mbpfile` sample file in another order passed the
