@@ -143,6 +143,7 @@ void check_fastbat_gene_defaults(const TempFiles& files) {
           "fastbat gene defaults: maf filters unset");
     check(command.input_.chr_ == 0 && !command.input_.autosome_,
           "fastbat gene defaults: chromosome unset");
+    check(command.frequency_threshold_ == 0.2, "fastbat gene defaults: diff-freq should be 0.2");
 }
 
 void check_fastbat_gene_explicit(const TempFiles& files) {
@@ -153,11 +154,12 @@ void check_fastbat_gene_explicit(const TempFiles& files) {
         "--remove", path_text(files.remove_), "--extract", path_text(files.extract_),
         "--exclude", path_text(files.exclude_), "--chr", "5", "--autosome", "--maf", "0.05",
         "--max-maf", "0.4", "--update-ref-allele", path_text(files.ref_allele_),
-        "--update-freq", path_text(files.freq_), "--threads", "8"};
+        "--update-freq", path_text(files.freq_), "--threads", "8", "--diff-freq", "0.1"};
     const cli::BatParseResult result = parse(arguments);
     if (!check(result.should_run_, "fastbat gene explicit: parse unexpectedly failed: " + result.error_message_))
         return;
     const cli::BatCommand& command = result.command_;
+    check(command.frequency_threshold_ == 0.1, "fastbat gene explicit: diff freq");
     check(command.input_.mbfile_ == "files.list", "fastbat gene explicit: mbfile");
     check(command.window_kb_ == 500, "fastbat gene explicit: window kb");
     check(command.ld_rsq_cutoff_ == 0.5, "fastbat gene explicit: ld cutoff");
@@ -202,7 +204,7 @@ void check_fastbat_set_and_segment(const TempFiles& files) {
 
     const cli::BatParseResult segment_explicit =
         parse({"fastbat", "segment", path_text(files.summary_), "10", "--bfile", "data", "--out", "out",
-               "--write-snpset", "--ld-cutoff", "0.2", "--genomic-control", "auto"});
+               "--write-snpset", "--ld-cutoff", "0.2", "--genomic-control", "auto", "--diff-freq", "1"});
     if (!check(segment_explicit.should_run_,
                "fastbat segment explicit: parse failed: " + segment_explicit.error_message_))
         return;
@@ -211,6 +213,14 @@ void check_fastbat_set_and_segment(const TempFiles& files) {
     check(segment_explicit.command_.ld_rsq_cutoff_ == 0.2, "fastbat segment explicit: ld cutoff");
     check(segment_explicit.command_.genomic_control_ && segment_explicit.command_.genomic_control_value_ == -1.0,
           "fastbat segment explicit: genomic control auto");
+    check(segment_explicit.command_.frequency_threshold_ == 1.0,
+          "fastbat segment explicit: --diff-freq 1 disables the frequency check");
+
+    // --diff-freq reaches the summary-statistics check of every fastbat/mbat
+    // action; 0 is the strictest inclusive bound.
+    const cli::BatParseResult set_strict = parse(extend(set_base, {"--out", "out", "--diff-freq", "0"}));
+    check(set_strict.should_run_ && set_strict.command_.frequency_threshold_ == 0.0,
+          "fastbat set: --diff-freq 0 maps to the typed threshold: " + set_strict.error_message_);
 
     // The window only applies to the gene actions; set and segment reject it.
     expect_usage_error("fastbat set window", extend(set_base, {"--out", "out", "--window-kb", "10"}));
@@ -232,7 +242,7 @@ void check_mbat(const TempFiles& files) {
 
     const cli::BatParseResult gene_explicit =
         parse(extend(gene_base, {"--out", "out", "--window-kb", "1000", "--svd-gamma", "0.95",
-                                 "--print-all-p", "--write-snpset", "--ld-cutoff", "0.1"}));
+                                 "--print-all-p", "--write-snpset", "--ld-cutoff", "0.1", "--diff-freq", "0.3"}));
     if (!check(gene_explicit.should_run_, "mbat gene explicit: parse failed: " + gene_explicit.error_message_))
         return;
     check(gene_explicit.command_.window_kb_ == 1000, "mbat gene explicit: window ceiling accepted");
@@ -240,16 +250,18 @@ void check_mbat(const TempFiles& files) {
     check(gene_explicit.command_.print_all_p_, "mbat gene explicit: print-all-p");
     check(gene_explicit.command_.write_snpset_, "mbat gene explicit: write snpset");
     check(gene_explicit.command_.ld_rsq_cutoff_ == 0.1, "mbat gene explicit: ld cutoff");
+    check(gene_explicit.command_.frequency_threshold_ == 0.3, "mbat gene explicit: diff freq");
 
     const std::vector<std::string> set_base = {"mbat", "set", path_text(files.summary_),
                                                path_text(files.sets_), "--bfile", "data"};
     const cli::BatParseResult set_result =
-        parse(extend(set_base, {"--out", "out", "--svd-gamma", "0.81", "--print-all-p"}));
+        parse(extend(set_base, {"--out", "out", "--svd-gamma", "0.81", "--print-all-p", "--diff-freq", "1"}));
     if (!check(set_result.should_run_, "mbat set: parse failed: " + set_result.error_message_)) return;
     check(set_result.command_.action_ == cli::BatAction::MBatSet, "mbat set: wrong action");
     check(set_result.command_.snpset_file_ == path_text(files.sets_), "mbat set: positional set list");
     check(set_result.command_.svd_gamma_ == 0.81 && set_result.command_.print_all_p_,
           "mbat set: svd gamma and print-all-p");
+    check(set_result.command_.frequency_threshold_ == 1.0, "mbat set: diff freq");
 
     expect_usage_error("mbat set window", extend(set_base, {"--out", "out", "--window-kb", "10"}));
     expect_usage_error("fastbat rejects svd gamma",
@@ -379,6 +391,8 @@ void check_non_finite_rejections(const TempFiles& files) {
     expect_usage_error("genomic control trailing junk",
                        {"mbat", "gene", path_text(files.summary_), path_text(files.genes_), "--bfile", "data",
                         "--out", "out", "--genomic-control", "2.0junk"});
+    expect_usage_error("diff freq nan", extend(gene, {"--diff-freq", "nan"}));
+    expect_usage_error("diff freq inf", extend(mbat_gene, {"--diff-freq", "inf"}));
 
     // The unset shared filters must never trip the finite checks; they are
     // only validated when the option is actually given.
@@ -451,6 +465,13 @@ void check_usage_errors(const TempFiles& files) {
     expect_usage_error("acat rejects write snpset",
                        {"acat", "--gene-list", acat_genes, "--snp-list", acat_snps, "--out", "result.csv",
                         "--write-snpset"});
+    expect_usage_error("acat rejects diff freq",
+                       {"acat", "--gene-list", acat_genes, "--snp-list", acat_snps, "--out", "result.csv",
+                        "--diff-freq", "0.1"});
+    expect_usage_error("diff freq negative",
+                       {"fastbat", "gene", summary, genes, "--bfile", "data", "--out", "out", "--diff-freq", "-0.1"});
+    expect_usage_error("diff freq above one",
+                       {"mbat", "set", summary, sets, "--bfile", "data", "--out", "out", "--diff-freq", "1.5"});
     expect_usage_error("acat rejects wind above int range",
                        {"acat", "--gene-list", acat_genes, "--snp-list", acat_snps, "--out", "result.csv",
                         "--wind", "2147483648"});

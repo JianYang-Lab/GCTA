@@ -23,6 +23,7 @@ from pathlib import Path
 from gcta_runner import assert_tables_close, run_gcta
 from legacy_fixtures import make_summary_fixture, write_snp_sets
 from test_acat import write_inputs as write_acat_inputs
+from test_new_cojo_cli import listed_snps, shifted_summary
 from test_summary import make_fixture
 
 _REFERENCE = None
@@ -402,7 +403,74 @@ def check_artifacts(gcta, work):
     check_fastbat_artifacts(gcta, work / "fastbat")
     check_segment_and_mbat_artifacts(gcta, work / "mbat")
     check_acat_artifacts(gcta, work / "acat")
+    check_diff_freq(gcta, work / "diff_freq")
     print("Passed typed bat equivalence matrix")
+
+
+def check_diff_freq(gcta, work):
+    """--diff-freq owns the summary-versus-reference frequency check of the five fastbat/mbat actions.
+
+    The documented legacy flag is absent from the pinned reference, whose
+    threshold is hard-wired to 0.2, so the non-default value has typed-only
+    behavioral assertions: a SNP whose summary frequency differs from the
+    reference sample by the threshold or more is dropped and listed in
+    <out>.freq.badsnps, 1 disables the check, and the flag is the identity on
+    a summary whose frequencies match the reference.
+    """
+    prefix, _, meta, _ = make_summary_fixture(work)
+    sets = write_snp_sets(work)
+    genes = genes_from_summary(work)
+    big = shifted_summary(meta, work / "shift_big.ma", {"rs2": -0.4})
+    # action: family, action word, annotation positional, primary artifacts,
+    # and the --write-snpset file that names the retained SNPs.
+    actions = {
+        "fastbat_gene": ("fastbat", "gene", genes, (".gene.fastbat",), ".gene.snpset"),
+        "fastbat_set": ("fastbat", "set", sets, (".fastbat",), ".snpset"),
+        "fastbat_segment": ("fastbat", "segment", None, (".seg.fastbat",), ".seg.snpset"),
+        "mbat_gene": ("mbat", "gene", genes, (".gene.assoc.mbat",), ".gene.snpset.mbat"),
+        "mbat_set": ("mbat", "set", sets, (".set.assoc.mbat",), ".set.snpset.mbat"),
+    }
+
+    def run(name, action, summary, extra=()):
+        family, word, annotation, _, _ = actions[action]
+        positionals = [word, summary] + ([annotation] if annotation is not None else [])
+        return run_gcta(
+            gcta,
+            work,
+            name,
+            [family, *positionals, "--bfile", prefix, "--write-snpset", *extra],
+            thread_flag="--threads",
+        )
+
+    for action, (_, _, _, artifacts, snpset) in actions.items():
+        identity = run(f"diff_freq_identity_{action}", action, meta, ["--diff-freq", 1])
+        plain = run(f"diff_freq_plain_{action}", action, meta)
+        for suffix in (*artifacts, snpset):
+            assert Path(f"{identity}{suffix}").read_bytes() == Path(f"{plain}{suffix}").read_bytes(), (
+                f"diff_freq_identity_{action}: --diff-freq 1 changed a matching summary: {suffix}"
+            )
+
+        default = run(f"diff_freq_default_{action}", action, big)
+        assert "rs2" in listed_snps(f"{default}.freq.badsnps"), action
+        assert "rs2" not in retained_snps(f"{default}{snpset}"), action
+        disabled = run(f"diff_freq_disabled_{action}", action, big, ["--diff-freq", 1])
+        assert not Path(f"{disabled}.freq.badsnps").exists(), f"{action}: --diff-freq 1 still wrote .freq.badsnps"
+        assert "rs2" in retained_snps(f"{disabled}{snpset}"), action
+    print("Passed typed fastbat/mbat --diff-freq behavior")
+
+
+def retained_snps(snpset):
+    """Last field of every row of a --write-snpset file.
+
+    fastBAT writes its set-list format (a set name, one SNP per line, END) and
+    mBAT writes gene-and-SNP rows, so the result also carries the set names;
+    the callers only ask for SNP names.
+    """
+    return {
+        fields[-1]
+        for line in Path(snpset).read_text(encoding="utf-8").splitlines()
+        if (fields := line.split()) and fields[-1] != "END"
+    }
 
 
 def check_errors(gcta, work):
@@ -468,6 +536,12 @@ def check_errors(gcta, work):
     expect_error("acat_min_mac_negative", [*acat, "--min-mac", -1])
     expect_error("acat_wind_negative", [*acat, "--wind", -1])
     expect_error("acat_missing_snp_list", ["acat", "--gene-list", acat_genes])
+    # --diff-freq is a finite value in [0, 1] on the five fastbat/mbat actions only.
+    expect_error("diff_freq_above_one", [*fastbat_gene, "--bfile", prefix, "--diff-freq", 1.5, "--threads", 1])
+    expect_error("diff_freq_negative", [*mbat_gene, "--bfile", prefix, "--diff-freq", -0.1, "--threads", 1])
+    expect_error("diff_freq_nan", [*fastbat_set, "--bfile", prefix, "--diff-freq", "nan", "--threads", 1])
+    expect_error("diff_freq_inf", [*mbat_gene, "--bfile", prefix, "--diff-freq", "inf", "--threads", 1])
+    expect_error("acat_rejects_diff_freq", [*acat, "--diff-freq", 0.1])
 
     # Unknown words and unknown BAT/ACAT families fail with exit 2.
     code = run_next(gcta, work, "unknown_family", ["fastbatt", "gene", meta, genes])

@@ -10,10 +10,6 @@ struct GenotypeInputOptions;
 struct RuntimeOptions;
 struct SharedLoaderOptions;
 
-// Shared MAF fallback of the legacy summary-statistics workflows; the typed
-// runners reuse the same constant as the legacy dispatch helpers.
-constexpr double FREQ_THRESH = 0.2;
-
 // Prepares the process runtime of one typed-CLI run and, when that run passed
 // --verbose, prints the legacy peak/virtual memory report when the scope ends.
 //

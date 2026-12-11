@@ -110,6 +110,7 @@ void check_select_defaults(const TempFiles& files) {
           "select defaults: maf filters unset");
     check(command.input_.chr_ == 0 && !command.input_.autosome_,
           "select defaults: chromosome unset");
+    check(command.frequency_threshold_ == 0.2, "select defaults: diff-freq should be 0.2");
 }
 
 void check_select_explicit_mapping(const TempFiles& files) {
@@ -207,6 +208,36 @@ void check_other_actions(const TempFiles& files) {
     check(sblup_result.command_.window_kb_ == 20000, "sblup: window kb");
     check(!sblup_result.command_.genomic_control_, "sblup: no genomic control");
     check(sblup_result.command_.selection_algorithm_ == 0, "sblup: algorithm default");
+
+    // --diff-freq reaches the summary-statistics check of every action; the
+    // bounds are inclusive (0 drops every SNP whose frequency differs at all,
+    // 1 disables the check).
+    const std::vector<std::vector<std::string>> bases = {
+        {"cojo", "select", "--bfile", "data", "--summary-file", path_text(files.summary_), "--out", "out"},
+        {"cojo", "joint", "--bfile", "data", "--summary-file", path_text(files.summary_), "--out", "out"},
+        {"cojo", "cond", path_text(files.snplist_), "--bfile", "data", "--summary-file",
+         path_text(files.summary_), "--out", "out"},
+        {"cojo", "sblup", "0.05", "--bfile", "data", "--summary-file", path_text(files.summary_),
+         "--out", "out"},
+    };
+    for (const std::vector<std::string>& base : bases) {
+        const std::string& action = base[1];
+        std::vector<std::string> disabled_arguments = base;
+        disabled_arguments.push_back("--diff-freq");
+        disabled_arguments.push_back("1");
+        const cli::CojoParseResult disabled = parse(disabled_arguments);
+        check(disabled.should_run_ && disabled.command_.frequency_threshold_ == 1.0,
+              action + ": --diff-freq 1 maps to the typed threshold: " + disabled.error_message_);
+        std::vector<std::string> strict_arguments = base;
+        strict_arguments.push_back("--diff-freq");
+        strict_arguments.push_back("0");
+        const cli::CojoParseResult strict = parse(strict_arguments);
+        check(strict.should_run_ && strict.command_.frequency_threshold_ == 0.0,
+              action + ": --diff-freq 0 maps to the typed threshold: " + strict.error_message_);
+        const cli::CojoParseResult unset = parse(base);
+        check(unset.should_run_ && unset.command_.frequency_threshold_ == 0.2,
+              action + ": diff-freq defaults to 0.2: " + unset.error_message_);
+    }
 }
 
 void check_genomic_control_forms(const TempFiles& files) {
@@ -281,6 +312,13 @@ void check_non_finite_rejections(const TempFiles& files) {
     expect_usage_error("genomic control trailing junk",
                        {"cojo", "joint", "--bfile", "data", "--summary-file", summary, "--out", "out",
                         "--genomic-control", "2.0junk"});
+
+    expect_usage_error("diff freq nan",
+                       {"cojo", "joint", "--bfile", "data", "--summary-file", summary, "--out", "out",
+                        "--diff-freq", "nan"});
+    expect_usage_error("diff freq inf",
+                       {"cojo", "sblup", "0.05", "--bfile", "data", "--summary-file", summary, "--out", "out",
+                        "--diff-freq", "inf"});
 
     // The unset conditional output threshold (-1) must never trip the finite
     // check; it is only validated when the option is actually given.
@@ -370,6 +408,9 @@ void check_usage_errors(const TempFiles& files) {
     expect_usage_error("threads zero", extend(select_base, out, {"--threads", "0"}));
     expect_usage_error("threads above ceiling", extend(select_base, out, {"--threads", "1001"}));
     expect_usage_error("method unknown", extend(select_base, out, {"--method", "random"}));
+    expect_usage_error("diff freq negative", extend(select_base, out, {"--diff-freq", "-0.1"}));
+    expect_usage_error("diff freq above one", extend(select_base, out, {"--diff-freq", "1.5"}));
+    expect_usage_error("diff freq not a number", extend(select_base, out, {"--diff-freq", "abc"}));
     expect_usage_error("legacy flag rejected", extend(select_base, out, {"--cojo-slct"}));
     expect_usage_error("select positional", extend(select_base, out, {"junk"}));
     expect_usage_error("joint selection option", extend(joint_base, out, {"--p-cutoff", "0.001"}));
@@ -416,6 +457,7 @@ void check_help() {
     check(!select.should_run_ && select.exit_code_ == 0, "select help: exit code 0 expected");
     check(select.help_text_.find("--p-cutoff") != std::string::npos, "select help: lists --p-cutoff");
     check(select.help_text_.find("--summary-file") != std::string::npos, "select help: lists --summary-file");
+    check(select.help_text_.find("--diff-freq") != std::string::npos, "select help: lists --diff-freq");
 
     const cli::CojoParseResult short_flag = parse({"cojo", "joint", "-h"});
     check(!short_flag.should_run_ && short_flag.exit_code_ == 0, "joint -h: exit code 0 expected");

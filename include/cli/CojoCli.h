@@ -38,6 +38,11 @@ struct CojoCommand {
     double genomic_control_value_ = -1.0;        // -1 = auto
     std::string given_snplist_file_;             // cond <snp-list> positional
     double sblup_lambda_ = -1.0;                 // sblup <lambda> positional
+
+    // Summary-statistics quality control shared by every action: a SNP whose
+    // allele frequency differs from the reference sample by this much or more
+    // is dropped and listed in <out>.freq.badsnps.
+    double frequency_threshold_ = FREQ_THRESH; // --diff-freq
 };
 
 // Result of parsing one `cojo` command line. should_run_ is false for

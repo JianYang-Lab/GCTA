@@ -48,6 +48,12 @@ struct BatCommand {
     bool write_snpset_ = false;           // fastbat/mbat --write-snpset
     bool genomic_control_ = false;        // fastbat/mbat --genomic-control
     bool print_all_p_ = false;            // mbat --print-all-p
+
+    // Summary-statistics quality control of the five fastbat/mbat actions: a
+    // SNP whose allele frequency differs from the reference sample by this
+    // much or more is dropped and listed in <out>.freq.badsnps. ACAT reads
+    // summary p-values only and has no reference sample.
+    double frequency_threshold_ = FREQ_THRESH; // fastbat/mbat --diff-freq
 };
 
 // Result of parsing one `fastbat|mbat|acat` command line. should_run_ is

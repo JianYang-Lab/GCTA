@@ -224,6 +224,85 @@ def check_artifacts(gcta, work):
         assert not Path(f"{null_next}{suffix}").exists(), f"no-signal next wrote {suffix}"
     print("Passed typed cojo equivalence: no_signal")
 
+    check_diff_freq(gcta, work)
+
+
+def shifted_summary(meta, target, deltas):
+    """Copy of a summary file with the frequency column of the named SNPs moved by a delta."""
+    rows = [line.split() for line in Path(meta).read_text(encoding="utf-8").splitlines()]
+    for row in rows[1:]:
+        if row[0] in deltas:
+            row[3] = f"{float(row[3]) + deltas[row[0]]:.17g}"
+    Path(target).write_text("\n".join(" ".join(row) for row in rows) + "\n", encoding="utf-8")
+    return target
+
+
+def listed_snps(path, column=0, header=True):
+    """Values of one column of a text table; most COJO tables name their SNPs in column 2."""
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    return {line.split()[column] for line in (lines[1:] if header else lines) if line.strip()}
+
+
+def check_diff_freq(gcta, work):
+    """--diff-freq owns the summary-versus-reference frequency check of every COJO action.
+
+    The documented legacy flag is absent from the pinned reference, whose
+    threshold is hard-wired to 0.2, so the non-default values have typed-only
+    behavioral assertions: a SNP whose summary frequency differs from the
+    reference sample by the threshold or more is dropped and listed in
+    <out>.freq.badsnps, 1 disables the check, and the flag is the identity on
+    a summary whose frequencies match the reference.
+    """
+    prefix, meta = simulate(work, "diff_freq")
+    big = shifted_summary(meta, work / "shift_big.ma", {"rs2": 0.5, "rs7": -0.3})
+    small = shifted_summary(meta, work / "shift_small.ma", {"rs3": 0.1})
+    given = work / "given.txt"
+    given.write_text("rs0\nrs1\n", encoding="utf-8")
+    # action: arguments, the artifacts of the identity check, and the (file,
+    # SNP column, header) of an artifact that names the retained SNPs. Stepwise
+    # selection only reports the selected SNPs, so it has no such artifact.
+    actions = {
+        "select": (["select", "--p-cutoff", 0.002], SELECT_ARTIFACTS, None),
+        "joint": (["joint"], JOINT_ARTIFACTS, (".jma.cojo", 1, True)),
+        "cond": (["cond", given], (".given.cojo", ".cma.cojo"), (".cma.cojo", 1, True)),
+        "sblup": (["sblup", 0.05], (".sblup.cojo",), (".sblup.cojo", 0, False)),
+    }
+
+    def run(name, action, summary, extra=()):
+        return run_gcta(
+            gcta,
+            work,
+            name,
+            ["cojo", *actions[action][0], "--bfile", prefix, "--summary-file", summary, *extra],
+            thread_flag="--threads",
+        )
+
+    for action, (_, identity_artifacts, retained) in actions.items():
+        identity = run(f"diff_freq_identity_{action}", action, meta, ["--diff-freq", 1])
+        plain = run(f"diff_freq_plain_{action}", action, meta)
+        for suffix in identity_artifacts:
+            assert Path(f"{identity}{suffix}").read_bytes() == Path(f"{plain}{suffix}").read_bytes(), (
+                f"diff_freq_identity_{action}: --diff-freq 1 changed a matching summary: {suffix}"
+            )
+
+        default = run(f"diff_freq_default_{action}", action, big)
+        assert listed_snps(f"{default}.freq.badsnps") == {"rs2", "rs7"}, action
+        disabled = run(f"diff_freq_disabled_{action}", action, big, ["--diff-freq", 1])
+        assert not Path(f"{disabled}.freq.badsnps").exists(), f"{action}: --diff-freq 1 still wrote .freq.badsnps"
+        if retained is not None:
+            suffix, column, header = retained
+            assert not {"rs2", "rs7"} & listed_snps(f"{default}{suffix}", column, header), action
+            assert {"rs2", "rs7"} <= listed_snps(f"{disabled}{suffix}", column, header), action
+
+    # A shift inside the default threshold survives it and fails a tighter one.
+    kept = run("diff_freq_small_default", "joint", small)
+    assert not Path(f"{kept}.freq.badsnps").exists(), "a 0.1 shift must pass the default threshold"
+    assert "rs3" in listed_snps(f"{kept}.jma.cojo", 1)
+    strict = run("diff_freq_small_strict", "joint", small, ["--diff-freq", 0.05])
+    assert listed_snps(f"{strict}.freq.badsnps") == {"rs3"}
+    assert "rs3" not in listed_snps(f"{strict}.jma.cojo", 1)
+    print("Passed typed cojo --diff-freq behavior")
+
 
 def check_errors(gcta, work):
     prefix, meta = simulate(work, "family")
@@ -364,6 +443,22 @@ def check_errors(gcta, work):
         ["select", "--bfile", prefix, *summary, "--out", "legacy_flag_rejected", "--cojo-slct", "--threads", 1],
     )
     expect_error("threads_zero", ["select", "--bfile", prefix, *summary, "--out", "threads_zero", "--threads", 0])
+    # --diff-freq is a finite value in [0, 1] on every action.
+    expect_error(
+        "diff_freq_above_one",
+        ["select", "--bfile", prefix, *summary, "--out", "diff_freq_above_one", "--diff-freq", 1.5],
+    )
+    expect_error(
+        "diff_freq_negative",
+        ["joint", "--bfile", prefix, *summary, "--out", "diff_freq_negative", "--diff-freq", -0.1],
+    )
+    expect_error(
+        "diff_freq_nan", ["sblup", 0.05, "--bfile", prefix, *summary, "--out", "diff_freq_nan", "--diff-freq", "nan"]
+    )
+    expect_error(
+        "diff_freq_inf",
+        ["cond", given_empty, "--bfile", prefix, *summary, "--out", "diff_freq_inf", "--diff-freq", "inf"],
+    )
     expect_error("unknown_action", ["merge", "--bfile", prefix, *summary, "--out", "unknown_action"])
 
     # Typed entry root behavior: no command and the retired `next` prefix

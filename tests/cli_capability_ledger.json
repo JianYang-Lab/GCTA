@@ -32,6 +32,7 @@
         "--autosome",
         "--bfile",
         "--chr",
+        "--diff-freq",
         "--exclude",
         "--extract",
         "--keep",
@@ -67,6 +68,15 @@
               },
               "default": null,
               "config": "conditional_output_threshold_ (unset = -1, no .cma filter)"
+            },
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "frequency_threshold_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
             },
             "--genomic-control": {
               "values": [
@@ -199,6 +209,15 @@
               "default": 0.9,
               "config": "collinearity_"
             },
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "frequency_threshold_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
             "--genomic-control": {
               "values": [
                 "auto"
@@ -271,6 +290,15 @@
               "default": null,
               "config": "conditional_output_threshold_ (unset = -1, no .cma filter)"
             },
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "frequency_threshold_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
             "--genomic-control": {
               "values": [
                 "auto"
@@ -326,6 +354,15 @@
             "config": "sblup_lambda_"
           },
           "options": {
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "frequency_threshold_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
             "--window-kb": {
               "range": {
                 "max": 100000,
@@ -365,7 +402,7 @@
         },
         {
           "suffix": ".freq.badsnps",
-          "condition": "written only when summary QC finds allele-frequency differences above the fixed 0.2 threshold"
+          "condition": "written only when summary QC finds allele-frequency differences above the --diff-freq threshold (default 0.2)"
         }
       ],
       "error_oracle_tests": [
@@ -508,6 +545,12 @@
         "--restrict-output-pC"
       ],
       "expected_legacy_flag_count": 15,
+      "shared_legacy_flags": {
+        "--diff-freq": {
+          "new_cli": "--diff-freq",
+          "role": "summary-statistics frequency check of every action, shared with the mr and bat families; claimed by none"
+        }
+      },
       "interactions": [
         {
           "id": "joint+cond",
@@ -6652,7 +6695,7 @@
       "notes": [
         "fastBAT and mBAT share one typed option family with explicit action spellings.",
         "GC and LD cutoff are local BatCommand fields and never pass through LegacyCojoOptions.",
-        "Both runners set frequency_threshold_ to 0.2 and apply kb-to-bp conversion exactly once."
+        "Both runners pass the --diff-freq value (default 0.2) into frequency_threshold_ and apply kb-to-bp conversion exactly once; the pinned reference rejects the legacy flag, so the non-default values are pinned by typed-only behavioral assertions (cli.typed_bat.artifacts diff_freq_*)."
       ],
       "input_rule": {
         "exactly_one": [
@@ -6667,6 +6710,7 @@
         "--autosome",
         "--bfile",
         "--chr",
+        "--diff-freq",
         "--exclude",
         "--extract",
         "--keep",
@@ -6697,6 +6741,15 @@
             }
           ],
           "options": {
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "frequency_threshold_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
             "--window-kb": {
               "range": {
                 "min": 0,
@@ -6764,6 +6817,15 @@
             }
           ],
           "options": {
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "frequency_threshold_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
             "--ld-cutoff": {
               "values": [
                 "<finite r^2 > 0.01>"
@@ -6828,6 +6890,15 @@
             }
           ],
           "options": {
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "frequency_threshold_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
             "--ld-cutoff": {
               "values": [
                 "<finite r^2 > 0.01>"
@@ -6887,6 +6958,15 @@
             }
           ],
           "options": {
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "frequency_threshold_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
             "--window-kb": {
               "range": {
                 "min": 0,
@@ -6969,6 +7049,15 @@
             }
           ],
           "options": {
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "frequency_threshold_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
             "--ld-cutoff": {
               "values": [
                 "<finite r^2 > 0.01>"
@@ -7155,6 +7244,10 @@
           "new_cli": "--genomic-control",
           "role": "BAT genomic control mapped to local typed fields rather than LegacyCojoOptions",
           "owner": "cojo"
+        },
+        "--diff-freq": {
+          "new_cli": "--diff-freq",
+          "role": "summary-statistics frequency check of the five fastbat/mbat actions (acat has no reference sample), shared with the cojo and mr families; claimed by none"
         }
       },
       "legacy_flag_prefixes": [
@@ -8725,6 +8818,7 @@
         "--autosome",
         "--bfile",
         "--chr",
+        "--diff-freq",
         "--exclude",
         "--extract",
         "--keep",
@@ -9083,14 +9177,6 @@
             "mtcojo"
           ]
         },
-        "--diff-freq": {
-          "kind": "rename",
-          "new_cli": "--diff-freq",
-          "commands": [
-            "gsmr",
-            "mtcojo"
-          ]
-        },
         "--gwas-thresh": {
           "kind": "rename",
           "new_cli": "--gwas-thresh",
@@ -9176,7 +9262,6 @@
         "--mtcojo-bxy",
         "--ref-ld-chr",
         "--w-ld-chr",
-        "--diff-freq",
         "--gwas-thresh",
         "--heidi-thresh",
         "--heidi-snp",
@@ -9188,7 +9273,13 @@
         "--clump-r2",
         "--effect-plot"
       ],
-      "expected_legacy_flag_count": 20,
+      "expected_legacy_flag_count": 19,
+      "shared_legacy_flags": {
+        "--diff-freq": {
+          "new_cli": "--diff-freq",
+          "role": "summary-statistics frequency check of gsmr and mtcojo, shared with the cojo and bat families; claimed by none"
+        }
+      },
       "interactions": [
         {
           "id": "ld-score-pair",

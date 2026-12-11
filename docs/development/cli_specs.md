@@ -44,7 +44,7 @@ The family parsers (`src/cli/NextOptions.cpp`, `src/cli/RemlOptions.cpp`) assemb
     gcta64 cojo cond <snp-list> [options]
     gcta64 cojo sblup <lambda> [options]
 
-Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, frequency-update and thread options, and `--summary-file <file>` (the legacy `--cojo-file`) and `--out` on every action. The runner fills `COJOWorkflow::Options` directly.
+Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, frequency-update and thread options, and `--summary-file <file>` (the legacy `--cojo-file`) and `--out` on every action. The runner fills `COJOWorkflow::Options` directly, including the summary-statistics frequency check of `--diff-freq`.
 
 | Option | Range / values | Default | Config | Actions |
 |---|---|---|---|---|
@@ -54,6 +54,7 @@ Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, frequency
 | `--collinearity <c>` | `[0.01, 0.99]` | `0.9` | `collinearity_` | select, joint, cond |
 | `--window-kb <kb>` | integer `[100, 100000]` | `10000` | `window_size_` = kb × 1000 | all four |
 | `--conditional-output-p <p>` | `[0, 1]` | unset (no filter) | `conditional_output_threshold_` | select, cond |
+| `--diff-freq <x>` | finite `[0, 1]` | `0.2` | `frequency_threshold_` | all four |
 | `--genomic-control <v>` | `auto` \| real `[1, 10]` | unset (off) | `genomic_control_`, `genomic_control_value_` (`auto` → −1) | select, joint, cond |
 | `<snp-list>` | existing file | required | `given_snplist_file_` | cond |
 | `<lambda>` | real `>= 0` | required | `sblup_lambda_` | sblup |
@@ -63,7 +64,8 @@ Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, frequency
 - `cond` rejects `--method`, `--p-cutoff` and `--top-snps`.
 - `sblup` (`operation_ = Sblup`) accepts only `--window-kb` beyond the shared slice: legacy SBLUP hard-dropped genomic control and never read collinearity, the p cutoff or the output threshold.
 - `--window-kb` now enforces both bounds (legacy rejected only values above 100000) and `--conditional-output-p` is limited to `[0, 1]` (legacy accepted any real).
-- Not exposed: `frequency_threshold_` (fixed at 0.2) and `actual_genotypes_` (always false).
+- `--diff-freq` is the documented legacy threshold of the summary-versus-reference allele-frequency check: a SNP whose summary frequency differs from the reference sample by the threshold or more is dropped and listed in `<out>.freq.badsnps`, and `--diff-freq 1` disables the check. The pinned reference rejects the flag and keeps its threshold at 0.2, so the default run stays byte-identical to it and the other values are pinned by typed-only behavioral assertions (`cli.typed_cojo.artifacts`, the `diff_freq_*` runs). `gwas-adj-pc`, which shares the check, keeps the fixed 0.2.
+- Not exposed: `actual_genotypes_` (always false).
 
 | Action | Artifacts |
 |---|---|
@@ -72,9 +74,9 @@ Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, frequency
 | `cond` | `<out>.given.cojo`, `<out>.cma.cojo` |
 | `sblup` | `<out>.sblup.cojo` |
 
-Side effects: a stepwise or forward selection that selects no SNP logs "No SNPs have been selected." and returns without writing its artifacts. Every action writes `<out>.badsnps` (allele mismatches) and `<out>.freq.badsnps` (frequency differences above 0.2) when summary QC finds such SNPs.
+Side effects: a stepwise or forward selection that selects no SNP logs "No SNPs have been selected." and returns without writing its artifacts. Every action writes `<out>.badsnps` (allele mismatches) and `<out>.freq.badsnps` (frequency differences at or above the `--diff-freq` threshold) when summary QC finds such SNPs.
 
-Legacy mapping: `--cojo-slct`/`--cojo-stepwise`, `--cojo-forward` and `--cojo-backward` → `select` with the matching `--method`; `--cojo-joint` → `joint`; `--cojo-cond <f>` → `cond <f>`; `--cojo-sblup <l>` → `sblup <l>`; `--cojo-file` → `--summary-file`; `--cojo-p` → `--p-cutoff`; `--cojo-collinear` → `--collinearity`; `--cojo-wind` → `--window-kb`; `--cojo-gc [v]` → `--genomic-control auto|<v>`; `--cojo-top-SNPs` → `--top-snps`; `--restrict-output-pC` → `--conditional-output-p`; `--cojo-actual-geno` is omitted (legacy no-op).
+Legacy mapping: `--cojo-slct`/`--cojo-stepwise`, `--cojo-forward` and `--cojo-backward` → `select` with the matching `--method`; `--cojo-joint` → `joint`; `--cojo-cond <f>` → `cond <f>`; `--cojo-sblup <l>` → `sblup <l>`; `--cojo-file` → `--summary-file`; `--cojo-p` → `--p-cutoff`; `--cojo-collinear` → `--collinearity`; `--cojo-wind` → `--window-kb`; `--cojo-gc [v]` → `--genomic-control auto|<v>`; `--diff-freq` keeps its name; `--cojo-top-SNPs` → `--top-snps`; `--restrict-output-pC` → `--conditional-output-p`; `--cojo-actual-geno` is omitted (legacy no-op).
 
 Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Oracles: `analysis.cojo_matrix.*`, `analysis.cojo`, `workflow.cojo_joint`, `cli.typed_entry.contract`, `error.dosage_cojo_sblup`.
 
@@ -471,7 +473,7 @@ Tests: `cli.population_cli`, `cli.typed_population_pc.artifacts`, `cli.typed_pop
     gcta64 mbat set <ma> <set-list> [options]
     gcta64 acat --gene-list <file> --snp-list <file> --out <filename> [options]
 
-fastBAT and mBAT: required `--out`, exactly one of `--bfile`/`--mbfile`, and the shared sample, marker, frequency-update and thread options. `<ma>`, `<gene-list>` and `<set-list>` are existing files. The typed runner sets `SBATWorkflow`/`MBATWorkflow` options directly, with `frequency_threshold_ = 0.2`, and never passes through COJO fields.
+fastBAT and mBAT: required `--out`, exactly one of `--bfile`/`--mbfile`, and the shared sample, marker, frequency-update and thread options. `<ma>`, `<gene-list>` and `<set-list>` are existing files. The typed runner sets `SBATWorkflow`/`MBATWorkflow` options directly, including the summary-statistics frequency check of `--diff-freq`, and never passes through COJO fields.
 
 | Option | Range / values | Default | Actions |
 |---|---|---|---|
@@ -482,6 +484,7 @@ fastBAT and mBAT: required `--out`, exactly one of `--bfile`/`--mbfile`, and the
 | `--write-snpset` | flag | off | all five |
 | `--svd-gamma` | finite, `> 0.8` | 0.9 | mBAT |
 | `--print-all-p` | flag | off | mBAT |
+| `--diff-freq <x>` | finite `[0, 1]` | `0.2` | all five; `frequency_threshold_` |
 
 | Action | Artifact | With `--write-snpset` |
 |---|---|---|
@@ -491,11 +494,11 @@ fastBAT and mBAT: required `--out`, exactly one of `--bfile`/`--mbfile`, and the
 | `mbat gene` | `<out>.gene.assoc.mbat` | `<out>.gene.snpset.mbat` |
 | `mbat set` | `<out>.set.assoc.mbat` | `<out>.set.snpset.mbat` |
 
-An option that does not belong to an action is a usage error, for example `--window-kb` on a set or segment action.
+An option that does not belong to an action is a usage error, for example `--window-kb` on a set or segment action. `--diff-freq` is the legacy threshold of the summary-versus-reference allele-frequency check: a SNP whose summary frequency differs from the reference sample by the threshold or more is dropped and listed in `<out>.freq.badsnps`, and `--diff-freq 1` disables the check. The pinned reference rejects the flag and keeps its threshold at 0.2, so the default run stays byte-identical to it and the other values are pinned by typed-only behavioral assertions (`cli.typed_bat.artifacts`, the `diff_freq_*` runs). ACAT reads summary p-values only and rejects the option.
 
 ACAT requires existing gene and SNP list files. The SNP list carries a header line and is read by column: 1 the chromosome, 3 the SNP position, 6 the sample size, 7 the allele frequency (`AF1`) and 13 the p-value. The gene list has no header and holds the chromosome, gene start, gene end and gene name in columns 1 to 4. `--max-maf` is finite in `(0, 0.5]`, default 0.01; `--min-mac` is a nonnegative integer, default 20; `--window-bp` (alias `--wind`) is a nonnegative integer bp extension, default 0. Unlike every genotype-based command, `--out` (alias `--out-file`) is the complete output filename, not a prefix: ACAT creates no `<out>.log`, offers no `--threads` and no genotype filters, and calls `acat_func` directly.
 
-Legacy mapping: `--fastBAT` plus `--fastBAT-gene-list`, `--fastBAT-set-list` or `--fastBAT-seg` → the fastBAT actions; `--mBAT-combo` plus `--mBAT-gene-list`/`--mBAT-set-list` → the mBAT actions (separate actions replace the legacy gene-before-set-before-segment precedence); `--fastBAT-wind`/`--mBAT-wind` → `--window-kb`; `--fastBAT-ld-cutoff`/`--mBAT-ld-cutoff` and the shared `--cojo-gc` → `--ld-cutoff` and `--genomic-control`; `--fastBAT-write-snpset`/`--mBAT-write-snpset` → `--write-snpset`; `--mBAT-svd-gamma` and `--mBAT-print-all-p` → the kebab-case names; `--acat` → `acat`, with `--gene-list`, `--snp-list`, `--min-mac` and `--wind` keeping their names.
+Legacy mapping: `--fastBAT` plus `--fastBAT-gene-list`, `--fastBAT-set-list` or `--fastBAT-seg` → the fastBAT actions; `--mBAT-combo` plus `--mBAT-gene-list`/`--mBAT-set-list` → the mBAT actions (separate actions replace the legacy gene-before-set-before-segment precedence); `--fastBAT-wind`/`--mBAT-wind` → `--window-kb`; `--fastBAT-ld-cutoff`/`--mBAT-ld-cutoff` and the shared `--cojo-gc` → `--ld-cutoff` and `--genomic-control`; `--diff-freq` keeps its name; `--fastBAT-write-snpset`/`--mBAT-write-snpset` → `--write-snpset`; `--mBAT-svd-gamma` and `--mBAT-print-all-p` → the kebab-case names; `--acat` → `acat`, with `--gene-list`, `--snp-list`, `--min-mac` and `--wind` keeping their names.
 
 Tests: `cli.bat_cli`, `cli.typed_bat.artifacts`, `cli.typed_bat.errors`. Oracles: `workflow.fastbat`, `workflow.mbat`, `analysis.acat`, `error.acat_missing_input`.
 

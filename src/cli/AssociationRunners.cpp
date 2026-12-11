@@ -101,7 +101,7 @@ void run_cojo_command(const cli::CojoCommand& command) {
     options.selection_algorithm_ = command.selection_algorithm_;
     options.conditional_output_threshold_ = command.conditional_output_threshold_;
     options.sblup_lambda_ = command.sblup_lambda_;
-    options.frequency_threshold_ = cli::FREQ_THRESH;
+    options.frequency_threshold_ = command.frequency_threshold_;
     options.actual_genotypes_ = false;
 
     COJOWorkflow workflow(std::move(genotype_data), std::move(options));
@@ -420,7 +420,7 @@ void run_bat_command(const cli::BatCommand& command) {
         options.write_snpset_ = command.write_snpset_;
         options.genomic_control_ = command.genomic_control_;
         options.genomic_control_value_ = command.genomic_control_value_;
-        options.frequency_threshold_ = cli::FREQ_THRESH;
+        options.frequency_threshold_ = command.frequency_threshold_;
         SBATWorkflow workflow(std::move(genotype_data), std::move(options));
         workflow.run();
         return;
@@ -441,7 +441,7 @@ void run_bat_command(const cli::BatCommand& command) {
     options.print_all_p_ = command.print_all_p_;
     options.genomic_control_ = command.genomic_control_;
     options.genomic_control_value_ = command.genomic_control_value_;
-    options.frequency_threshold_ = cli::FREQ_THRESH;
+    options.frequency_threshold_ = command.frequency_threshold_;
     MBATWorkflow workflow(std::move(genotype_data), std::move(options));
     workflow.run();
 }

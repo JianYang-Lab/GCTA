@@ -16,11 +16,15 @@ namespace cli {
 namespace {
 
 // The shared fastbat/mbat slice: the required output prefix, the genotype
-// input rule (--bfile xor --mbfile), the shared data-layer filters and the
-// thread override. ACAT does not use any of these.
+// input rule (--bfile xor --mbfile), the shared data-layer filters, the
+// summary-statistics frequency check and the thread override. ACAT does not
+// use any of these.
 void add_bat_shared_options(CLI::App& sub, BatCommand& command) {
     add_out_option(sub, command.runtime_);
     add_genotype_input_options(sub, command.input_);
+    sub.add_option("--diff-freq", command.frequency_threshold_,
+                   "Maximum allele-frequency difference between the summary data and the reference sample")
+        ->check(CLI::Range(0.0, 1.0));
     add_threads_option(sub, command.runtime_);
 }
 
@@ -156,6 +160,10 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
         if (error.empty() && mbat && used->get_option("--svd-gamma")->count() > 0 &&
             (!std::isfinite(command.svd_gamma_) || command.svd_gamma_ <= 0.8)) {
             error = "--svd-gamma must be a finite value > 0.8";
+        }
+        if (error.empty() && used->get_option("--diff-freq")->count() > 0 &&
+            !std::isfinite(command.frequency_threshold_)) {
+            error = "--diff-freq must be a finite value in [0, 1]";
         }
         if (error.empty()) {
             error = parse_genomic_control_option(genomic_control, command.genomic_control_,

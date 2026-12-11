@@ -185,6 +185,7 @@ binary accepts the left column; the typed binary accepts the right column.
 | `--cojo-top-SNPs <n>` | `--top-snps <n>` |
 | `--cojo-p <p>`, `--cojo-wind <kb>`, `--cojo-collinear <c>` | `--p-cutoff`, `--window-kb`, `--collinearity` |
 | `--cojo-gc [auto\|<v>]` | `--genomic-control auto\|<v>` |
+| `--diff-freq <x>` | Same name on `cojo`, `fastbat`, `mbat`, `gsmr` and `mtcojo` (default 0.2; 1 disables the check) |
 | `--restrict-output-pC <p>` | `--conditional-output-p <p>` |
 | `--cojo-actual-geno` | Not carried (legacy no-op) |
 | `--fastBAT` + `--fastBAT-gene-list` / `--fastBAT-set-list` / `--fastBAT-seg` | `fastbat gene <ma> <gene-list>` / `fastbat set <ma> <set-list>` / `fastbat segment <ma> [size]` |

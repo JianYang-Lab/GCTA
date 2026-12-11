@@ -26,14 +26,17 @@ struct SelectCounters {
 };
 
 // Options accepted by every action: the COJO summary file, the shared runtime
-// slice, the genotype input rule (--bfile xor --mbfile) and the shared
-// data-layer filters.
+// slice, the genotype input rule (--bfile xor --mbfile), the shared
+// data-layer filters and the summary-statistics frequency check.
 void add_shared_options(CLI::App& sub, CojoCommand& command) {
     sub.add_option("--summary-file", command.summary_file_, "Summary statistics file (.ma format)")
         ->required()
         ->check(CLI::ExistingFile);
     add_out_option(sub, command.runtime_);
     add_genotype_input_options(sub, command.input_);
+    sub.add_option("--diff-freq", command.frequency_threshold_,
+                   "Maximum allele-frequency difference between the summary data and the reference sample")
+        ->check(CLI::Range(0.0, 1.0));
     add_threads_option(sub, command.runtime_);
 }
 
@@ -143,6 +146,12 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
         error = "--collinearity must be a finite value in [0.01, 0.99]";
     }
     if (error.empty()) error = validate_maf_options(*used, command.input_);
+    // The Range validator cannot see through NaN, so a given threshold is
+    // re-checked for finiteness before the range is trusted.
+    if (error.empty() && used->get_option("--diff-freq")->count() > 0 &&
+        !std::isfinite(command.frequency_threshold_)) {
+        error = "--diff-freq must be a finite value in [0, 1]";
+    }
     if (error.empty() && (used == select || used == cond) &&
         used->get_option("--conditional-output-p")->count() > 0 &&
         !std::isfinite(command.conditional_output_threshold_)) {

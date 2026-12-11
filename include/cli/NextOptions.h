@@ -9,6 +9,12 @@ class App;
 
 namespace cli {
 
+// Legacy allele-frequency threshold between the GWAS summary data and the LD
+// reference sample: SNPs whose frequency differs by this much or more are
+// dropped. It is the default of --diff-freq and the fixed threshold of
+// gwas-adj-pc.
+constexpr double FREQ_THRESH = 0.2;
+
 // Runtime slice shared by the typed command families: the required
 // output prefix, the OpenMP thread override (0 = follow OMP_NUM_THREADS,
 // otherwise 1) and the --verbose peak-memory report of the shared runner.
