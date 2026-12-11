@@ -96,7 +96,8 @@ void mlma_genotype::recode(float* genotypes, const std::vector<int>& keep, const
                                                second.data()[first_word + word_idx],
                                                codes + 64 * word_idx);
                 }
-                std::fill(codes + 64 * decoded_words, codes + individual_count, genotype_word::MISSING_CODE);
+                const std::size_t decoded_samples = std::min(individual_count, 64 * decoded_words);
+                std::fill(codes + decoded_samples, codes + individual_count, genotype_word::MISSING_CODE);
                 if (counted[j]) {
                     for (std::size_t k = 0; k < individual_count; k++) {
                         const std::uint8_t code = codes[k];
