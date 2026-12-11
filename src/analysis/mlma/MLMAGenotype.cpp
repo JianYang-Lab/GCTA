@@ -84,11 +84,19 @@ void mlma_genotype::recode(float* genotypes, const std::vector<int>& keep, const
                 const int marker = include[j];
                 const BitRow& first = snp1[marker];
                 const BitRow& second = snp2[marker];
-                for (std::size_t word_idx = 0; word_idx < block_words; word_idx++) {
+                // A row always holds a word for every kept sample. The bound
+                // keeps a shorter row from being read past its end, and the
+                // samples beyond it decode as missing instead of reading
+                // whatever the buffer held.
+                const std::size_t row_word_count = std::min(first.word_count(), second.word_count());
+                const std::size_t decoded_words =
+                    first_word < row_word_count ? std::min(block_words, row_word_count - first_word) : 0;
+                for (std::size_t word_idx = 0; word_idx < decoded_words; word_idx++) {
                     genotype_word::decode_word(first.data()[first_word + word_idx],
                                                second.data()[first_word + word_idx],
                                                codes + 64 * word_idx);
                 }
+                std::fill(codes + 64 * decoded_words, codes + individual_count, genotype_word::MISSING_CODE);
                 if (counted[j]) {
                     for (std::size_t k = 0; k < individual_count; k++) {
                         const std::uint8_t code = codes[k];
