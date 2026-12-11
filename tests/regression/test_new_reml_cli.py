@@ -13,7 +13,9 @@ with a log.
 """
 
 import argparse
+import math
 import os
+import struct
 from pathlib import Path
 
 from gcta_runner import run_gcta
@@ -92,6 +94,192 @@ def make_binary_two_trait(work, pheno):
         encoding="utf-8",
     )
     return binary
+
+
+def read_packed_grm(grm):
+    """Read the float32 lower triangle of a .grm.bin/.grm.N.bin pair as symmetric matrices."""
+    ids = [line.split()[:2] for line in Path(f"{grm}.grm.id").read_text(encoding="utf-8").splitlines()]
+    count = len(ids)
+    values = struct.unpack(f"<{count * (count + 1) // 2}f", Path(f"{grm}.grm.bin").read_bytes())
+    counts = struct.unpack(f"<{count * (count + 1) // 2}f", Path(f"{grm}.grm.N.bin").read_bytes())
+    matrix = [[0.0] * count for _ in range(count)]
+    pair_counts = [[0.0] * count for _ in range(count)]
+    k = 0
+    for i in range(count):
+        for j in range(i + 1):
+            matrix[i][j] = matrix[j][i] = values[k]
+            pair_counts[i][j] = pair_counts[j][i] = counts[k]
+            k += 1
+    return ids, matrix, pair_counts
+
+
+def write_symmetric_adjusted_grm(grm, output, factor, selected):
+    """Evaluate the sampling-error adjustment symmetrically on `selected` individuals.
+
+    Independent of GRMManipulation.cpp.
+    """
+    ids, matrix, counts = read_packed_grm(grm)
+    sel = [i for i, key in enumerate(ids) if tuple(key) in selected]
+    n = len(sel)
+    diag_mean = sum(matrix[i][i] for i in sel) / n
+    off_mean = sum(matrix[i][j] for i in sel for j in sel if j < i) / (0.5 * n * (n - 1))
+    diag_var = sum((matrix[i][i] - diag_mean) ** 2 for i in sel) / (n - 1)
+    off_var = sum((matrix[i][j] - off_mean) ** 2 for i in sel for j in sel if j < i) / (0.5 * n * (n - 1) - 1)
+    packed = []
+    for i in range(len(ids)):
+        for j in range(i + 1):
+            value = matrix[i][j]
+            if i in sel and j in sel:
+                if i == j:
+                    if value > 0:
+                        value = 1.0 + (1.0 - (factor + 1.0 / counts[i][i]) / diag_var) * (value - 1.0)
+                elif counts[i][j] > 0:
+                    value *= 1.0 - (factor + 1.0 / counts[i][j]) / off_var
+            packed.append(value)
+    Path(f"{output}.grm.id").parent.mkdir(parents=True, exist_ok=True)
+    Path(f"{output}.grm.bin").write_bytes(struct.pack(f"<{len(packed)}f", *packed))
+    Path(f"{output}.grm.N.bin").write_bytes(Path(f"{grm}.grm.N.bin").read_bytes())
+    Path(f"{output}.grm.id").write_bytes(Path(f"{grm}.grm.id").read_bytes())
+    return output
+
+
+def write_symmetric_compensated_grm(grm, sex_file, output, mode):
+    """Scale the full symmetric GRM for the sex codes, independently of GRMManipulation.cpp."""
+    ids, matrix, _ = read_packed_grm(grm)
+    sex = {}
+    for line in Path(sex_file).read_text(encoding="utf-8").splitlines():
+        fid, iid, code = line.split()
+        sex[(fid, iid)] = int(code)
+    first_scale, second_scale = (2.0, math.sqrt(2.0)) if mode == 1 else (0.5, math.sqrt(0.5))
+    packed = []
+    for i in range(len(ids)):
+        for j in range(i + 1):
+            product = sex[tuple(ids[i])] * sex[tuple(ids[j])]
+            value = matrix[i][j]
+            if product == 1:
+                value *= first_scale
+            elif product == 2:
+                value *= second_scale
+            packed.append(value)
+    Path(f"{output}.grm.bin").write_bytes(struct.pack(f"<{len(packed)}f", *packed))
+    Path(f"{output}.grm.N.bin").write_bytes(Path(f"{grm}.grm.N.bin").read_bytes())
+    Path(f"{output}.grm.id").write_bytes(Path(f"{grm}.grm.id").read_bytes())
+    return output
+
+
+def assert_hsq_close(actual_path, expected_path, rel_tol=1e-4, abs_tol=1e-4):
+    def rows(path):
+        table = {}
+        for line in Path(path).read_text(encoding="utf-8").splitlines()[1:]:
+            fields = line.split("\t")
+            if len(fields) >= 3:
+                table[fields[0]] = (float(fields[1]), float(fields[2]))
+        return table
+
+    actual = rows(actual_path)
+    expected = rows(expected_path)
+    assert actual.keys() == expected.keys(), f"row mismatch: {actual_path} vs {expected_path}"
+    for name in expected:
+        for value_a, value_b in zip(actual[name], expected[name], strict=True):
+            # The pre-adjusted GRM goes through float32 file storage, while the
+            # in-place path adjusts in double; compare well below the 6-digit output.
+            assert math.isclose(value_a, value_b, rel_tol=rel_tol, abs_tol=abs_tol), (
+                f"{name}: {value_a} != {value_b} in {actual_path} vs {expected_path}"
+            )
+
+
+def check_bivariate_adjustment_oracle(gcta, work, grm, sex, keep, remove):
+    """Bivariate REML reads both triangles of the GRM. The pinned reference
+    adjusted and compensated only the lower triangle, so instead of a byte
+    comparison with it, the typed symmetric results are compared with the same
+    GRM adjusted or compensated in Python before the run."""
+    ids, matrix, counts = read_packed_grm(grm)
+    keys = [tuple(key) for key in ids]
+    keep_ids = {tuple(line.split()[:2]) for line in Path(keep).read_text(encoding="utf-8").splitlines()}
+    remove_ids = {tuple(line.split()[:2]) for line in Path(remove).read_text(encoding="utf-8").splitlines()}
+    selected = {key for key in keys if key in keep_ids} - remove_ids
+    sel = [i for i, key in enumerate(keys) if key in selected]
+    n = len(sel)
+    off_mean = sum(matrix[sel[a]][sel[b]] for a in range(n) for b in range(a)) / (0.5 * n * (n - 1))
+    off_var = sum((matrix[sel[a]][sel[b]] - off_mean) ** 2 for a in range(n) for b in range(a)) / (
+        0.5 * n * (n - 1) - 1
+    )
+    headroom = min(
+        off_var - 1.0 / counts[sel[a]][sel[b]] for a in range(n) for b in range(a) if counts[sel[a]][sel[b]] > 0
+    )
+    assert headroom > 0, "the fixture needs positive off-diagonal headroom for --grm-adj"
+    factor = 0.5 * headroom
+    adjusted = write_symmetric_adjusted_grm(grm, work / "input" / "oracle_adj", factor, selected)
+
+    # The typed fixture's two traits are perfectly correlated (rG = 1 in the
+    # default run), so scaling the GRM hits the information-matrix boundary.
+    # Give the oracle two non-collinear traits and no force-converge flags.
+    state = 12345
+
+    def next_uniform():
+        nonlocal state
+        state = (1103515245 * state + 12345) % (2**31)
+        return state / (2**31) - 0.5
+
+    ids = [line.split()[:2] for line in Path(f"{grm}.grm.id").read_text(encoding="utf-8").splitlines()]
+    pheno_rows = []
+    for fid, iid in ids:
+        trait1 = next_uniform()
+        trait2 = 0.5 * trait1 + next_uniform()
+        pheno_rows.append(f"{fid}\t{iid}\t{trait1:.8f}\t{trait2:.8f}\n")
+    oracle_pheno = work / "input" / "oracle_two.phen"
+    oracle_pheno.write_text("".join(pheno_rows), encoding="utf-8")
+
+    # adjust indexes the kept entries, so the filter lists can stay on both runs.
+    in_place = run_gcta(
+        gcta,
+        work,
+        "bivar_adj_sym",
+        [
+            "reml",
+            "bivariate",
+            "--grm",
+            grm,
+            "--pheno",
+            oracle_pheno,
+            "--keep",
+            keep,
+            "--remove",
+            remove,
+            "--grm-adj",
+            factor,
+        ],
+        thread_flag="--threads",
+    )
+    precomputed = run_gcta(
+        gcta,
+        work,
+        "bivar_adj_sym_oracle",
+        ["reml", "bivariate", "--grm", adjusted, "--pheno", oracle_pheno, "--keep", keep, "--remove", remove],
+        thread_flag="--threads",
+    )
+    assert_hsq_close(f"{in_place}.hsq", f"{precomputed}.hsq")
+
+    # dosage_compensate keeps the reference's positional indexing (K26), which
+    # agrees with the kept entries only on the unfiltered sample set.
+    for mode in (0, 1):
+        compensated = write_symmetric_compensated_grm(grm, sex, work / "input" / f"oracle_dc{mode}", mode)
+        in_place = run_gcta(
+            gcta,
+            work,
+            f"bivar_dc{mode}_sym",
+            ["reml", "bivariate", "--grm", grm, "--pheno", oracle_pheno, "--update-sex", sex, "--dc", mode],
+            thread_flag="--threads",
+        )
+        precomputed = run_gcta(
+            gcta,
+            work,
+            f"bivar_dc{mode}_sym_oracle",
+            ["reml", "bivariate", "--grm", compensated, "--pheno", oracle_pheno],
+            thread_flag="--threads",
+        )
+        assert_hsq_close(f"{in_place}.hsq", f"{precomputed}.hsq")
+    print("Passed bivariate REML symmetric adjustment/compensation oracle")
 
 
 def check_bivariate(gcta, work):
@@ -558,7 +746,9 @@ def check_bivariate(gcta, work):
         action="bivariate",
     )
 
-    # Shared GRM manipulation steps, sample filters and covariates.
+    # Shared GRM manipulation steps, sample filters and covariates. --grm-adj
+    # and --dc are excluded here: the reference applied them only to the lower
+    # triangle, so the typed symmetric results use the Python oracle below.
     check_pair(
         gcta,
         work,
@@ -580,10 +770,6 @@ def check_bivariate(gcta, work):
             sex,
             "--grm-cutoff",
             0.9,
-            "--grm-adj",
-            0.5,
-            "--dc",
-            0,
             "--reml-bivar",
             1,
             2,
@@ -609,10 +795,6 @@ def check_bivariate(gcta, work):
             sex,
             "--grm-cutoff",
             0.9,
-            "--grm-adj",
-            0.5,
-            "--dc",
-            0,
             "--force-converge",
             "--allow-no-converge",
             "--maxit",
@@ -621,6 +803,7 @@ def check_bivariate(gcta, work):
         threads=4,
         action="bivariate",
     )
+    check_bivariate_adjustment_oracle(gcta, work, grm, sex, keep, remove)
 
     # Prediction output; the optional artifact is compared as well. --cvblup
     # has no differential: the legacy bivariate cross-validation run segfaults

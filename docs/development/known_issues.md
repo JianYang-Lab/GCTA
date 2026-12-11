@@ -19,6 +19,7 @@ exist, and it is used only for differential verification.
 | K20 | The `.mdl.bin2` stream is opened without a null check (pre-existing TODO) | `src/analysis/fastgwa/FastFAM.cpp` | code review during the K5 fix, 2026-12 |
 | K21 | The pinned legacy reference crashes (SIGSEGV in `FastFAM::process_fam_reg`, reading GLMM/SPA state that model loading never initializes) on the burden second step (`--load-model --burden --set-list`) built from an LR/MLM/exact `--model-only` save; the GLMM (`binary`) chain is valid and is the oracle. The typed command fails those models with a clean runtime error instead of reproducing the crash | `src/analysis/fastgwa/FastFAM.cpp` (reference build `2357c4a`) | burden adjudication, 2026-12; pinned by `analysis.fastgwa_matrix.burden_features` |
 | K22 | PGEN X-chromosome GRM construction drifted scientifically between HEAD and the pinned reference: the typed `grm build --pfile ... --xchr` matches HEAD raw, not the reference. The X scenario is pinned by the independent numerical oracle and must not be forced to a pinned byte comparison; BGEN X and the other BGEN/PGEN builds keep the normal reference differentials | X-chromosome GRM construction (reference build `2357c4a`) | production adjudication of the BGEN/PGEN typed inputs, 2026-12; pinned by `cli.typed_grm.v2_artifacts` pgen X oracle row |
+| K26 | `grm_manipulation::dosage_compensate` scales `matrix(i, j)` while testing `sex[keep[i]] * sex[keep[j]]`, so with `--keep`/`--remove` (which run before the subset) it scales the top-left block of the GRM instead of the kept entries; the pinned reference shares this across `grm write`, univariate and bivariate REML | `src/analysis/grm/GRMManipulation.cpp` | code review during the bivariate adjustment fix, 2026-12 |
 
 ## Preserved legacy quirks
 
@@ -71,6 +72,18 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K27: bivariate REML applied `--grm-adj` and `--dc` only to the lower triangle
+  of the GRM, while `bivariate_reml::fill_genetic_components` read both
+  triangles, so V was asymmetric (the inversion used one triangle and the REML
+  updates a mixture). Both manipulations now write both triangles. Univariate
+  REML reads only the lower triangle (`grm_alignment::copy_matrix`) and
+  `grm write` serialises only the lower triangle, so neither changes; the
+  positional indexing of `dosage_compensate` stays as in the reference (K26).
+  The reference shares the asymmetry, so the bivariate `filters_covar`
+  differential drops `--grm-adj`/`--dc` and the typed results are pinned by
+  `check_bivariate_adjustment_oracle` in `tests/regression/test_new_reml_cli.py`
+  against the same GRM pre-adjusted in Python (`src/analysis/grm/GRMManipulation.cpp`,
+  `tests/grm_modules_test.cpp`).
 - K24: `analysis.fastgwa_matrix.vg_estimators` failed about once in 52 runs
   on macOS. MCREML seeds its Monte Carlo vectors from the wall clock (see the
   preserved quirks above), and `tests/system_clock_determinism.cpp` was built

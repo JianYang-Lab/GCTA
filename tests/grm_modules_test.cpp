@@ -144,6 +144,99 @@ bool test_subset() {
            check(float_keep == expected_float_keep, "subset float keep order differs");
 }
 
+bool test_adjust_and_dosage_compensate() {
+    Eigen::MatrixXd original = Eigen::MatrixXd::Zero(4, 4);
+    original.diagonal() << 1.10, 1.00, 0.90, 1.05;
+    original(1, 0) = original(0, 1) = 0.40;
+    original(2, 0) = original(0, 2) = -0.20;
+    original(2, 1) = original(1, 2) = 0.30;
+    original(3, 0) = original(0, 3) = 0.10;
+    original(3, 1) = original(1, 3) = -0.10;
+    original(3, 2) = original(2, 3) = 0.25;
+
+    Eigen::MatrixXf counts(4, 4);
+    counts.setConstant(500.0f);
+    counts.diagonal() << 1000.0f, 1000.0f, 1000.0f, 1000.0f;
+    counts(3, 2) = counts(2, 3) = 0.0f;
+    const std::vector<int> keep{0, 2, 3};
+    const double factor = 0.001;
+
+    // Independent evaluation of the sampling-error adjustment on the kept set.
+    double diag_mean = 0.0;
+    double off_mean = 0.0;
+    for (int index : keep) diag_mean += original(index, index);
+    for (std::size_t i = 0; i < keep.size(); i++) {
+        for (std::size_t j = 0; j < i; j++) off_mean += original(keep[i], keep[j]);
+    }
+    diag_mean /= keep.size();
+    off_mean /= 0.5 * keep.size() * (keep.size() - 1.0);
+    double diag_variance = 0.0;
+    double off_variance = 0.0;
+    for (int index : keep) diag_variance += (original(index, index) - diag_mean) * (original(index, index) - diag_mean);
+    for (std::size_t i = 0; i < keep.size(); i++) {
+        for (std::size_t j = 0; j < i; j++) {
+            off_variance += (original(keep[i], keep[j]) - off_mean) * (original(keep[i], keep[j]) - off_mean);
+        }
+    }
+    diag_variance /= keep.size() - 1.0;
+    off_variance /= 0.5 * keep.size() * (keep.size() - 1.0) - 1.0;
+
+    Eigen::MatrixXd expected = original;
+    for (int index : keep) {
+        if (original(index, index) > 0) {
+            expected(index, index) =
+                1.0 + (1.0 - (factor + 1.0 / counts(index, index)) / diag_variance) * (original(index, index) - 1.0);
+        }
+    }
+    for (std::size_t i = 0; i < keep.size(); i++) {
+        for (std::size_t j = 0; j < i; j++) {
+            if (counts(keep[i], keep[j]) > 0) {
+                const double scaled = original(keep[i], keep[j]) *
+                                      (1.0 - (factor + 1.0 / counts(keep[i], keep[j])) / off_variance);
+                expected(keep[i], keep[j]) = scaled;
+                expected(keep[j], keep[i]) = scaled;
+            }
+        }
+    }
+
+    Eigen::MatrixXd adjusted = original;
+    grm_manipulation::adjust(adjusted, counts, keep, factor);
+    if (!check((adjusted - expected).cwiseAbs().maxCoeff() < 1e-12,
+               "adjust must match the symmetric formula on both triangles") ||
+        !check((adjusted - adjusted.transpose()).cwiseAbs().maxCoeff() == 0.0,
+               "adjust must leave a symmetric matrix")) return false;
+
+    for (const int mode : {0, 1}) {
+        const double first_scale = mode == 1 ? 2.0 : 0.5;
+        const double second_scale = mode == 1 ? std::sqrt(2.0) : std::sqrt(0.5);
+        Eigen::MatrixXd compensated = original;
+        const std::vector<int> sex_codes{1, 1, 2, 2};
+        grm_manipulation::dosage_compensate(compensated, {0, 1, 2, 3}, sex_codes, mode);
+        Eigen::MatrixXd expected_compensated = original;
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j <= i; j++) {
+                const int product = sex_codes[i] * sex_codes[j];
+                const double scaled = product == 1   ? original(i, j) * first_scale
+                                      : product == 2 ? original(i, j) * second_scale
+                                                     : original(i, j);
+                expected_compensated(i, j) = scaled;
+                expected_compensated(j, i) = scaled;
+            }
+        }
+        if (!check((compensated - expected_compensated).cwiseAbs().maxCoeff() < 1e-12,
+                   "dosage_compensate must scale the expected entries") ||
+            !check((compensated - compensated.transpose()).cwiseAbs().maxCoeff() == 0.0,
+                   "dosage_compensate must leave a symmetric matrix")) return false;
+    }
+
+    // With a subset keep list the positional indexing is legacy-pinned (K26);
+    // what matters here is that both triangles still receive the same value.
+    Eigen::MatrixXd subset_compensated = original;
+    grm_manipulation::dosage_compensate(subset_compensated, keep, {1, 1, 2, 2}, 0);
+    return check((subset_compensated - subset_compensated.transpose()).cwiseAbs().maxCoeff() == 0.0,
+                 "subset dosage_compensate must leave a symmetric matrix");
+}
+
 template <typename T>
 bool test_projection(const std::filesystem::path& directory, const std::string& name,
                      double tolerance) {
@@ -254,6 +347,7 @@ int main() {
     if (!test_file_names()) return 1;
     if (!test_pruning()) return 1;
     if (!test_subset()) return 1;
+    if (!test_adjust_and_dosage_compensate()) return 1;
     if (!test_grm_builder_association_only()) return 1;
     const auto directory = std::filesystem::temp_directory_path() /
                            ("gcta_grm_modules_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));

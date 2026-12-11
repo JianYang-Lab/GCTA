@@ -103,8 +103,12 @@ void grm_manipulation::adjust(Eigen::MatrixXd& matrix, const Eigen::MatrixXf& co
         }
         for (int j = 0; j < i; j++) {
             if (counts(keep[i], keep[j]) > 0) {
-                matrix(keep[i], keep[j]) *= 1.0 -
-                                            (factor + 1.0 / counts(keep[i], keep[j])) / off_variance;
+                const double scaled = matrix(keep[i], keep[j]) *
+                                      (1.0 - (factor + 1.0 / counts(keep[i], keep[j])) / off_variance);
+                // Univariate REML reads only the lower triangle, bivariate
+                // REML reads both; keep the matrix symmetric for both.
+                matrix(keep[i], keep[j]) = scaled;
+                matrix(keep[j], keep[i]) = scaled;
             }
         }
     }
@@ -126,9 +130,16 @@ void grm_manipulation::dosage_compensate(Eigen::MatrixXd& matrix,
     const int num_kept = static_cast<int>(keep.size());
     for (int i = 0; i < num_kept; i++) {
         for (int j = 0; j <= i; j++) {
+            // Positional (i, j) indexing is the reference's behavior (K26);
+            // this loop only mirrors the scaled value into the upper triangle.
             const int product = sex[keep[i]] * sex[keep[j]];
-            if (product == 1) matrix(i, j) *= first_scale;
-            else if (product == 2) matrix(i, j) *= second_scale;
+            if (product == 1) {
+                matrix(i, j) *= first_scale;
+                if (j < i) matrix(j, i) *= first_scale;
+            } else if (product == 2) {
+                matrix(i, j) *= second_scale;
+                if (j < i) matrix(j, i) *= second_scale;
+            }
         }
     }
 }
