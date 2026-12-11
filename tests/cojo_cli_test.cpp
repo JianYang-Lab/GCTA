@@ -210,8 +210,9 @@ void check_other_actions(const TempFiles& files) {
     check(sblup_result.command_.selection_algorithm_ == 0, "sblup: algorithm default");
 
     // --diff-freq reaches the summary-statistics check of every action; the
-    // bounds are inclusive (0 drops every SNP whose frequency differs at all,
-    // 1 disables the check).
+    // bounds are inclusive (0 drops every SNP whose frequency differs at all)
+    // and 1 is the loosest bound, though it still drops a 0-versus-1
+    // difference.
     const std::vector<std::vector<std::string>> bases = {
         {"cojo", "select", "--bfile", "data", "--summary-file", path_text(files.summary_), "--out", "out"},
         {"cojo", "joint", "--bfile", "data", "--summary-file", path_text(files.summary_), "--out", "out"},
@@ -222,12 +223,12 @@ void check_other_actions(const TempFiles& files) {
     };
     for (const std::vector<std::string>& base : bases) {
         const std::string& action = base[1];
-        std::vector<std::string> disabled_arguments = base;
-        disabled_arguments.push_back("--diff-freq");
-        disabled_arguments.push_back("1");
-        const cli::CojoParseResult disabled = parse(disabled_arguments);
-        check(disabled.should_run_ && disabled.command_.frequency_threshold_ == 1.0,
-              action + ": --diff-freq 1 maps to the typed threshold: " + disabled.error_message_);
+        std::vector<std::string> at_one_arguments = base;
+        at_one_arguments.push_back("--diff-freq");
+        at_one_arguments.push_back("1");
+        const cli::CojoParseResult at_one = parse(at_one_arguments);
+        check(at_one.should_run_ && at_one.command_.frequency_threshold_ == 1.0,
+              action + ": --diff-freq 1 maps to the typed threshold: " + at_one.error_message_);
         std::vector<std::string> strict_arguments = base;
         strict_arguments.push_back("--diff-freq");
         strict_arguments.push_back("0");

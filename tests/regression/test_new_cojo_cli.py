@@ -347,12 +347,12 @@ def check_diff_freq(gcta, work):
 
         default = run(f"diff_freq_default_{action}", action, big)
         assert listed_snps(f"{default}.freq.badsnps") == {"rs2", "rs7"}, action
-        disabled = run(f"diff_freq_disabled_{action}", action, big, ["--diff-freq", 1])
-        assert not Path(f"{disabled}.freq.badsnps").exists(), f"{action}: --diff-freq 1 still wrote .freq.badsnps"
+        at_one = run(f"diff_freq_at_one_{action}", action, big, ["--diff-freq", 1])
+        assert not Path(f"{at_one}.freq.badsnps").exists(), f"{action}: --diff-freq 1 still wrote .freq.badsnps"
         if retained is not None:
             suffix, column, header = retained
             assert not {"rs2", "rs7"} & listed_snps(f"{default}{suffix}", column, header), action
-            assert {"rs2", "rs7"} <= listed_snps(f"{disabled}{suffix}", column, header), action
+            assert {"rs2", "rs7"} <= listed_snps(f"{at_one}{suffix}", column, header), action
 
     # A shift inside the default threshold survives it and fails a tighter one.
     kept = run("diff_freq_small_default", "joint", small)

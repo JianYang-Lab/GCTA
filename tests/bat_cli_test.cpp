@@ -214,7 +214,7 @@ void check_fastbat_set_and_segment(const TempFiles& files) {
     check(segment_explicit.command_.genomic_control_ && segment_explicit.command_.genomic_control_value_ == -1.0,
           "fastbat segment explicit: genomic control auto");
     check(segment_explicit.command_.frequency_threshold_ == 1.0,
-          "fastbat segment explicit: --diff-freq 1 disables the frequency check");
+          "fastbat segment explicit: --diff-freq 1 maps to the typed threshold");
 
     // --diff-freq reaches the summary-statistics check of every fastbat/mbat
     // action; 0 is the strictest inclusive bound.

@@ -526,8 +526,6 @@ Input: exactly one of `--bfile`/`--mbfile` (the PLINK fileset is the LD referenc
 | `--gwas-thresh <x>` | finite `[0, 1]` | `5e-8` | `gwas_thresh_` | both |
 | `--heidi-thresh <std> [global]` | one or two finite reals in `[0, 1]` | `0.01 0.01` | `std_heidi_thresh_`, `global_heidi_thresh_` | both |
 | `--gsmr-ld-fdr <x>` | finite `[0, 1]` | 0.05 | `ld_fdr_thresh_` | both |
-
-`--diff-freq` is the threshold of the other frequency check, `summary_file::remove_freq_diff_snps`, which `gwas-adj-pc` runs as well with the fixed 0.2: a SNP is dropped when the largest difference between its reference frequency and any study frequency for it exceeds `x` (strictly), the dropped names are written one per line to `<out>.freq.badsnps`, the run fails when more than 5% of the SNPs are dropped, and `1` disables the check.
 | `--clump-kb <x>` | finite `[0, 1e6]` | 10000 | `clump_wind_size_` | both |
 | `--clump-r2 <x>` | finite `[0, 1]` | 0.05 | `clump_r2_thresh_` | both |
 | `--snp-min <n>` | integer `[0, 1000000]` | 10 | `nsnp_gsmr_` | both |
@@ -536,6 +534,8 @@ Input: exactly one of `--bfile`/`--mbfile` (the PLINK fileset is the LD referenc
 | `--sample-overlap <n>` | `0` LD score regression, `1` correlation of SNP effects | unset (−9): no sample overlap | `gsmr_so_alg_` | gsmr |
 | `--effect-plot` | flag | off | `effect_plot_` | gsmr |
 | `--bxy-file <file>` | existing file | unset | `mtcojo_bxy_file_` | mtcojo |
+
+`--diff-freq` is the threshold of the other frequency check, `summary_file::remove_freq_diff_snps`, which `gwas-adj-pc` runs as well with the fixed 0.2: it collects every available frequency for a SNP — the reference sample frequency when the SNP is in the reference, plus each study frequency that is flagged and non-NaN — and drops the SNP when the largest pairwise difference among them exceeds `x` (strictly), study-versus-study pairs included. The dropped names are written one per line to `<out>.freq.badsnps`, the run fails when more than 5% of the SNPs are dropped, and `1` disables the check because no frequency difference can exceed it.
 
 - `gsmr`: `--sample-overlap 0` requires the LD score pair and the pair requires `--sample-overlap 0`; `--sample-overlap 1` rejects the pair. Legacy read the pair only for the LD score regression and ignored it otherwise.
 - `mtcojo` requires `--ref-ld-chr` and `--w-ld-chr` at parse time (every legacy run without them failed at runtime). `--direction`, `--sample-overlap` and `--effect-plot` were parsed there but never read and are rejected.

@@ -575,9 +575,9 @@ def check_diff_freq(gcta, work):
         default = run(f"diff_freq_default_{action}", action, big)
         assert "rs2" in listed_snps(f"{default}.freq.badsnps"), action
         assert "rs2" not in retained_snps(f"{default}{snpset}"), action
-        disabled = run(f"diff_freq_disabled_{action}", action, big, ["--diff-freq", 1])
-        assert not Path(f"{disabled}.freq.badsnps").exists(), f"{action}: --diff-freq 1 still wrote .freq.badsnps"
-        assert "rs2" in retained_snps(f"{disabled}{snpset}"), action
+        at_one = run(f"diff_freq_at_one_{action}", action, big, ["--diff-freq", 1])
+        assert not Path(f"{at_one}.freq.badsnps").exists(), f"{action}: --diff-freq 1 still wrote .freq.badsnps"
+        assert "rs2" in retained_snps(f"{at_one}{snpset}"), action
     print("Passed typed fastbat/mbat --diff-freq behavior")
 
 
