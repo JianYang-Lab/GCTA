@@ -30,6 +30,7 @@ struct BatCommand {
     BatAction action_ = BatAction::FastBatGene;
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
+    RegionFilterOptions region_;
     std::string summary_file_;         // fastbat/mbat <ma> positional
     std::string gene_annotation_file_; // fastbat/mbat gene <gene-list> positional
     std::string snpset_file_;          // fastbat/mbat set <set-list> positional

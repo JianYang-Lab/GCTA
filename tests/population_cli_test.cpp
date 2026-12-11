@@ -41,6 +41,8 @@ struct TempFiles {
     std::filesystem::path exclude_;
     std::filesystem::path ref_allele_;
     std::filesystem::path freq_;
+    std::filesystem::path dose_;
+    std::filesystem::path info_;
 
     TempFiles() {
         std::filesystem::create_directories(directory_);
@@ -53,6 +55,8 @@ struct TempFiles {
         exclude_ = write("exclude.txt", "rs2\n");
         ref_allele_ = write("ref.txt", "rs1 A\n");
         freq_ = write("freq.txt", "rs1 0.3\n");
+        dose_ = write("dose.txt", "F1:I1 DOSE 0.0 1.0\n");
+        info_ = write("info.txt", "SNP A1 A2 0 0 0 Rsq\nrs1 A G 0 0 0 0.9\n");
     }
 
     ~TempFiles() {
@@ -220,6 +224,63 @@ void check_non_finite(const TempFiles& files) {
     expect_usage_error("max maf above half", extend(adjust, {"--max-maf", "0.6"}));
 }
 
+void check_region_filters(const TempFiles& files) {
+    const cli::PopulationParseResult adjust = parse(
+        {"gwas-adj-pc", "pcs", text(files.list_), "--bfile", "data", "--out", "out",
+         "--extract-snp", "rs1", "--exclude-region-snp", "rs2", "25", "--extract-region-bp", "2",
+         "1000", "25", "--exclude-region-bp", "3", "2000", "25"});
+    if (check(adjust.should_run_, "regions adjust: " + adjust.error_message_)) {
+        const cli::RegionFilterOptions& region = adjust.command_.region_;
+        check(region.extract_snp_ == "rs1", "regions adjust: extract-snp");
+        check(region.exclude_region_snp_ == "rs2" && region.exclude_region_snp_kb_ == 25,
+              "regions adjust: exclude-region-snp keeps kb");
+        check(region.extract_region_chr_ == 2 && region.extract_region_bp_ == 1000 &&
+                  region.extract_region_kb_ == 25,
+              "regions adjust: extract-region-bp keeps bp and kb");
+        check(region.exclude_region_chr_ == 3 && region.exclude_region_bp_ == 2000 &&
+                  region.exclude_region_kb_ == 25,
+              "regions adjust: exclude-region-bp keeps bp and kb");
+    }
+    for (const std::vector<std::string>& arguments : std::vector<std::vector<std::string>>{
+             {"paa", text(files.ancestral_), "--bfile", "data", "--out", "out", "--extract-snp", "rs1"},
+             {"ibc", "--bfile", "data", "--out", "out", "--exclude-snp", "rs2"},
+             {"fst", "--sub-popu", text(files.subpopulation_), "--bfile", "data", "--out", "out",
+              "--extract-region-snp", "rs1", "50"},
+             {"pc", "load", "pcs", "--bfile", "data", "--out", "out", "--extract-region-bp", "1", "100", "2"},
+             {"pc", "project", "weights", "2", "--bfile", "data", "--out", "out",
+              "--exclude-region-bp", "1", "100", "2"}}) {
+        const cli::PopulationParseResult result = parse(arguments);
+        check(result.should_run_, "regions action: parse failed: " + result.error_message_);
+    }
+
+    const std::vector<std::string> ibc = {"ibc", "--bfile", "data", "--out", "out"};
+    expect_usage_error("regions extract conflict",
+                       extend(ibc, {"--extract-snp", "rs1", "--extract-region-snp", "rs1", "2"}));
+    expect_usage_error("regions exclude conflict",
+                       extend(ibc, {"--exclude-snp", "rs1", "--exclude-region-snp", "rs1", "2"}));
+    expect_usage_error("regions window zero", extend(ibc, {"--extract-region-snp", "rs1", "0"}));
+    expect_usage_error("regions window high", extend(ibc, {"--extract-region-snp", "rs1", "100001"}));
+    expect_usage_error("regions window not integer", extend(ibc, {"--extract-region-snp", "rs1", "abc"}));
+    expect_usage_error("regions chromosome zero", extend(ibc, {"--extract-region-bp", "0", "100", "2"}));
+    expect_usage_error("regions chromosome high", extend(ibc, {"--exclude-region-bp", "101", "100", "2"}));
+    expect_usage_error("regions window mismatch",
+                       extend(ibc, {"--extract-region-snp", "rs1", "2",
+                                    "--exclude-region-bp", "1", "100", "3"}));
+
+    const std::vector<std::string> fst_dosage = {
+        "fst", "--sub-popu", text(files.subpopulation_), "--dosage-mach", text(files.dose_),
+        text(files.info_), "--out", "out"};
+    for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp"}) {
+        expect_usage_error("regions dosage " + flag, extend(fst_dosage, {flag, "rs1", "2"}));
+    }
+    for (const std::string& flag : {"--extract-region-bp", "--exclude-region-bp"}) {
+        expect_usage_error("regions dosage " + flag, extend(fst_dosage, {flag, "1", "100", "2"}));
+    }
+    const cli::PopulationParseResult dosage_snp = parse(extend(fst_dosage, {"--extract-snp", "rs1"}));
+    check(dosage_snp.should_run_ && dosage_snp.command_.region_.extract_snp_ == "rs1",
+          "regions dosage: the single-SNP pair stays available");
+}
+
 void check_help(const TempFiles& files) {
     for (const std::string& family : {"paa", "ibc", "fst", "pc", "gwas-adj-pc"}) {
         const cli::PopulationParseResult result = parse({family, "--help"});
@@ -242,6 +303,7 @@ int main() {
     check_explicit_shared(files);
     check_usage_errors(files);
     check_non_finite(files);
+    check_region_filters(files);
     check_help(files);
     if (failures != 0) {
         std::cerr << failures << " population CLI parser check(s) failed" << std::endl;

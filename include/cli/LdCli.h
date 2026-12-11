@@ -46,6 +46,7 @@ struct LdCommand {
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
     DosageInputOptions dosage_;
+    RegionFilterOptions region_;
     LdInputSource input_source_ = LdInputSource::Bfile;
 
     // LD slice, mirroring LDWorkflow::Options.

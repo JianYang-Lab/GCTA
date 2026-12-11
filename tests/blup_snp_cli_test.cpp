@@ -278,6 +278,58 @@ void check_legacy_rejections(const TempFiles& files) {
     expect_usage_error("alias --cvblup", extend(base, {"--cvblup"}));
 }
 
+void check_region_filters(const TempFiles& files) {
+    const std::string blup = path_text(files.indi_blup_);
+    const std::vector<std::string> base = {"blup-snp", blup, "--bfile", "data", "--out", "out"};
+    const cli::BlupSnpParseResult combined = parse(extend(
+        base,
+        {"--extract-snp", "rs1", "--exclude-region-snp", "rs2", "25", "--extract-region-bp", "2",
+         "1000", "25", "--exclude-region-bp", "3", "2000", "25"}));
+    if (check(combined.should_run_, "regions combined: " + combined.error_message_)) {
+        const cli::RegionFilterOptions& region = combined.command_.region_;
+        check(region.extract_snp_ == "rs1", "regions combined: extract-snp");
+        check(region.exclude_region_snp_ == "rs2" && region.exclude_region_snp_kb_ == 25,
+              "regions combined: exclude-region-snp keeps kb");
+        check(region.extract_region_chr_ == 2 && region.extract_region_bp_ == 1000 &&
+                  region.extract_region_kb_ == 25,
+              "regions combined: extract-region-bp keeps bp and kb");
+        check(region.exclude_region_chr_ == 3 && region.exclude_region_bp_ == 2000 &&
+                  region.exclude_region_kb_ == 25,
+              "regions combined: exclude-region-bp keeps bp and kb");
+    }
+    const cli::BlupSnpParseResult reverse =
+        parse(extend(base, {"--exclude-snp", "rs2", "--extract-region-snp", "rs1", "50"}));
+    check(reverse.should_run_ && reverse.command_.region_.exclude_snp_ == "rs2" &&
+              reverse.command_.region_.extract_region_snp_ == "rs1" &&
+              reverse.command_.region_.extract_region_snp_kb_ == 50,
+          "regions reverse: the shared filters parse: " + reverse.error_message_);
+
+    expect_usage_error("regions extract conflict",
+                       extend(base, {"--extract-snp", "rs1", "--extract-region-snp", "rs1", "2"}));
+    expect_usage_error("regions exclude conflict",
+                       extend(base, {"--exclude-snp", "rs1", "--exclude-region-snp", "rs1", "2"}));
+    expect_usage_error("regions window zero", extend(base, {"--extract-region-snp", "rs1", "0"}));
+    expect_usage_error("regions window high", extend(base, {"--extract-region-snp", "rs1", "100001"}));
+    expect_usage_error("regions window not integer", extend(base, {"--extract-region-snp", "rs1", "abc"}));
+    expect_usage_error("regions chromosome zero", extend(base, {"--extract-region-bp", "0", "100", "2"}));
+    expect_usage_error("regions chromosome high", extend(base, {"--exclude-region-bp", "101", "100", "2"}));
+    expect_usage_error("regions window mismatch",
+                       extend(base, {"--extract-region-snp", "rs1", "2",
+                                     "--exclude-region-bp", "1", "100", "3"}));
+
+    const std::vector<std::string> dosage_base = {
+        "blup-snp", blup, "--dosage-mach", path_text(files.dose_), path_text(files.info_), "--out", "out"};
+    for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp"}) {
+        expect_usage_error("regions dosage " + flag, extend(dosage_base, {flag, "rs1", "2"}));
+    }
+    for (const std::string& flag : {"--extract-region-bp", "--exclude-region-bp"}) {
+        expect_usage_error("regions dosage " + flag, extend(dosage_base, {flag, "1", "100", "2"}));
+    }
+    const cli::BlupSnpParseResult dosage_snp = parse(extend(dosage_base, {"--extract-snp", "rs1"}));
+    check(dosage_snp.should_run_ && dosage_snp.command_.region_.extract_snp_ == "rs1",
+          "regions dosage: the single-SNP pair stays available");
+}
+
 void check_help() {
     const cli::BlupSnpParseResult help = parse({"blup-snp", "--help"});
     check(!help.should_run_ && help.exit_code_ == 0, "help: exit code 0 expected");
@@ -313,6 +365,7 @@ int main() {
     check_non_finite_rejections(files);
     check_conflicts(files);
     check_legacy_rejections(files);
+    check_region_filters(files);
     check_help();
 
     if (failures != 0) {

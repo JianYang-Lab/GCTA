@@ -14,6 +14,7 @@ from legacy_fixtures import (
     write_eigen_files,
 )
 from plink import write_plink
+from test_dosage import write_fixture as write_dosage_fixture
 from test_fst import GROUPS, MARKERS
 
 _REFERENCE = None
@@ -114,6 +115,22 @@ def check_population(gcta, work):
         ["ibc", "--all", "--bfile", prefix],
         (".ibc",),
     )
+    check_pair(
+        gcta,
+        work,
+        "paa_region",
+        ["--bfile", prefix, "--paa", ancestral_file, "--extract-snp", "rs2"],
+        ["paa", ancestral_file, "--bfile", prefix, "--extract-snp", "rs2"],
+        (".paa",),
+    )
+    check_pair(
+        gcta,
+        work,
+        "ibc_region",
+        ["--bfile", prefix, "--ibc", "--extract-snp", "rs2"],
+        ["ibc", "--bfile", prefix, "--extract-snp", "rs2"],
+        (".ibc",),
+    )
 
 
 def check_fst(gcta, work):
@@ -130,6 +147,15 @@ def check_fst(gcta, work):
         "fst",
         ["--bfile", prefix, "--fst", "--sub-popu", subpopu],
         ["fst", "--sub-popu", subpopu, "--bfile", prefix],
+        (".fst",),
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "fst_region",
+        ["--bfile", prefix, "--fst", "--sub-popu", subpopu, "--extract-snp", "rs0"],
+        ["fst", "--sub-popu", subpopu, "--bfile", prefix, "--extract-snp", "rs0"],
         (".fst",),
         threads=4,
     )
@@ -165,6 +191,14 @@ def check_pc(gcta, work):
         ["pc", "load", pcs, "--bfile", prefix],
         (".pcl",),
     )
+    check_pair(
+        gcta,
+        work,
+        "pc_load_region",
+        ["--bfile", prefix, "--pc-loading", pcs, "--exclude-snp", "rs0"],
+        ["pc", "load", pcs, "--bfile", prefix, "--exclude-snp", "rs0"],
+        (".pcl",),
+    )
     weights = write_projection_weights(work, prefix, markers)
     check_pair(
         gcta,
@@ -172,6 +206,15 @@ def check_pc(gcta, work):
         "pc_project",
         ["--bfile", prefix, "--project-loading", weights, 2],
         ["pc", "project", weights, 2, "--bfile", prefix],
+        (".proj.eigenvec", ".proj.missnp"),
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "pc_project_region",
+        ["--bfile", prefix, "--project-loading", weights, 2, "--extract-snp", "rs2"],
+        ["pc", "project", weights, 2, "--bfile", prefix, "--extract-snp", "rs2"],
         (".proj.eigenvec", ".proj.missnp"),
         threads=4,
     )
@@ -213,6 +256,25 @@ def check_pc_adjust(gcta, work):
         (".pcadj.cma",),
         threads=4,
     )
+    check_pair(
+        gcta,
+        work,
+        "pc_adjust_region",
+        [
+            "--bfile",
+            prefix,
+            "--gwas-adj-pc",
+            file_list,
+            "--gwas-adj-pc-wind",
+            10000,
+            "--pc-loading",
+            pcs,
+            "--exclude-snp",
+            "rs0",
+        ],
+        ["gwas-adj-pc", pcs, file_list, "--bfile", prefix, "--window-kb", 10000, "--exclude-snp", "rs0"],
+        (".pcadj.cma",),
+    )
 
 
 def check_artifacts(gcta, work):
@@ -248,6 +310,65 @@ def check_errors(gcta, work):
     expect_usage("inf_max_maf", ["pc", "load", "pcs", "--bfile", "data", "--max-maf", "inf", "--out", "inf_max_maf"])
     expect_usage("legacy_flag", ["ibc", "--bfile", "data", "--ibc-all", "--out", "legacy_flag"])
     expect_usage("unknown_action", ["pc", "adjust", "pcs", "--bfile", "data", "--out", "unknown_action"])
+    expect_usage(
+        "region_extract_conflict",
+        [
+            "ibc",
+            "--bfile",
+            "data",
+            "--out",
+            "region_extract_conflict",
+            "--extract-snp",
+            "rs1",
+            "--extract-region-snp",
+            "rs1",
+            2,
+        ],
+    )
+    expect_usage(
+        "region_window_zero",
+        ["ibc", "--bfile", "data", "--out", "region_window_zero", "--extract-region-snp", "rs1", 0],
+    )
+    dose, info = write_dosage_fixture(work / "input" / "dosage_errors", "mach")
+    subpopu = work / "input" / "fst_subpopu.txt"
+    subpopu.parent.mkdir(parents=True, exist_ok=True)
+    subpopu.write_text(
+        "".join(f"F1\tI{index}\t{group}\n" for index, group in enumerate(GROUPS)),
+        encoding="utf-8",
+    )
+    expect_usage(
+        "region_dosage_snp",
+        [
+            "fst",
+            "--sub-popu",
+            subpopu,
+            "--dosage-mach",
+            dose,
+            info,
+            "--out",
+            "region_dosage_snp",
+            "--extract-region-snp",
+            "rs0",
+            10,
+        ],
+    )
+    expect_usage(
+        "region_dosage_bp",
+        [
+            "fst",
+            "--sub-popu",
+            subpopu,
+            "--dosage-mach",
+            dose,
+            info,
+            "--out",
+            "region_dosage_bp",
+            "--exclude-region-bp",
+            1,
+            100,
+            10,
+        ],
+    )
 
     prefix, _ = make_polymorphic_fixture(work / "runtime")
     runtime_out = work / "runtime" / "missing_eigen"
@@ -261,6 +382,18 @@ def check_errors(gcta, work):
     assert Path(f"{runtime_out}.log").exists(), "runtime error did not create a log"
     console = (work / "runtime" / "missing_eigen.console").read_text(encoding="utf-8")
     assert "cannot open the file" in console, console
+
+    runtime_out = work / "runtime" / "unknown_snp"
+    code = run_next(
+        gcta,
+        work / "runtime",
+        "unknown_snp",
+        ["ibc", "--bfile", prefix, "--extract-snp", "rs9999", "--out", runtime_out, "--threads", 1],
+    )
+    assert code == 1, f"unknown SNP: expected runtime exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "unknown SNP did not create a log"
+    console = (work / "runtime" / "unknown_snp.console").read_text(encoding="utf-8")
+    assert "cannot find the SNP" in console, console
 
     print("Passed typed population/PC error matrix")
 

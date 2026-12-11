@@ -87,6 +87,33 @@ struct DosageOptionValues {
     std::vector<std::string> beagle_;
 };
 
+// Single-SNP and region filter slice of the shared PLINK loader (the legacy
+// --extract-snp/--exclude-snp spellings and the four position windows). The
+// shared loader applies these through apply_next_regions.
+struct RegionFilterOptions {
+    std::string extract_snp_;
+    std::string exclude_snp_;
+    std::string extract_region_snp_;
+    std::string exclude_region_snp_;
+    int extract_region_snp_kb_ = 0;
+    int exclude_region_snp_kb_ = 0;
+    int extract_region_chr_ = 0;
+    int extract_region_bp_ = 0;
+    int extract_region_kb_ = 0;
+    int exclude_region_chr_ = 0;
+    int exclude_region_bp_ = 0;
+    int exclude_region_kb_ = 0;
+};
+
+// CLI11 multi-value holders of the region registration; the windows are
+// parsed as separate tokens and resolved into RegionFilterOptions afterwards.
+struct RegionFilterValues {
+    std::vector<std::string> extract_region_snp_;
+    std::vector<std::string> exclude_region_snp_;
+    std::vector<int> extract_region_bp_;
+    std::vector<int> exclude_region_bp_;
+};
+
 // CLI11 registration helpers for the slices above; they bind the same flags,
 // validators and defaults as the COJO parser. The header only forward
 // declares CLI::App so callers never include CLI11. --out and --threads are
@@ -100,6 +127,21 @@ void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options,
                                 bool allow_chr_range = false, bool allow_bgen_pgen = false);
 void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options,
                                  bool allow_chr_range = false);
+// The six legacy region filters, registered in the legacy order and with their
+// legacy help texts. Every PLINK-backed command that accepts them shares this
+// registration; the dosage and v2 restrictions are resolved by the family
+// parser after the parse.
+void add_region_filter_options(CLI::App& app, RegionFilterOptions& region,
+                               RegionFilterValues& values);
+// Validates the raw region tokens and fills the typed values. Returns the
+// usage message or "" when the filters are valid: single-SNP and region-snp
+// spellings are mutually exclusive per side, region windows are integers in
+// [1, 100000] kb, the bp chromosome is in [1, 100], and every given window
+// must share one kb value (the loader keeps one shared window).
+std::string resolve_region_filters(const CLI::App& used, const RegionFilterValues& values,
+                                   RegionFilterOptions& region);
+// Whether any of the six region filters was given on the parsed action.
+bool has_region_filter(const CLI::App& used);
 void add_dosage_input_options(CLI::App& app, GenotypeInputOptions& input,
                               DosageInputOptions& dosage, DosageOptionValues& values,
                               bool allow_chr_range = false, bool allow_bgen = false,

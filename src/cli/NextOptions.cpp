@@ -4,9 +4,49 @@
 
 #include "cli/NextOptions.h"
 
+#include "cli/CliParseUtils.h"
+
 #include <CLI/CLI.hpp>
 
+#include <charconv>
+#include <system_error>
+
 namespace cli {
+namespace {
+
+bool parse_integer(const std::string& text, int& value) {
+    const char* const begin = text.data();
+    const char* const end = begin + text.size();
+    const std::from_chars_result result = std::from_chars(begin, end, value);
+    return result.ec == std::errc() && result.ptr == end;
+}
+
+std::string region_snp_error(const CLI::App& used, const std::string& flag,
+                             const std::vector<std::string>& values,
+                             std::string& snp, int& window_kb) {
+    if (given_count(used, flag) == 0) return "";
+    snp = values.at(0);
+    if (!parse_integer(values.at(1), window_kb) || window_kb < 1 || window_kb > 100000) {
+        return flag + " window must be an integer in [1, 100000] kb";
+    }
+    return "";
+}
+
+std::string region_bp_error(const CLI::App& used, const std::string& flag,
+                            const std::vector<int>& values, int& chromosome,
+                            int& position, int& window_kb) {
+    if (given_count(used, flag) == 0) return "";
+    chromosome = values.at(0);
+    position = values.at(1);
+    window_kb = values.at(2);
+    if (chromosome < 1 || chromosome > 100) return flag + " chromosome must be in [1, 100]";
+    if (window_kb < 1 || window_kb > 100000) {
+        return flag + " window must be an integer in [1, 100000] kb";
+    }
+    return "";
+}
+
+} // namespace
 
 void add_out_option(CLI::App& app, RuntimeOptions& options) {
     app.add_option("--out", options.out_, "Output prefix")->required();
@@ -69,6 +109,72 @@ void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options, b
         ->check(CLI::ExistingFile);
     app.add_option("--update-freq", options.update_freq_file_, "File of allele frequencies to update")
         ->check(CLI::ExistingFile);
+}
+
+void add_region_filter_options(CLI::App& app, RegionFilterOptions& region,
+                               RegionFilterValues& values) {
+    app.add_option("--extract-snp", region.extract_snp_, "Include only this SNP");
+    app.add_option("--exclude-snp", region.exclude_snp_, "Exclude this SNP");
+    app.add_option("--extract-region-snp", values.extract_region_snp_,
+                   "Include SNPs within a window of this SNP: name and kb")
+        ->expected(2);
+    app.add_option("--exclude-region-snp", values.exclude_region_snp_,
+                   "Exclude SNPs within a window of this SNP: name and kb")
+        ->expected(2);
+    app.add_option("--extract-region-bp", values.extract_region_bp_,
+                   "Include a position window: chromosome, position and kb")
+        ->expected(3);
+    app.add_option("--exclude-region-bp", values.exclude_region_bp_,
+                   "Exclude a position window: chromosome, position and kb")
+        ->expected(3);
+}
+
+std::string resolve_region_filters(const CLI::App& used, const RegionFilterValues& values,
+                                   RegionFilterOptions& region) {
+    if (given_count(used, "--extract-snp") > 0 && given_count(used, "--extract-region-snp") > 0) {
+        return "--extract-snp and --extract-region-snp are mutually exclusive";
+    }
+    if (given_count(used, "--exclude-snp") > 0 && given_count(used, "--exclude-region-snp") > 0) {
+        return "--exclude-snp and --exclude-region-snp are mutually exclusive";
+    }
+
+    std::string error = region_snp_error(used, "--extract-region-snp", values.extract_region_snp_,
+                                         region.extract_region_snp_, region.extract_region_snp_kb_);
+    if (error.empty()) {
+        error = region_snp_error(used, "--exclude-region-snp", values.exclude_region_snp_,
+                                 region.exclude_region_snp_, region.exclude_region_snp_kb_);
+    }
+    if (error.empty()) {
+        error = region_bp_error(used, "--extract-region-bp", values.extract_region_bp_,
+                                region.extract_region_chr_, region.extract_region_bp_,
+                                region.extract_region_kb_);
+    }
+    if (error.empty()) {
+        error = region_bp_error(used, "--exclude-region-bp", values.exclude_region_bp_,
+                                region.exclude_region_chr_, region.exclude_region_bp_,
+                                region.exclude_region_kb_);
+    }
+    if (!error.empty()) return error;
+
+    int shared_window = 0;
+    for (int window : {region.extract_region_snp_kb_, region.exclude_region_snp_kb_,
+                       region.extract_region_kb_, region.exclude_region_kb_}) {
+        if (window == 0) continue;
+        if (shared_window != 0 && window != shared_window) {
+            return "all region windows must use the same kb value";
+        }
+        shared_window = window;
+    }
+    return "";
+}
+
+bool has_region_filter(const CLI::App& used) {
+    for (const std::string& flag : {"--extract-snp", "--exclude-snp", "--extract-region-snp",
+                                    "--exclude-region-snp", "--extract-region-bp",
+                                    "--exclude-region-bp"}) {
+        if (given_count(used, flag) > 0) return true;
+    }
+    return false;
 }
 
 void add_dosage_input_options(CLI::App& app, GenotypeInputOptions& input,

@@ -229,6 +229,47 @@ def check_fastbat_artifacts(gcta, work):
         ["fastbat", "gene", meta, genes, *shared, "--extract", extract, "--maf", 0.05],
         (".gene.fastbat",),
     )
+    # The six legacy region/single-SNP filters reach every fastbat/mbat
+    # action through the shared loader.
+    check_pair(
+        gcta,
+        work,
+        "fastbat_gene_exclude_snp",
+        [
+            *legacy_shared,
+            "--fastBAT",
+            meta,
+            "--fastBAT-gene-list",
+            genes,
+            "--fastBAT-write-snpset",
+            "--exclude-snp",
+            "rs2",
+        ],
+        ["fastbat", "gene", meta, genes, *shared, "--write-snpset", "--exclude-snp", "rs2"],
+        FASTBAT_GENE_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "fastbat_gene_extract_region_snp",
+        [
+            *legacy_shared,
+            "--fastBAT",
+            meta,
+            "--fastBAT-gene-list",
+            genes,
+            "--fastBAT-write-snpset",
+            "--extract-region-snp",
+            "rs3",
+            1,
+        ],
+        ["fastbat", "gene", meta, genes, *shared, "--write-snpset", "--extract-region-snp", "rs3", 1],
+        FASTBAT_GENE_ARTIFACTS,
+        threads=4,
+    )
+    assert "rs2" in retained_snps(work / "fastbat_gene_extract_region_snp_next.gene.snpset")
+    assert "rs2" not in retained_snps(work / "fastbat_gene_exclude_snp_next.gene.snpset")
+
     # Allele and frequency mismatches each produce their own QC side effect.
     mismatch_meta = work / "mismatch.ma"
     rows = [line.split() for line in meta.read_text(encoding="utf-8").splitlines()]
@@ -281,6 +322,24 @@ def check_fastbat_artifacts(gcta, work):
         ["fastbat", "set", meta, sets, *shared, "--ld-cutoff", 0.1],
         (".fastbat",),
     )
+    check_pair(
+        gcta,
+        set_work,
+        "fastbat_set_exclude_snp",
+        [
+            *legacy_shared,
+            "--fastBAT",
+            meta,
+            "--fastBAT-set-list",
+            sets,
+            "--fastBAT-write-snpset",
+            "--exclude-snp",
+            "rs2",
+        ],
+        ["fastbat", "set", meta, sets, *shared, "--write-snpset", "--exclude-snp", "rs2"],
+        FASTBAT_SET_ARTIFACTS,
+    )
+    assert "rs2" not in retained_snps(set_work / "fastbat_set_exclude_snp_next.snpset")
     print("Passed typed fastbat artifact matrix")
 
 
@@ -315,6 +374,67 @@ def check_segment_and_mbat_artifacts(gcta, work):
         (".seg.fastbat",),
         threads=4,
     )
+    check_pair(
+        gcta,
+        work,
+        "fastbat_segment_exclude_snp",
+        [*legacy_shared, "--fastBAT", meta, "--fastBAT-seg", 10, "--fastBAT-write-snpset", "--exclude-snp", "rs2"],
+        ["fastbat", "segment", meta, 10, *shared, "--write-snpset", "--exclude-snp", "rs2"],
+        FASTBAT_SEGMENT_ARTIFACTS,
+    )
+    # rs3, rs4 and rs5 sit within one kilobase of position 21000.
+    check_pair(
+        gcta,
+        work,
+        "fastbat_segment_extract_region_bp",
+        [
+            *legacy_shared,
+            "--fastBAT",
+            meta,
+            "--fastBAT-seg",
+            10,
+            "--fastBAT-write-snpset",
+            "--extract-region-bp",
+            1,
+            21000,
+            1,
+        ],
+        ["fastbat", "segment", meta, 10, *shared, "--write-snpset", "--extract-region-bp", 1, 21000, 1],
+        FASTBAT_SEGMENT_ARTIFACTS,
+        threads=4,
+    )
+    retained = retained_snps(work / "fastbat_segment_extract_region_bp_next.seg.snpset")
+    assert {name for name in retained if name.startswith("rs")} == {"rs3", "rs4", "rs5"}, retained
+    check_pair(
+        gcta,
+        work,
+        "mbat_gene_exclude_snp",
+        [
+            *legacy_shared,
+            "--mBAT-combo",
+            meta,
+            "--mBAT-gene-list",
+            genes_from_summary(work),
+            "--mBAT-write-snpset",
+            "--exclude-snp",
+            "rs2",
+        ],
+        ["mbat", "gene", meta, genes_from_summary(work), *shared, "--write-snpset", "--exclude-snp", "rs2"],
+        MBAT_GENE_ARTIFACTS,
+        close=True,
+    )
+    check_pair(
+        gcta,
+        work,
+        "mbat_set_exclude_snp",
+        [*legacy_shared, "--mBAT-combo", meta, "--mBAT-set-list", sets, "--mBAT-write-snpset", "--exclude-snp", "rs2"],
+        ["mbat", "set", meta, sets, *shared, "--write-snpset", "--exclude-snp", "rs2"],
+        MBAT_SET_ARTIFACTS,
+        close=True,
+    )
+    assert "rs2" not in retained_snps(work / "mbat_gene_exclude_snp_next.gene.snpset.mbat")
+    assert "rs2" not in retained_snps(work / "mbat_set_exclude_snp_next.set.snpset.mbat")
+
     # K13 (the all-negative mBAT eigensystem fix) changes the last digits of
     # mBAT p-values relative to the pinned reference; compare the independent
     # numeric oracle with its standard tolerance instead of forcing stale bytes.
@@ -546,6 +666,53 @@ def check_errors(gcta, work):
     # Unknown words and unknown BAT/ACAT families fail with exit 2.
     code = run_next(gcta, work, "unknown_family", ["fastbatt", "gene", meta, genes])
     assert code == 2, f"unknown family: expected exit 2, got {code}"
+
+    # The region filters: a SNP name absent from the genotypes is a runtime
+    # failure with the legacy diagnostic, and the shared window rules are
+    # usage errors.
+    runtime_out = Path(work) / "runtime_unknown_snp"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_unknown_snp",
+        [*fastbat_gene, "--bfile", prefix, "--out", runtime_out, "--extract-snp", "rsAbsent", "--threads", 1],
+    )
+    assert code == 1, f"runtime unknown SNP: expected exit 1, got {code}"
+    console = (work / "runtime_unknown_snp.console").read_text(encoding="utf-8")
+    assert "cannot find the SNP [rsAbsent]" in console, console
+    expect_error(
+        "extract_snp_with_region",
+        [*fastbat_gene, "--bfile", prefix, "--extract-snp", "rs1", "--extract-region-snp", "rs2", 50, "--threads", 1],
+    )
+    expect_error(
+        "region_window_zero", [*fastbat_set, "--bfile", prefix, "--extract-region-bp", 1, 2000, 0, "--threads", 1]
+    )
+    expect_error(
+        "region_window_above_ceiling",
+        [*fastbat_gene, "--bfile", prefix, "--exclude-region-bp", 1, 2000, 100001, "--threads", 1],
+    )
+    expect_error(
+        "region_chromosome_above_ceiling",
+        [*mbat_gene, "--bfile", prefix, "--extract-region-bp", 101, 2000, 50, "--threads", 1],
+    )
+    expect_error(
+        "region_windows_differ",
+        [
+            *fastbat_set,
+            "--bfile",
+            prefix,
+            "--extract-region-snp",
+            "rs1",
+            50,
+            "--exclude-region-bp",
+            1,
+            2000,
+            60,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error("acat_rejects_extract_snp", [*acat, "--extract-snp", "rs1"])
 
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     mismatched = work / "mismatched.ma"

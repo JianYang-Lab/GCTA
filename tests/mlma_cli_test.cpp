@@ -47,6 +47,8 @@ struct TempFiles {
     std::filesystem::path remove_;
     std::filesystem::path covar_;
     std::filesystem::path qcovar_;
+    std::filesystem::path dose_;
+    std::filesystem::path info_;
 
     TempFiles() : directory_(std::filesystem::path("mlma_cli_test_files")) {
         std::filesystem::create_directories(directory_);
@@ -55,6 +57,8 @@ struct TempFiles {
         remove_ = write("remove.txt", "F1 I2\n");
         covar_ = write("covar.txt", "F1 I1 1\n");
         qcovar_ = write("qcovar.txt", "F1 I1 0.5\n");
+        dose_ = write("dose.txt", "F1:I1 DOSE 0.0 1.0\n");
+        info_ = write("info.txt", "SNP A1 A2 0 0 0 Rsq\nrs1 A G 0 0 0 0.9\n");
     }
 
     ~TempFiles() {
@@ -338,6 +342,63 @@ void check_usage_errors(const TempFiles& files) {
     check(filters.should_run_, "keep/remove with real files must parse: " + filters.error_message_);
 }
 
+void check_region_filters(const TempFiles& files) {
+    const cli::MlmaParseResult model = parse(extend(
+        base_arguments(),
+        {"--extract-snp", "rs1", "--exclude-region-snp", "rs2", "25", "--extract-region-bp", "2",
+         "1000", "25", "--exclude-region-bp", "3", "2000", "25"}));
+    if (check(model.should_run_, "regions model: " + model.error_message_)) {
+        const cli::RegionFilterOptions& region = model.command_.region_;
+        check(region.extract_snp_ == "rs1", "regions model: extract-snp");
+        check(region.exclude_region_snp_ == "rs2" && region.exclude_region_snp_kb_ == 25,
+              "regions model: exclude-region-snp keeps kb");
+        check(region.extract_region_chr_ == 2 && region.extract_region_bp_ == 1000 &&
+                  region.extract_region_kb_ == 25,
+              "regions model: extract-region-bp keeps bp and kb");
+        check(region.exclude_region_chr_ == 3 && region.exclude_region_bp_ == 2000 &&
+                  region.exclude_region_kb_ == 25,
+              "regions model: exclude-region-bp keeps bp and kb");
+    }
+    const cli::MlmaParseResult loco =
+        parse({"mlma", "loco", "--bfile", "data", "--pheno", pheno_text, "--exclude-snp", "rs2",
+               "--extract-region-snp", "rs1", "50", "--out", "out"});
+    check(loco.should_run_ && loco.command_.region_.exclude_snp_ == "rs2" &&
+              loco.command_.region_.extract_region_snp_ == "rs1" &&
+              loco.command_.region_.extract_region_snp_kb_ == 50,
+          "regions loco: the shared filters parse: " + loco.error_message_);
+
+    expect_usage_error("regions extract conflict",
+                       extend(base_arguments(), {"--extract-snp", "rs1", "--extract-region-snp", "rs1", "2"}));
+    expect_usage_error("regions exclude conflict",
+                       extend(base_arguments(), {"--exclude-snp", "rs1", "--exclude-region-snp", "rs1", "2"}));
+    expect_usage_error("regions window zero",
+                       extend(base_arguments(), {"--extract-region-snp", "rs1", "0"}));
+    expect_usage_error("regions window high",
+                       extend(base_arguments(), {"--extract-region-snp", "rs1", "100001"}));
+    expect_usage_error("regions window not integer",
+                       extend(base_arguments(), {"--extract-region-snp", "rs1", "abc"}));
+    expect_usage_error("regions chromosome zero",
+                       extend(base_arguments(), {"--extract-region-bp", "0", "100", "2"}));
+    expect_usage_error("regions chromosome high",
+                       extend(base_arguments(), {"--exclude-region-bp", "101", "100", "2"}));
+    expect_usage_error("regions window mismatch",
+                       extend(base_arguments(), {"--extract-region-snp", "rs1", "2",
+                                                 "--exclude-region-bp", "1", "100", "3"}));
+
+    const std::vector<std::string> dosage_base = {
+        "mlma", "model", "--dosage-mach", path_text(files.dose_), path_text(files.info_),
+        "--pheno", pheno_text, "--out", "out"};
+    for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp"}) {
+        expect_usage_error("regions dosage " + flag, extend(dosage_base, {flag, "rs1", "2"}));
+    }
+    for (const std::string& flag : {"--extract-region-bp", "--exclude-region-bp"}) {
+        expect_usage_error("regions dosage " + flag, extend(dosage_base, {flag, "1", "100", "2"}));
+    }
+    const cli::MlmaParseResult dosage_snp = parse(extend(dosage_base, {"--extract-snp", "rs1"}));
+    check(dosage_snp.should_run_ && dosage_snp.command_.region_.extract_snp_ == "rs1",
+          "regions dosage: the single-SNP pair stays available");
+}
+
 void check_help() {
     const cli::MlmaParseResult root = parse({"mlma", "--help"});
     check(!root.should_run_ && root.exit_code_ == 0, "root help: exit code 0 expected");
@@ -414,6 +475,7 @@ int main() {
     check_defaults();
     check_explicit_mapping(files);
     check_usage_errors(files);
+    check_region_filters(files);
     check_help();
 
     if (failures != 0) {

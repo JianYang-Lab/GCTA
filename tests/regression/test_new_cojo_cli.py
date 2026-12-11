@@ -225,6 +225,64 @@ def check_artifacts(gcta, work):
     print("Passed typed cojo equivalence: no_signal")
 
     check_diff_freq(gcta, work)
+    check_region_filters(gcta, work)
+
+
+def check_region_filters(gcta, work):
+    """The six legacy region/single-SNP filters reach every COJO action through the shared loader."""
+    prefix, meta = simulate(work, "region")
+    given = Path(work) / "input" / "given_region.txt"
+    given.write_text("rs0\nrs1\n", encoding="utf-8")
+    summary = ["--bfile", prefix, "--summary-file", meta]
+    legacy = ["--bfile", prefix, "--cojo-file", meta]
+
+    check_pair(
+        gcta,
+        work,
+        "region_select_exclude_snp",
+        [*legacy, "--cojo-slct", "--cojo-p", 0.002, "--exclude-snp", "rs5"],
+        ["select", *summary, "--p-cutoff", 0.002, "--exclude-snp", "rs5"],
+        SELECT_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "region_select_extract_region_snp",
+        [*legacy, "--cojo-slct", "--cojo-p", 0.002, "--extract-region-snp", "rs5", 1],
+        ["select", *summary, "--p-cutoff", 0.002, "--extract-region-snp", "rs5", 1],
+        SELECT_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "region_joint_extract_snp",
+        [*legacy, "--cojo-joint", "--extract-snp", "rs5"],
+        ["joint", *summary, "--extract-snp", "rs5"],
+        JOINT_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "region_cond_exclude_snp",
+        [*legacy, "--cojo-cond", given, "--exclude-snp", "rs5"],
+        ["cond", given, *summary, "--exclude-snp", "rs5"],
+        (".given.cojo", ".cma.cojo"),
+    )
+    check_pair(
+        gcta,
+        work,
+        "region_sblup_extract_region_bp",
+        [*legacy, "--cojo-sblup", 0.05, "--extract-region-bp", 1, 1020, 1],
+        ["sblup", 0.05, *summary, "--extract-region-bp", 1, 1020, 1],
+        (".sblup.cojo",),
+    )
+    # The filters select on both paths: rs5 is gone from the excluding runs
+    # and is the only SNP of the single-SNP joint analysis.
+    assert "rs5" not in listed_snps(f"{work}/region_select_exclude_snp_next.cma.cojo", 1)
+    assert "rs5" not in listed_snps(f"{work}/region_cond_exclude_snp_next.cma.cojo", 1)
+    assert listed_snps(f"{work}/region_joint_extract_snp_next.jma.cojo", 1) == {"rs5"}
+    print("Passed typed cojo region filters")
 
 
 def shifted_summary(meta, target, deltas):
@@ -474,6 +532,115 @@ def check_errors(gcta, work):
     )
     assert code == 2, f"retired next prefix: expected exit 2, got {code}"
     assert not Path(f"{work}/retired_next_prefix.log").exists(), "retired prefix created a log file"
+
+    # The region filters: a SNP name absent from the genotypes and a window
+    # that removes every marker are runtime failures with the legacy
+    # diagnostics, and the shared window rules are usage errors.
+    runtime_out = Path(work) / "runtime_unknown_snp"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_unknown_snp",
+        [*cojo, "joint", "--bfile", prefix, *summary, "--out", runtime_out, "--extract-snp", "rsNOPE", "--threads", 1],
+    )
+    assert code == 1, f"runtime unknown SNP: expected exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "runtime unknown SNP did not create the log"
+    console = (work / "runtime_unknown_snp.console").read_text(encoding="utf-8")
+    assert "cannot find the SNP [rsNOPE]" in console, console
+    runtime_out = Path(work) / "runtime_empty_region"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_empty_region",
+        [
+            *cojo,
+            "joint",
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            runtime_out,
+            "--exclude-region-bp",
+            1,
+            1010,
+            1,
+            "--threads",
+            1,
+        ],
+    )
+    assert code == 1, f"runtime empty region: expected exit 1, got {code}"
+    console = (work / "runtime_empty_region.console").read_text(encoding="utf-8")
+    assert "no SNP is retained for analysis" in console, console
+    expect_error(
+        "extract_snp_with_region",
+        [
+            "select",
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            "extract_snp_with_region",
+            "--extract-snp",
+            "rs1",
+            "--extract-region-snp",
+            "rs2",
+            50,
+        ],
+    )
+    expect_error(
+        "region_window_zero",
+        ["joint", "--bfile", prefix, *summary, "--out", "region_window_zero", "--extract-region-bp", 1, 2000, 0],
+    )
+    expect_error(
+        "region_window_above_ceiling",
+        [
+            "sblup",
+            0.05,
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            "region_window_above_ceiling",
+            "--exclude-region-bp",
+            1,
+            2000,
+            100001,
+        ],
+    )
+    expect_error(
+        "region_chromosome_above_ceiling",
+        [
+            "cond",
+            given_empty,
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            "region_chromosome_above_ceiling",
+            "--exclude-region-bp",
+            101,
+            2000,
+            50,
+        ],
+    )
+    expect_error(
+        "region_windows_differ",
+        [
+            "joint",
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            "region_windows_differ",
+            "--extract-region-snp",
+            "rs1",
+            50,
+            "--exclude-region-bp",
+            1,
+            2000,
+            60,
+        ],
+    )
 
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     runtime_out = Path(work) / "runtime_empty_given"

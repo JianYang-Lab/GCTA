@@ -14,11 +14,13 @@
 namespace cli {
 namespace {
 
-void add_shared_options(CLI::App& sub, SimulationCommand& command, DosageOptionValues& dosage_values) {
+void add_shared_options(CLI::App& sub, SimulationCommand& command, DosageOptionValues& dosage_values,
+                        RegionFilterValues& region_values) {
     add_out_option(sub, command.runtime_);
     // The raw simulation dispatch read the dosage sources through the shared
     // data slice alongside the PLINK input.
     add_dosage_input_options(sub, command.input_, command.dosage_, dosage_values);
+    add_region_filter_options(sub, command.region_, region_values);
     add_autosome_num_option(sub, command.input_);
     add_threads_option(sub, command.runtime_);
     sub.add_option("--causal", command.causal_file_, "File of causal loci and optional effects")
@@ -60,11 +62,12 @@ SimulationParseResult parse_simulation_command(int argc, char* argv[]) {
     app.require_subcommand(1);
 
     DosageOptionValues dosage_values;
+    RegionFilterValues region_values;
     auto* qt = app.add_subcommand("qt", "Simulate a quantitative trait");
-    add_shared_options(*qt, command, dosage_values);
+    add_shared_options(*qt, command, dosage_values, region_values);
 
     auto* cc = app.add_subcommand("cc", "Simulate a case-control trait");
-    add_shared_options(*cc, command, dosage_values);
+    add_shared_options(*cc, command, dosage_values, region_values);
     cc->add_option("cases", command.case_count_, "Number of cases")->required()->check(CLI::Range(10, std::numeric_limits<int>::max()));
     cc->add_option("controls", command.control_count_, "Number of controls")->required()->check(CLI::Range(10, std::numeric_limits<int>::max()));
     cc->add_option("--prevalence", command.prevalence_, "Disease prevalence")
@@ -88,6 +91,18 @@ SimulationParseResult parse_simulation_command(int argc, char* argv[]) {
     resolve_dosage_input(dosage_values, command.dosage_);
 
     std::string error = shared_error(*used, command);
+    if (error.empty()) error = resolve_region_filters(*used, region_values, command.region_);
+    if (error.empty() && !command.dosage_.dose_file_.empty()) {
+        // The dosage reader applies the single-SNP pair only; the region
+        // windows belong to the PLINK marker table.
+        for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp",
+                                        "--extract-region-bp", "--exclude-region-bp"}) {
+            if (given_count(*used, flag) > 0) {
+                error = flag + " is not valid with dosage input";
+                break;
+            }
+        }
+    }
     if (error.empty() && command.dosage_.dose_file_.empty() &&
         (used->get_option("--imput-rsq")->count() > 0 || used->get_option("--update-imput-rsq")->count() > 0)) {
         error = "--imput-rsq and --update-imput-rsq require dosage input";

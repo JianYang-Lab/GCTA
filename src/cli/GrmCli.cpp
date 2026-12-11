@@ -79,6 +79,7 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     std::vector<int> partition;
     std::vector<double> sparse_cutoff;
     DosageOptionValues dosage_values;
+    RegionFilterValues region_values;
 
     auto* build = app.add_subcommand("build", "Build a genetic relationship matrix (GRM)");
     add_out_option(*build, command.runtime_);
@@ -87,6 +88,7 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     add_dosage_input_options(*build, command.input_, command.dosage_, dosage_values, false, true,
                              true);
     add_update_sex_option(*build, command.input_);
+    add_region_filter_options(*build, command.region_, region_values);
     add_threads_option(*build, command.runtime_);
     build->add_option("--algorithm", command.algorithm_,
                       "Standardization algorithm: 0 VanRaden, 1 Yang et al.")
@@ -256,6 +258,29 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
             // Reuse the group slot: the source flags are mutually exclusive,
             // so this only fires on a future regression.
             error = "dosage input is not valid with BGEN or PGEN input";
+        }
+        // The legacy PLINK workflow applies the region filters through the
+        // shared loader; the dosage branch only handles the single-SNP pair,
+        // and the v2 builder never reads any of them.
+        if (error.empty()) error = resolve_region_filters(*build, region_values, command.region_);
+        if (error.empty() && dosage_given) {
+            for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp",
+                                            "--extract-region-bp", "--exclude-region-bp"}) {
+                if (given_count(*build, flag) > 0) {
+                    error = flag + " is not valid with dosage input";
+                    break;
+                }
+            }
+        }
+        if (error.empty() && command.use_v2_module_) {
+            for (const std::string& flag : {"--extract-snp", "--exclude-snp", "--extract-region-snp",
+                                            "--exclude-region-snp", "--extract-region-bp",
+                                            "--exclude-region-bp"}) {
+                if (given_count(*build, flag) > 0) {
+                    error = flag + " is not valid with --part, --sparse-cutoff, BGEN or PGEN input";
+                    break;
+                }
+            }
         }
         if (has_partition) {
             command.num_parts_ = partition[0];

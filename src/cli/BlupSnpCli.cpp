@@ -21,7 +21,9 @@ BlupSnpParseResult parse_blup_snp_command(int argc, char* argv[]) {
         ->check(CLI::ExistingFile);
     add_out_option(app, command.runtime_);
     DosageOptionValues values;
+    RegionFilterValues region_values;
     add_dosage_input_options(app, command.input_, command.dosage_, values);
+    add_region_filter_options(app, command.region_, region_values);
     add_autosome_num_option(app, command.input_);
     add_update_sex_option(app, command.input_);
     add_threads_option(app, command.runtime_);
@@ -32,7 +34,19 @@ BlupSnpParseResult parse_blup_snp_command(int argc, char* argv[]) {
     }
 
     resolve_dosage_input(values, command.dosage_);
-    std::string error = validate_maf_options(app, command.input_);
+    std::string error = resolve_region_filters(app, region_values, command.region_);
+    if (error.empty() && !command.dosage_.dose_file_.empty()) {
+        // The dosage reader applies the single-SNP pair only; the region
+        // windows belong to the PLINK marker table.
+        for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp",
+                                        "--extract-region-bp", "--exclude-region-bp"}) {
+            if (given_count(app, flag) > 0) {
+                error = flag + " is not valid with dosage input";
+                break;
+            }
+        }
+    }
+    if (error.empty()) error = validate_maf_options(app, command.input_);
     if (error.empty()) {
         error = non_finite_error(app.get_option("--imput-rsq"),
                                  "--imput-rsq must be a finite value in [0, 1]",

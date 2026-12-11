@@ -52,6 +52,8 @@ struct TempFiles {
     std::filesystem::path freq_;
     std::filesystem::path sex_;
     std::filesystem::path subpopulation_;
+    std::filesystem::path dose_;
+    std::filesystem::path info_;
 
     TempFiles() : directory_(std::filesystem::path("grm_cli_test_files")) {
         std::filesystem::create_directories(directory_);
@@ -63,6 +65,8 @@ struct TempFiles {
         freq_ = write("freq.txt", "rs1 0.3\n");
         sex_ = write("sex.txt", "fam1 ind1 1\n");
         subpopulation_ = write("groups.txt", "fam1 ind1 A\nfam1 ind2 B\n");
+        dose_ = write("dose.txt", "F1:I1 DOSE 0.0 1.0\n");
+        info_ = write("info.txt", "SNP A1 A2 0 0 0 Rsq\nrs1 A G 0 0 0 0.9\n");
     }
 
     ~TempFiles() {
@@ -321,6 +325,85 @@ void check_non_finite_rejections() {
     }
 }
 
+void check_region_filters(const TempFiles& files) {
+    const cli::GrmParseResult combined = parse(extend(
+        base_arguments(),
+        {"--extract-snp", "rs1", "--exclude-region-snp", "rs2", "25", "--extract-region-bp", "2",
+         "1000", "25", "--exclude-region-bp", "3", "2000", "25"}));
+    if (check(combined.should_run_, "regions combined: " + combined.error_message_)) {
+        const cli::RegionFilterOptions& region = combined.command_.region_;
+        check(region.extract_snp_ == "rs1", "regions combined: extract-snp");
+        check(region.exclude_region_snp_ == "rs2" && region.exclude_region_snp_kb_ == 25,
+              "regions combined: exclude-region-snp keeps kb");
+        check(region.extract_region_chr_ == 2 && region.extract_region_bp_ == 1000 &&
+                  region.extract_region_kb_ == 25,
+              "regions combined: extract-region-bp keeps bp and kb");
+        check(region.exclude_region_chr_ == 3 && region.exclude_region_bp_ == 2000 &&
+                  region.exclude_region_kb_ == 25,
+              "regions combined: exclude-region-bp keeps bp and kb");
+    }
+    const cli::GrmParseResult reverse = parse(extend(
+        base_arguments(), {"--exclude-snp", "rs2", "--extract-region-snp", "rs1", "50"}));
+    if (check(reverse.should_run_, "regions reverse: " + reverse.error_message_)) {
+        check(reverse.command_.region_.exclude_snp_ == "rs2", "regions reverse: exclude-snp");
+        check(reverse.command_.region_.extract_region_snp_ == "rs1" &&
+                  reverse.command_.region_.extract_region_snp_kb_ == 50,
+              "regions reverse: extract-region-snp keeps kb");
+    }
+
+    expect_usage_error("regions extract conflict",
+                       extend(base_arguments(), {"--extract-snp", "rs1", "--extract-region-snp", "rs1", "2"}));
+    expect_usage_error("regions exclude conflict",
+                       extend(base_arguments(), {"--exclude-snp", "rs1", "--exclude-region-snp", "rs1", "2"}));
+    expect_usage_error("regions window zero",
+                       extend(base_arguments(), {"--extract-region-snp", "rs1", "0"}));
+    expect_usage_error("regions window high",
+                       extend(base_arguments(), {"--extract-region-snp", "rs1", "100001"}));
+    expect_usage_error("regions window not integer",
+                       extend(base_arguments(), {"--extract-region-snp", "rs1", "abc"}));
+    expect_usage_error("regions chromosome zero",
+                       extend(base_arguments(), {"--extract-region-bp", "0", "100", "2"}));
+    expect_usage_error("regions chromosome high",
+                       extend(base_arguments(), {"--exclude-region-bp", "101", "100", "2"}));
+    expect_usage_error("regions window mismatch",
+                       extend(base_arguments(), {"--extract-region-snp", "rs1", "2",
+                                                 "--exclude-region-bp", "1", "100", "3"}));
+
+    // Dose files have no marker table; only the single-SNP pair applies.
+    const std::vector<std::string> dosage_base = {
+        "grm", "build", "--dosage-mach", path_text(files.dose_), path_text(files.info_), "--out", "out"};
+    for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp"}) {
+        expect_usage_error("regions dosage " + flag, extend(dosage_base, {flag, "rs1", "2"}));
+    }
+    for (const std::string& flag : {"--extract-region-bp", "--exclude-region-bp"}) {
+        expect_usage_error("regions dosage " + flag, extend(dosage_base, {flag, "1", "100", "2"}));
+    }
+    const cli::GrmParseResult dosage_snp = parse(extend(dosage_base, {"--extract-snp", "rs1"}));
+    check(dosage_snp.should_run_ && dosage_snp.command_.region_.extract_snp_ == "rs1",
+          "regions dosage: the single-SNP pair stays available");
+
+    // The v2 builder never read any region filter.
+    const std::vector<std::pair<std::string, std::vector<std::string>>> v2_flags = {
+        {"--extract-snp", {"rs1"}},
+        {"--exclude-snp", {"rs2"}},
+        {"--extract-region-snp", {"rs1", "2"}},
+        {"--exclude-region-snp", {"rs2", "2"}},
+        {"--extract-region-bp", {"1", "100", "2"}},
+        {"--exclude-region-bp", {"1", "100", "2"}},
+    };
+    for (const auto& [flag, values] : v2_flags) {
+        std::vector<std::string> extra = {flag};
+        extra.insert(extra.end(), values.begin(), values.end());
+        expect_usage_error("regions v2 " + flag, extend(extend(base_arguments(), {"--part", "1", "1"}), extra));
+    }
+    for (const auto& [flag, values] : v2_flags) {
+        std::vector<std::string> extra = {flag};
+        extra.insert(extra.end(), values.begin(), values.end());
+        expect_usage_error("regions sparse " + flag,
+                           extend(extend(base_arguments(), {"--sparse-cutoff"}), extra));
+    }
+}
+
 void check_usage_errors(const TempFiles& files) {
     expect_usage_error("missing out", {"grm", "build", "--bfile", "data"});
     expect_usage_error("both inputs", extend(base_arguments(), {"--mbfile", "list"}));
@@ -446,6 +529,9 @@ void check_help() {
               build.help_text_.find("--geno") != std::string::npos &&
               build.help_text_.find("--xchr-dc") != std::string::npos,
           "build help: lists the partition and dosage modifiers");
+    check(build.help_text_.find("--extract-snp") != std::string::npos &&
+              build.help_text_.find("--extract-region-bp") != std::string::npos,
+          "build help: lists the shared region filters");
     check(build.help_text_.find("v2") == std::string::npos,
           "build help: no internal implementation jargon");
 
@@ -509,6 +595,7 @@ int main() {
     check_v2_construction(files);
     check_v2_option_boundaries();
     check_non_finite_rejections();
+    check_region_filters(files);
     check_usage_errors(files);
     check_config_file(files);
     check_help();

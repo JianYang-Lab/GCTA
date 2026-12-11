@@ -15,6 +15,7 @@
         "The legacy binary stays byte-identical to the reference; no legacy trigger precedence is reproduced bug-for-bug.",
         "Every capability maps onto the existing COJOWorkflow::Options fields; no analysis-layer CLI types are added.",
         "Oracle ctest names reference existing tests only; new-CLI tests are added by the implementation slice, not invented here.",
+        "Every action accepts the shared single-SNP and region filters of the shared loader (PLINK input only); the reference applied them to every COJO mode, and the typed runs stay byte-identical (cli.typed_cojo.artifacts region_*).",
         "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the migration status additionally requires every implementation_tests entry to exist.",
         "Schema 2 moves every action family under `families`, keyed by family name; each family carries its audit metadata (command_root, legacy_flag_prefixes/extras, expected_legacy_flag_count, required_interactions) so the auditor stays family-agnostic."
       ],
@@ -34,7 +35,13 @@
         "--chr",
         "--diff-freq",
         "--exclude",
+        "--exclude-region-bp",
+        "--exclude-region-snp",
+        "--exclude-snp",
         "--extract",
+        "--extract-region-bp",
+        "--extract-region-snp",
+        "--extract-snp",
         "--keep",
         "--maf",
         "--max-maf",
@@ -77,6 +84,48 @@
                 "max": 1,
                 "finite": true
               }
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             },
             "--genomic-control": {
               "values": [
@@ -218,6 +267,48 @@
                 "finite": true
               }
             },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
+            },
             "--genomic-control": {
               "values": [
                 "auto"
@@ -299,6 +390,48 @@
                 "finite": true
               }
             },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
+            },
             "--genomic-control": {
               "values": [
                 "auto"
@@ -362,6 +495,48 @@
                 "max": 1,
                 "finite": true
               }
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             },
             "--window-kb": {
               "range": {
@@ -549,6 +724,30 @@
         "--diff-freq": {
           "new_cli": "--diff-freq",
           "role": "summary-statistics frequency check of every action, shared with the mr and bat families; claimed by none"
+        },
+        "--exclude-region-bp": {
+          "new_cli": "--exclude-region-bp",
+          "role": "legacy position-window exclude filter <chr> <bp> <kb> of the shared loader on every COJO action (PLINK input only)"
+        },
+        "--exclude-region-snp": {
+          "new_cli": "--exclude-region-snp",
+          "role": "legacy region exclude filter <snp> <kb> of the shared loader on every COJO action (PLINK input only)"
+        },
+        "--exclude-snp": {
+          "new_cli": "--exclude-snp",
+          "role": "legacy single-SNP exclude filter of the shared loader on every COJO action (PLINK input only)"
+        },
+        "--extract-region-bp": {
+          "new_cli": "--extract-region-bp",
+          "role": "legacy position-window include filter <chr> <bp> <kb> of the shared loader on every COJO action (PLINK input only)"
+        },
+        "--extract-region-snp": {
+          "new_cli": "--extract-region-snp",
+          "role": "legacy region include filter <snp> <kb> of the shared loader on every COJO action (PLINK input only)"
+        },
+        "--extract-snp": {
+          "new_cli": "--extract-snp",
+          "role": "legacy single-SNP include filter of the shared loader on every COJO action (PLINK input only)"
         }
       },
       "interactions": [
@@ -664,7 +863,8 @@
         "Every action calls the Geno module (Geno::process_data), the shared GenotypeData loaders and writers, or raw_illumina::convert directly; no canonical legacy argv is constructed. freq, freq-x, recode-transposed, sum-geno-x and pure-PLINK make-bed are v2 actions; make-bed with a dosage source or a legacy single/region filter, freq-v1 and recode take the shared GenotypeData path.",
         "freq writes the v2 .frq product; the legacy .freq artifact keeps its own freq-v1 action (not an alias), which also carries the dosage runs that freq does not accept. --bfile2 is not a merge (no loader reads it) and --ssq has no scientific effect (calcu_mu ignores its parameter), so neither is reproduced.",
         "The v2 metadata slice (--bim/--fam/--pheno/--mpheno) is registered on the five v2-backed actions only: --mbfile with --bim/--fam is a usage error, make-bed rejects the slice once the legacy backend is forced, and the legacy freq-v1/recode actions never offer it.",
-        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the migration status additionally requires every implementation_tests entry to exist."
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the migration status additionally requires every implementation_tests entry to exist.",
+        "The six legacy region filters are registered through the shared cli::RegionFilterOptions slice: make-bed/freq-v1/recode keep their existing behavior, and every other typed family that reads through the shared loader shares the same registration and validation."
       ],
       "input_rule": {
         "exactly_one": [
@@ -688,7 +888,13 @@
         "--dosage-mach",
         "--dosage-mach-gz",
         "--exclude",
+        "--exclude-region-bp",
+        "--exclude-region-snp",
+        "--exclude-snp",
         "--extract",
+        "--extract-region-bp",
+        "--extract-region-snp",
+        "--extract-snp",
         "--fam",
         "--imput-rsq",
         "--keep",
@@ -1946,7 +2152,8 @@
         "The bare --make-grm trigger is dual-registered as a v2 flag and dispatches to the separate v2 BLAS implementation, so the byte oracle of this family uses the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the ledger still records the bare trigger as the primary alias.",
         "Every capability maps onto the existing GRMConstructionWorkflow::Options fields and the shared GenotypeData constructor; no analysis-layer CLI types are added.",
         "--dominance also modifies other legacy analyses (for example LD); only its GRM construction role is mapped here.",
-        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is claimed by two families."
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is claimed by two families.",
+        "grm build accepts the shared single-SNP and region filters on the legacy PLINK workflow; the dosage branch keeps only --extract-snp/--exclude-snp, and every one of the six is a usage error in v2 mode (--part, --sparse-cutoff, BGEN or PGEN input)."
       ],
       "input_rule": {
         "exactly_one": [
@@ -1962,7 +2169,13 @@
         "--bfile",
         "--chr",
         "--exclude",
+        "--exclude-region-bp",
+        "--exclude-region-snp",
+        "--exclude-snp",
         "--extract",
+        "--extract-region-bp",
+        "--extract-region-snp",
+        "--extract-snp",
         "--keep",
         "--maf",
         "--max-maf",
@@ -2060,6 +2273,48 @@
               },
               "default": 0,
               "config": "gpu_id_ -> ExecutionContext::device_id; requires --device cuda"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error in the v2 partition/sparse/BGEN/PGEN mode)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error in the v2 partition/sparse/BGEN/PGEN mode)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp; usage error in the v2 partition/sparse/BGEN/PGEN mode)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error in the v2 partition/sparse/BGEN/PGEN mode)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error in the v2 partition/sparse/BGEN/PGEN mode)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp; usage error in the v2 partition/sparse/BGEN/PGEN mode)"
             }
           },
           "conditional_conflicts": [
@@ -2280,6 +2535,32 @@
         "--sub-popu"
       ],
       "expected_legacy_flag_count": 18,
+      "shared_legacy_flags": {
+        "--exclude-region-bp": {
+          "new_cli": "--exclude-region-bp",
+          "role": "legacy position-window exclude filter <chr> <bp> <kb> of the shared loader on the legacy PLINK build only (usage error with --part, --sparse-cutoff, BGEN or PGEN input); chromosome [1,100]; the dosage branch accepts only the single-SNP pair"
+        },
+        "--exclude-region-snp": {
+          "new_cli": "--exclude-region-snp",
+          "role": "legacy region exclude filter <snp> <kb> of the shared loader on the legacy PLINK build only (usage error with --part, --sparse-cutoff, BGEN or PGEN input); window integer [1,100000] kb, every given region window must match; the dosage branch accepts only the single-SNP pair"
+        },
+        "--exclude-snp": {
+          "new_cli": "--exclude-snp",
+          "role": "legacy single-SNP exclude filter of the shared loader on the legacy PLINK build only (usage error with --part, --sparse-cutoff, BGEN or PGEN input); mutually exclusive with --exclude-region-snp"
+        },
+        "--extract-region-bp": {
+          "new_cli": "--extract-region-bp",
+          "role": "legacy position-window include filter <chr> <bp> <kb> of the shared loader on the legacy PLINK build only (usage error with --part, --sparse-cutoff, BGEN or PGEN input); chromosome [1,100]; the dosage branch accepts only the single-SNP pair"
+        },
+        "--extract-region-snp": {
+          "new_cli": "--extract-region-snp",
+          "role": "legacy region include filter <snp> <kb> of the shared loader on the legacy PLINK build only (usage error with --part, --sparse-cutoff, BGEN or PGEN input); window integer [1,100000] kb, every given region window must match; the dosage branch accepts only the single-SNP pair"
+        },
+        "--extract-snp": {
+          "new_cli": "--extract-snp",
+          "role": "legacy single-SNP include filter of the shared loader on the legacy PLINK build only (usage error with --part, --sparse-cutoff, BGEN or PGEN input); mutually exclusive with --extract-region-snp"
+        }
+      },
       "interactions": [
         {
           "id": "bare-make-grm+v2",
@@ -5489,7 +5770,8 @@
         "--no-adjust-covariates merges the legacy --mlma-no-adj-covar (deprecated echo) and --mlma-no-preadj-covar spellings, which set the same workflow field; both legacy runs are byte-identical to the new run.",
         "The legacy MLMA warning surface is removed by omission: --gxe, --update-sex, --grm-adj, --dc, --grm-cutoff and the REML-only solver spellings are not registered, so every such option is a parse-time usage error instead of a disabled-option warning.",
         "--inbred keeps MLMAWorkflow::Options.inbred_ reachable from the command line. The legacy dispatch always ran the GRM construction for --make-grm-inbred (that branch precedes the MLMA branch), so no legacy run reaches the field; the option is pinned by a typed-side smoke run, not a byte comparison.",
-        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is exclusively claimed by two families."
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is exclusively claimed by two families.",
+        "Both actions accept the shared single-SNP and region filters; the four region windows are usage errors with a dosage source, while the single-SNP pair stays available."
       ],
       "input_rule": {
         "exactly_one": [
@@ -5507,7 +5789,13 @@
         "--chr",
         "--covar",
         "--exclude",
+        "--exclude-region-bp",
+        "--exclude-region-snp",
+        "--exclude-snp",
         "--extract",
+        "--extract-region-bp",
+        "--extract-region-snp",
+        "--extract-snp",
         "--keep",
         "--max-maf",
         "--maf",
@@ -5685,6 +5973,48 @@
               ],
               "default": false,
               "config": "allow_constrained_run_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             }
           },
           "conditional_conflicts": [
@@ -5922,6 +6252,48 @@
               ],
               "default": false,
               "config": "allow_constrained_run_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             }
           },
           "conditional_conflicts": [
@@ -6181,6 +6553,30 @@
           "new_cli": "--amzvc",
           "role": "solver slice constrained fallback shared with the REML families",
           "owner": "reml_univariate"
+        },
+        "--exclude-region-bp": {
+          "new_cli": "--exclude-region-bp",
+          "role": "legacy position-window exclude filter <chr> <bp> <kb> of the shared loader on both MLMA actions; chromosome [1,100]; usage error with a dosage source"
+        },
+        "--exclude-region-snp": {
+          "new_cli": "--exclude-region-snp",
+          "role": "legacy region exclude filter <snp> <kb> of the shared loader on both MLMA actions; window integer [1,100000] kb, every given region window must match; usage error with a dosage source"
+        },
+        "--exclude-snp": {
+          "new_cli": "--exclude-snp",
+          "role": "legacy single-SNP exclude filter of the shared loader on both MLMA actions; mutually exclusive with --exclude-region-snp"
+        },
+        "--extract-region-bp": {
+          "new_cli": "--extract-region-bp",
+          "role": "legacy position-window include filter <chr> <bp> <kb> of the shared loader on both MLMA actions; chromosome [1,100]; usage error with a dosage source"
+        },
+        "--extract-region-snp": {
+          "new_cli": "--extract-region-snp",
+          "role": "legacy region include filter <snp> <kb> of the shared loader on both MLMA actions; window integer [1,100000] kb, every given region window must match; usage error with a dosage source"
+        },
+        "--extract-snp": {
+          "new_cli": "--extract-snp",
+          "role": "legacy single-SNP include filter of the shared loader on both MLMA actions; mutually exclusive with --extract-region-snp"
         }
       },
       "interactions": [
@@ -6311,7 +6707,8 @@
       "notes": [
         "Population and PC commands share the typed NextOptions loader and call their existing workflows directly.",
         "Per-command spelling overrides represent actionless paa/ibc/fst/gwas-adj-pc and the pc load/project tree without inventing a population action prefix.",
-        "PC-adjust fixtures use deterministic complete IDs; the known NA/missing-ID nondeterminism is neither fixed nor normalized."
+        "PC-adjust fixtures use deterministic complete IDs; the known NA/missing-ID nondeterminism is neither fixed nor normalized.",
+        "Every genotype-backed action accepts the shared single-SNP and region filters; fst keeps the single-SNP pair with a dosage source but rejects the four region windows."
       ],
       "input_rule": {
         "exactly_one": [
@@ -6327,7 +6724,13 @@
         "--bfile",
         "--chr",
         "--exclude",
+        "--exclude-region-bp",
+        "--exclude-region-snp",
+        "--exclude-snp",
         "--extract",
+        "--extract-region-bp",
+        "--extract-region-snp",
+        "--extract-snp",
         "--keep",
         "--maf",
         "--max-maf",
@@ -6350,7 +6753,50 @@
             "type": "file",
             "config": "ancestral_allele_file_"
           },
-          "options": {},
+          "options": {
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
+            }
+          },
           "artifacts": [
             {
               "suffix": ".paa",
@@ -6377,6 +6823,48 @@
               ],
               "default": false,
               "config": "include_all_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             }
           },
           "artifacts": [
@@ -6410,6 +6898,48 @@
               ],
               "default": null,
               "config": "subpopulation_file_; required"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             }
           },
           "artifacts": [
@@ -6435,7 +6965,50 @@
             "type": "prefix",
             "config": "pc_file_ with Operation::PcLoading"
           },
-          "options": {},
+          "options": {
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
+            }
+          },
           "artifacts": [
             {
               "suffix": ".pcl",
@@ -6469,7 +7042,50 @@
               "config": "project_n_"
             }
           ],
-          "options": {},
+          "options": {
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
+            }
+          },
           "artifacts": [
             {
               "suffix": ".proj.eigenvec",
@@ -6512,6 +7128,48 @@
               },
               "default": 10000,
               "config": "window_size_ in kb; workflow performs the only *1000 conversion"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             }
           },
           "config": "frequency_threshold_ fixed at 0.2",
@@ -6614,6 +7272,30 @@
           "new_cli": "--sub-popu",
           "role": "required Fst subpopulation labels; the same legacy spelling remains shared with GRM standardization",
           "owner": "grm_build"
+        },
+        "--exclude-region-bp": {
+          "new_cli": "--exclude-region-bp",
+          "role": "legacy position-window exclude filter <chr> <bp> <kb> of the shared loader on every genotype-backed action; chromosome [1,100]; usage error with the fst dosage source"
+        },
+        "--exclude-region-snp": {
+          "new_cli": "--exclude-region-snp",
+          "role": "legacy region exclude filter <snp> <kb> of the shared loader on every genotype-backed action; window integer [1,100000] kb, every given region window must match; usage error with the fst dosage source"
+        },
+        "--exclude-snp": {
+          "new_cli": "--exclude-snp",
+          "role": "legacy single-SNP exclude filter of the shared loader on every genotype-backed action; mutually exclusive with --exclude-region-snp"
+        },
+        "--extract-region-bp": {
+          "new_cli": "--extract-region-bp",
+          "role": "legacy position-window include filter <chr> <bp> <kb> of the shared loader on every genotype-backed action; chromosome [1,100]; usage error with the fst dosage source"
+        },
+        "--extract-region-snp": {
+          "new_cli": "--extract-region-snp",
+          "role": "legacy region include filter <snp> <kb> of the shared loader on every genotype-backed action; window integer [1,100000] kb, every given region window must match; usage error with the fst dosage source"
+        },
+        "--extract-snp": {
+          "new_cli": "--extract-snp",
+          "role": "legacy single-SNP include filter of the shared loader on every genotype-backed action; mutually exclusive with --extract-region-snp"
         }
       },
       "legacy_flag_prefixes": [],
@@ -6695,6 +7377,7 @@
       "notes": [
         "fastBAT and mBAT share one typed option family with explicit action spellings.",
         "GC and LD cutoff are local BatCommand fields and never pass through LegacyCojoOptions.",
+        "The five fastbat/mbat actions accept the shared single-SNP and region filters of the shared loader; acat takes none. The reference applied them to every fastBAT/mBAT mode, and the typed runs stay byte-identical (cli.typed_bat.artifacts *_exclude_snp / *_extract_region_*).",
         "Both runners pass the --diff-freq value (default 0.2) into frequency_threshold_ and apply kb-to-bp conversion exactly once; the pinned reference rejects the legacy flag, so the non-default values are pinned by typed-only behavioral assertions (cli.typed_bat.artifacts diff_freq_*)."
       ],
       "input_rule": {
@@ -6712,7 +7395,13 @@
         "--chr",
         "--diff-freq",
         "--exclude",
+        "--exclude-region-bp",
+        "--exclude-region-snp",
+        "--exclude-snp",
         "--extract",
+        "--extract-region-bp",
+        "--extract-region-snp",
+        "--extract-snp",
         "--keep",
         "--maf",
         "--max-maf",
@@ -6749,6 +7438,48 @@
                 "max": 1,
                 "finite": true
               }
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             },
             "--window-kb": {
               "range": {
@@ -6826,6 +7557,48 @@
                 "finite": true
               }
             },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
+            },
             "--ld-cutoff": {
               "values": [
                 "<finite r^2 > 0.01>"
@@ -6899,6 +7672,48 @@
                 "finite": true
               }
             },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
+            },
             "--ld-cutoff": {
               "values": [
                 "<finite r^2 > 0.01>"
@@ -6966,6 +7781,48 @@
                 "max": 1,
                 "finite": true
               }
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             },
             "--window-kb": {
               "range": {
@@ -7057,6 +7914,48 @@
                 "max": 1,
                 "finite": true
               }
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             },
             "--ld-cutoff": {
               "values": [
@@ -7248,6 +8147,30 @@
         "--diff-freq": {
           "new_cli": "--diff-freq",
           "role": "summary-statistics frequency check of the five fastbat/mbat actions (acat has no reference sample), shared with the cojo and mr families; claimed by none"
+        },
+        "--exclude-region-bp": {
+          "new_cli": "--exclude-region-bp",
+          "role": "legacy position-window exclude filter <chr> <bp> <kb> of the shared loader on the five fastbat/mbat actions (PLINK input only); acat takes none"
+        },
+        "--exclude-region-snp": {
+          "new_cli": "--exclude-region-snp",
+          "role": "legacy region exclude filter <snp> <kb> of the shared loader on the five fastbat/mbat actions (PLINK input only); acat takes none"
+        },
+        "--exclude-snp": {
+          "new_cli": "--exclude-snp",
+          "role": "legacy single-SNP exclude filter of the shared loader on the five fastbat/mbat actions (PLINK input only); acat takes none"
+        },
+        "--extract-region-bp": {
+          "new_cli": "--extract-region-bp",
+          "role": "legacy position-window include filter <chr> <bp> <kb> of the shared loader on the five fastbat/mbat actions (PLINK input only); acat takes none"
+        },
+        "--extract-region-snp": {
+          "new_cli": "--extract-region-snp",
+          "role": "legacy region include filter <snp> <kb> of the shared loader on the five fastbat/mbat actions (PLINK input only); acat takes none"
+        },
+        "--extract-snp": {
+          "new_cli": "--extract-snp",
+          "role": "legacy single-SNP include filter of the shared loader on the five fastbat/mbat actions (PLINK input only); acat takes none"
         }
       },
       "legacy_flag_prefixes": [
@@ -7480,7 +8403,8 @@
         "Only gcta64 ld uses this typed CLI11 surface; the raw flag interface has been removed from the binary (the pinned legacy reference binary retains the retired spellings only as the historical oracle of the typed differential tests) and v2 dispatch is unchanged.",
         "The six existing actions map directly to LDWorkflow::Options and the shared PLINK/dosage loaders; matrix calls the parameterized v2 LD::process_main directly after v2 PLINK/filter registration, with no canonical legacy argv.",
         "The --ld-step K15 dead flag is omitted. Dosage is limited to prune, score, score-multi and max-rsq; score-region --score-file is the independent legacy --ld-file branch. Matrix preserves the v2 r2-is-unconsumed quirk, so --r2 and --r write identical values.",
-        "The --ld-matrix/--r/--r2 aliases are v2-only capability mappings listed through legacy_flag_extras; they are not additions to the legacy raw-flag parser inventory."
+        "The --ld-matrix/--r/--r2 aliases are v2-only capability mappings listed through legacy_flag_extras; they are not additions to the legacy raw-flag parser inventory.",
+        "The six LDWorkflow actions (blocks, prune, score, score-multi, score-region, max-rsq) accept the shared single-SNP and region filters; matrix and the --score-file input do not, and the four region windows are usage errors with a dosage source."
       ],
       "input_rule": {
         "exactly_one": [
@@ -7504,7 +8428,13 @@
         "--dosage-mach",
         "--dosage-mach-gz",
         "--exclude",
+        "--exclude-region-bp",
+        "--exclude-region-snp",
+        "--exclude-snp",
         "--extract",
+        "--extract-region-bp",
+        "--extract-region-snp",
+        "--extract-snp",
         "--imput-rsq",
         "--keep",
         "--maf",
@@ -7626,6 +8556,48 @@
               ],
               "default": false,
               "config": "include_q_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp; usage error with --score-file)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp; usage error with --score-file)"
             }
           },
           "artifacts": [
@@ -7667,6 +8639,48 @@
               },
               "default": 10000,
               "config": "window_kb_ * 1000 -> window_size_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp; usage error with --score-file)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp; usage error with --score-file)"
             }
           },
           "artifacts": [
@@ -7718,6 +8732,48 @@
               ],
               "default": false,
               "config": "dominance_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp; usage error with --score-file)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp; usage error with --score-file)"
             }
           },
           "artifacts": [
@@ -7774,6 +8830,48 @@
               ],
               "default": false,
               "config": "dominance_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp; usage error with --score-file)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp; usage error with --score-file)"
             }
           },
           "artifacts": [
@@ -7841,6 +8939,48 @@
               ],
               "default": null,
               "config": "region_file_; alternative to genotype input"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp; usage error with --score-file)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp; usage error with --score-file)"
             }
           },
           "artifacts": [
@@ -7890,6 +9030,48 @@
               ],
               "default": false,
               "config": "dominance_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp; usage error with --score-file)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match; usage error with --score-file)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp; usage error with --score-file)"
             }
           },
           "artifacts": [
@@ -8093,6 +9275,30 @@
         "--update-imput-rsq": {
           "new_cli": "--update-imput-rsq",
           "role": "dosage imputation-quality update"
+        },
+        "--exclude-region-bp": {
+          "new_cli": "--exclude-region-bp",
+          "role": "legacy position-window exclude filter <chr> <bp> <kb> of the shared loader on the six LDWorkflow actions (not matrix); chromosome [1,100]; usage error with a dosage source"
+        },
+        "--exclude-region-snp": {
+          "new_cli": "--exclude-region-snp",
+          "role": "legacy region exclude filter <snp> <kb> of the shared loader on the six LDWorkflow actions (not matrix); window integer [1,100000] kb, every given region window must match; usage error with a dosage source"
+        },
+        "--exclude-snp": {
+          "new_cli": "--exclude-snp",
+          "role": "legacy single-SNP exclude filter of the shared loader on the six LDWorkflow actions (not matrix); mutually exclusive with --exclude-region-snp"
+        },
+        "--extract-region-bp": {
+          "new_cli": "--extract-region-bp",
+          "role": "legacy position-window include filter <chr> <bp> <kb> of the shared loader on the six LDWorkflow actions (not matrix); chromosome [1,100]; usage error with a dosage source"
+        },
+        "--extract-region-snp": {
+          "new_cli": "--extract-region-snp",
+          "role": "legacy region include filter <snp> <kb> of the shared loader on the six LDWorkflow actions (not matrix); window integer [1,100000] kb, every given region window must match; usage error with a dosage source"
+        },
+        "--extract-snp": {
+          "new_cli": "--extract-snp",
+          "role": "legacy single-SNP include filter of the shared loader on the six LDWorkflow actions (not matrix); mutually exclusive with --extract-region-snp"
         }
       },
       "interactions": [
@@ -8175,7 +9381,8 @@
       "notes": [
         "The actionless gcta64 blup-snp command is independent of REML, HE and data conversion; the raw flag interface and the legacy subcommands have been removed from the binary (the pinned legacy reference binary retains those retired spellings only as the historical oracle of the typed differential tests), and v2 dispatch is unchanged.",
         "The runner uses the shared PLINK/dosage loader and calls SNPBLUPWorkflow directly, selecting HardCalls or Dosage from the resolved typed input; no legacy argv is constructed.",
-        "MACH, gzip MACH and BEAGLE inputs share the existing two-file readers. Inactive chromosome filters with dosage and imputation-RSQ options without dosage are usage errors."
+        "MACH, gzip MACH and BEAGLE inputs share the existing two-file readers. Inactive chromosome filters with dosage and imputation-RSQ options without dosage are usage errors.",
+        "The run accepts the shared single-SNP and region filters; the four region windows are usage errors with a dosage source."
       ],
       "input_rule": {
         "exactly_one": [
@@ -8198,7 +9405,13 @@
         "--dosage-mach",
         "--dosage-mach-gz",
         "--exclude",
+        "--exclude-region-bp",
+        "--exclude-region-snp",
+        "--exclude-snp",
         "--extract",
+        "--extract-region-bp",
+        "--extract-region-snp",
+        "--extract-snp",
         "--imput-rsq",
         "--keep",
         "--maf",
@@ -8241,6 +9454,48 @@
               },
               "default": 0,
               "config": "dosage_.imput_rsq_; requires dosage input"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             }
           },
           "artifacts": [
@@ -8298,6 +9553,30 @@
         "--update-sex": {
           "new_cli": "--update-sex",
           "role": "shared per-sample sex update before workflow execution"
+        },
+        "--exclude-region-bp": {
+          "new_cli": "--exclude-region-bp",
+          "role": "legacy position-window exclude filter <chr> <bp> <kb> of the shared loader on the SNP BLUP run; chromosome [1,100]; usage error with a dosage source"
+        },
+        "--exclude-region-snp": {
+          "new_cli": "--exclude-region-snp",
+          "role": "legacy region exclude filter <snp> <kb> of the shared loader on the SNP BLUP run; window integer [1,100000] kb, every given region window must match; usage error with a dosage source"
+        },
+        "--exclude-snp": {
+          "new_cli": "--exclude-snp",
+          "role": "legacy single-SNP exclude filter of the shared loader on the SNP BLUP run; mutually exclusive with --exclude-region-snp"
+        },
+        "--extract-region-bp": {
+          "new_cli": "--extract-region-bp",
+          "role": "legacy position-window include filter <chr> <bp> <kb> of the shared loader on the SNP BLUP run; chromosome [1,100]; usage error with a dosage source"
+        },
+        "--extract-region-snp": {
+          "new_cli": "--extract-region-snp",
+          "role": "legacy region include filter <snp> <kb> of the shared loader on the SNP BLUP run; window integer [1,100000] kb, every given region window must match; usage error with a dosage source"
+        },
+        "--extract-snp": {
+          "new_cli": "--extract-snp",
+          "role": "legacy single-SNP include filter of the shared loader on the SNP BLUP run; mutually exclusive with --extract-region-snp"
         }
       },
       "interactions": [
@@ -8348,7 +9627,8 @@
       "notes": [
         "Only gcta64 simu uses this typed surface; the raw flag interface has been removed from the binary (the pinned legacy reference binary retains the retired spellings only as the historical oracle of the typed differential tests), v2 dispatch is unchanged, and the former legacy `simu` subcommand spelling now routes to the typed entry.",
         "The runner directly fills GWASSimulationWorkflow::Options after using the shared PLINK loader; dosage simulation remains legacy-only in this slice.",
-        "Explicit seeds retain K12 semantics for both QTL effects and phenotypes. New-versus-current tests compare .phen, .par and .emb; the pinned-reference .par-only exception is not expanded."
+        "Explicit seeds retain K12 semantics for both QTL effects and phenotypes. New-versus-current tests compare .phen, .par and .emb; the pinned-reference .par-only exception is not expanded.",
+        "Both actions accept the shared single-SNP and region filters; the four region windows are usage errors with a dosage source."
       ],
       "input_rule": {
         "exactly_one": [
@@ -8367,7 +9647,13 @@
         "--causal",
         "--chr",
         "--exclude",
+        "--exclude-region-bp",
+        "--exclude-region-snp",
+        "--exclude-snp",
         "--extract",
+        "--extract-region-bp",
+        "--extract-region-snp",
+        "--extract-snp",
         "--keep",
         "--maf",
         "--max-maf",
@@ -8434,6 +9720,48 @@
               ],
               "default": false,
               "config": "output_causal_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             }
           },
           "conditional_conflicts": [
@@ -8536,6 +9864,48 @@
               ],
               "default": false,
               "config": "output_causal_"
+            },
+            "--exclude-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (shared single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-bp": {
+              "values": [
+                "<chr> <bp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-snp": {
+              "values": [
+                "<snp> <kb>"
+              ],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-snp": {
+              "values": [
+                "<snp>"
+              ],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (shared single-SNP include; mutually exclusive with --extract-region-snp)"
             }
           },
           "conditional_conflicts": [
@@ -8657,6 +10027,32 @@
       ],
       "legacy_flag_extras": [],
       "expected_legacy_flag_count": 10,
+      "shared_legacy_flags": {
+        "--exclude-region-bp": {
+          "new_cli": "--exclude-region-bp",
+          "role": "legacy position-window exclude filter <chr> <bp> <kb> of the shared loader on both simulation actions; chromosome [1,100]; usage error with a dosage source"
+        },
+        "--exclude-region-snp": {
+          "new_cli": "--exclude-region-snp",
+          "role": "legacy region exclude filter <snp> <kb> of the shared loader on both simulation actions; window integer [1,100000] kb, every given region window must match; usage error with a dosage source"
+        },
+        "--exclude-snp": {
+          "new_cli": "--exclude-snp",
+          "role": "legacy single-SNP exclude filter of the shared loader on both simulation actions; mutually exclusive with --exclude-region-snp"
+        },
+        "--extract-region-bp": {
+          "new_cli": "--extract-region-bp",
+          "role": "legacy position-window include filter <chr> <bp> <kb> of the shared loader on both simulation actions; chromosome [1,100]; usage error with a dosage source"
+        },
+        "--extract-region-snp": {
+          "new_cli": "--extract-region-snp",
+          "role": "legacy region include filter <snp> <kb> of the shared loader on both simulation actions; window integer [1,100000] kb, every given region window must match; usage error with a dosage source"
+        },
+        "--extract-snp": {
+          "new_cli": "--extract-snp",
+          "role": "legacy single-SNP include filter of the shared loader on both simulation actions; mutually exclusive with --extract-region-snp"
+        }
+      },
       "interactions": [
         {
           "id": "seed-default-and-repeatability",

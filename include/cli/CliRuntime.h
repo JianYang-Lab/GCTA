@@ -5,8 +5,8 @@
 namespace cli {
 
 struct DataCommand;
-struct DataRegionOptions;
 struct GenotypeInputOptions;
+struct RegionFilterOptions;
 struct RuntimeOptions;
 struct SharedLoaderOptions;
 
@@ -40,13 +40,13 @@ class RuntimeScope {
 // --maf 0 differently from omission.
 void configure_reference_input(const GenotypeInputOptions& input, double maf, double max_maf);
 
-// Applies the legacy region filters of one typed data command to the shared
+// Applies the legacy region filters of one typed command to the shared
 // loader state, keeping the legacy wind-size quirks intact.
-void apply_next_regions(const DataRegionOptions& region, SharedLoaderOptions& data);
+void apply_next_regions(const RegionFilterOptions& region, SharedLoaderOptions& data);
 
-// Whether the typed data command carries a legacy region filter that the v2
+// Whether the typed command carries a legacy region filter that the v2
 // data path does not accept, so the run must stay on the legacy loader.
-bool has_legacy_region_filter(const DataRegionOptions& region);
+bool has_legacy_region_filter(const RegionFilterOptions& region);
 
 // Maps one typed data command onto the v2 Geno data-operation options; the
 // v2 actions bypass the shared GenotypeData loader entirely.

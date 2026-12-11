@@ -498,6 +498,90 @@ void check_conflicts(const TempFiles& files) {
               {"ld", "score-region", "--score-file", score_path, "--out", "out", "--threads", "8"});
 }
 
+void check_region_filters(const TempFiles& files) {
+    const std::string dose = path_text(files.dose_);
+    const std::string info = path_text(files.info_);
+    const std::string score_path = path_text(files.score_file_);
+
+    const cli::LdParseResult score = expect_ok(
+        "regions score",
+        {"ld", "score", "--bfile", "data", "--out", "out", "--extract-snp", "rs1",
+         "--exclude-region-snp", "rs2", "25", "--extract-region-bp", "2", "1000", "25",
+         "--exclude-region-bp", "3", "2000", "25"});
+    const cli::RegionFilterOptions& region = score.command_.region_;
+    check(region.extract_snp_ == "rs1", "regions score: extract-snp");
+    check(region.exclude_region_snp_ == "rs2" && region.exclude_region_snp_kb_ == 25,
+          "regions score: exclude-region-snp keeps kb");
+    check(region.extract_region_chr_ == 2 && region.extract_region_bp_ == 1000 &&
+              region.extract_region_kb_ == 25,
+          "regions score: extract-region-bp keeps bp and kb");
+    check(region.exclude_region_chr_ == 3 && region.exclude_region_bp_ == 2000 &&
+              region.exclude_region_kb_ == 25,
+          "regions score: exclude-region-bp keeps bp and kb");
+
+    for (const std::vector<std::string>& arguments : std::vector<std::vector<std::string>>{
+             {"ld", "blocks", path_text(files.snplist_), "--bfile", "data", "--out", "out",
+              "--exclude-snp", "rs2"},
+             {"ld", "prune", "0.5", "--bfile", "data", "--out", "out", "--extract-region-snp", "rs1", "50"},
+             {"ld", "score", "--bfile", "data", "--out", "out", "--extract-region-bp", "1", "100", "2"},
+             {"ld", "score-multi", path_text(files.set_list_), "--bfile", "data", "--out", "out",
+              "--exclude-region-bp", "1", "100", "2"},
+             {"ld", "score-region", "--bfile", "data", "--out", "out", "--extract-snp", "rs1"},
+             {"ld", "max-rsq", "--bfile", "data", "--out", "out", "--exclude-snp", "rs2"}}) {
+        const cli::LdParseResult result = parse(arguments);
+        check(result.should_run_, "regions action: parse failed: " + result.error_message_);
+    }
+
+    expect_usage_error("regions extract conflict",
+                       {"ld", "score", "--bfile", "data", "--out", "out", "--extract-snp", "rs1",
+                        "--extract-region-snp", "rs1", "2"});
+    expect_usage_error("regions exclude conflict",
+                       {"ld", "score", "--bfile", "data", "--out", "out", "--exclude-snp", "rs1",
+                        "--exclude-region-snp", "rs1", "2"});
+    expect_usage_error("regions window zero",
+                       {"ld", "score", "--bfile", "data", "--out", "out", "--extract-region-snp", "rs1", "0"});
+    expect_usage_error("regions window high",
+                       {"ld", "score", "--bfile", "data", "--out", "out", "--extract-region-snp", "rs1", "100001"});
+    expect_usage_error("regions window not integer",
+                       {"ld", "score", "--bfile", "data", "--out", "out", "--extract-region-snp", "rs1", "abc"});
+    expect_usage_error("regions chromosome zero",
+                       {"ld", "score", "--bfile", "data", "--out", "out", "--extract-region-bp", "0", "100", "2"});
+    expect_usage_error("regions chromosome high",
+                       {"ld", "max-rsq", "--bfile", "data", "--out", "out", "--exclude-region-bp", "101", "100", "2"});
+    expect_usage_error("regions window mismatch",
+                       {"ld", "score", "--bfile", "data", "--out", "out", "--extract-region-snp", "rs1", "2",
+                        "--exclude-region-bp", "1", "100", "3"});
+
+    // The dosage reader applies the single-SNP pair only.
+    for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp"}) {
+        expect_usage_error("regions dosage " + flag,
+                           {"ld", "score", "--dosage-mach", dose, info, "--out", "out", flag, "rs1", "2"});
+    }
+    for (const std::string& flag : {"--extract-region-bp", "--exclude-region-bp"}) {
+        expect_usage_error("regions dosage " + flag,
+                           {"ld", "score", "--dosage-mach", dose, info, "--out", "out", flag, "1", "100", "2"});
+    }
+    const cli::LdParseResult dosage_snp = expect_ok(
+        "regions dosage single", {"ld", "score", "--dosage-mach", dose, info, "--out", "out",
+                                  "--extract-snp", "rs1"});
+    check(dosage_snp.command_.region_.extract_snp_ == "rs1",
+          "regions dosage: the single-SNP pair stays available");
+
+    // matrix does not register the shared region slice.
+    for (const std::vector<std::string>& arguments : std::vector<std::vector<std::string>>{
+             {"ld", "matrix", "--bfile", "data", "--out", "out", "--extract-snp", "rs1"},
+             {"ld", "matrix", "--bfile", "data", "--out", "out", "--exclude-region-bp", "1", "100", "2"}}) {
+        expect_usage_error("regions matrix", arguments);
+    }
+    // --score-file reads no genotypes, so every region filter is a usage error.
+    expect_usage_error("regions score file",
+                       {"ld", "score-region", "--score-file", score_path, "--out", "out",
+                        "--extract-snp", "rs1"});
+    expect_usage_error("regions score file region",
+                       {"ld", "score-region", "--score-file", score_path, "--out", "out",
+                        "--exclude-region-bp", "1", "100", "2"});
+}
+
 void check_help() {
     const cli::LdParseResult root = parse({"ld", "--help"});
     check(!root.should_run_ && root.exit_code_ == 0, "root help: exit code 0 expected");
@@ -552,6 +636,7 @@ int main() {
     check_non_finite_rejections(files);
     check_matrix(files);
     check_conflicts(files);
+    check_region_filters(files);
     check_help();
 
     if (failures != 0) {

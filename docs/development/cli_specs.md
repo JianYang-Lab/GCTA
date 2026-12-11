@@ -30,6 +30,7 @@ The family parsers (`src/cli/NextOptions.cpp`, `src/cli/RemlOptions.cpp`) assemb
 | PLINK and dosage input | `--bfile <prefix>`, `--mbfile <list>`, `--dosage-mach <dose> <info>`, `--dosage-mach-gz <dose> <info>`, `--dosage-beagle <dose> <info>` | exactly one source per command |
 | BGEN and PGEN input | `--bgen <file>`, `--mbgen <list>`, `--pfile <prefix>`, `--bpfile <prefix>`, `--mpfile <list>`, `--mbpfile <list>`, `--sample <file>` | exactly one source; `--sample` is required beside `--bgen`/`--mbgen` and rejected beside every other source; PGEN sample sex comes from the `.psam` |
 | Sample and marker filters | `--keep`, `--remove`, `--extract`, `--exclude` (ID files), `--chr <n>`, `--autosome`, `--autosome-num <n>`, `--maf <x>`, `--max-maf <x>`, `--update-ref-allele`, `--update-freq`, `--update-sex` (files) | `--chr` in `[1, 100]`; `--autosome-num` in `[1, 100]`, default 22; `--maf` finite in `[0, 0.5]`; `--max-maf` finite in `(0, 0.5]`; `--maf` cannot exceed `--max-maf`; filtering follows the existing loader order |
+| Region and single-SNP filters | `--extract-snp <snp>`, `--exclude-snp <snp>`, `--extract-region-snp <snp> <kb>`, `--exclude-region-snp <snp> <kb>`, `--extract-region-bp <chr> <bp> <kb>`, `--exclude-region-bp <chr> <bp> <kb>` | `--extract-snp` xor `--extract-region-snp` and `--exclude-snp` xor `--exclude-region-snp`; region windows are integers in `[1, 100000]` kb and every given window must share one kb value; the bp chromosome is in `[1, 100]`; the four `*-region-*` spellings are usage errors with a dosage source, where only the single-SNP pair stays valid |
 | Dosage quality | `--imput-rsq <x>`, `--update-imput-rsq <file>` | `--imput-rsq` finite in `[0, 1]`; both are usage errors without a dosage source |
 | BGEN decoding | `--dosage-call`, `--hard-call-thresh <t>`, `--info <bound>` | `--dosage-call` turns the probability dosage `d` into hard calls (2 when `d > 1.5`, 0 when `d < 0.5`, otherwise 1); the threshold and the bound are finite in `[0, 1]`, the threshold defaults to 0.9 |
 | GRM input | `--grm <prefix>`, `--mgrm <list>`, `--input-format <f>` | `--input-format` is `binary` (default) or `gz`; the legacy `--grm-bin`/`--mgrm-bin` and `--grm-gz`/`--mgrm-gz` spellings merge into these |
@@ -44,7 +45,7 @@ The family parsers (`src/cli/NextOptions.cpp`, `src/cli/RemlOptions.cpp`) assemb
     gcta64 cojo cond <snp-list> [options]
     gcta64 cojo sblup <lambda> [options]
 
-Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, frequency-update and thread options, and `--summary-file <file>` (the legacy `--cojo-file`) and `--out` on every action. The runner fills `COJOWorkflow::Options` directly, including the summary-statistics frequency check of `--diff-freq`.
+Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, region and single-SNP, frequency-update and thread options, and `--summary-file <file>` (the legacy `--cojo-file`) and `--out` on every action. The runner fills `COJOWorkflow::Options` directly, including the summary-statistics frequency check of `--diff-freq`.
 
 | Option | Range / values | Default | Config | Actions |
 |---|---|---|---|---|
@@ -64,6 +65,7 @@ Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, frequency
 - `cond` rejects `--method`, `--p-cutoff` and `--top-snps`.
 - `sblup` (`operation_ = Sblup`) accepts only `--window-kb` beyond the shared slice: legacy SBLUP hard-dropped genomic control and never read collinearity, the p cutoff or the output threshold.
 - `--window-kb` now enforces both bounds (legacy rejected only values above 100000) and `--conditional-output-p` is limited to `[0, 1]` (legacy accepted any real).
+- Every action registers the shared single-SNP and region filters of the shared loader (PLINK input only). The reference applied them to every COJO mode, and the typed runs stay byte-identical: a window that removes every marker keeps the runtime error `no SNP is retained for analysis` with exit 1.
 - `--diff-freq` is the documented legacy threshold of the summary-versus-reference allele-frequency check: a SNP whose summary frequency differs from the reference sample by the threshold or more is dropped and listed in `<out>.freq.badsnps`, and `--diff-freq 1` disables the check. The pinned reference rejects the flag and keeps its threshold at 0.2, so the default run stays byte-identical to it and the other values are pinned by typed-only behavioral assertions (`cli.typed_cojo.artifacts`, the `diff_freq_*` runs). `gwas-adj-pc`, which shares the check, keeps the fixed 0.2.
 - Not exposed: `actual_genotypes_` (always false).
 
@@ -76,7 +78,7 @@ Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, frequency
 
 Side effects: a stepwise or forward selection that selects no SNP logs "No SNPs have been selected." and returns without writing its artifacts. Every action writes `<out>.badsnps` (allele mismatches) and `<out>.freq.badsnps` (frequency differences at or above the `--diff-freq` threshold) when summary QC finds such SNPs.
 
-Legacy mapping: `--cojo-slct`/`--cojo-stepwise`, `--cojo-forward` and `--cojo-backward` → `select` with the matching `--method`; `--cojo-joint` → `joint`; `--cojo-cond <f>` → `cond <f>`; `--cojo-sblup <l>` → `sblup <l>`; `--cojo-file` → `--summary-file`; `--cojo-p` → `--p-cutoff`; `--cojo-collinear` → `--collinearity`; `--cojo-wind` → `--window-kb`; `--cojo-gc [v]` → `--genomic-control auto|<v>`; `--diff-freq` keeps its name; `--cojo-top-SNPs` → `--top-snps`; `--restrict-output-pC` → `--conditional-output-p`; `--cojo-actual-geno` is omitted (legacy no-op).
+Legacy mapping: `--cojo-slct`/`--cojo-stepwise`, `--cojo-forward` and `--cojo-backward` → `select` with the matching `--method`; `--cojo-joint` → `joint`; `--cojo-cond <f>` → `cond <f>`; `--cojo-sblup <l>` → `sblup <l>`; `--cojo-file` → `--summary-file`; `--cojo-p` → `--p-cutoff`; `--cojo-collinear` → `--collinearity`; `--cojo-wind` → `--window-kb`; `--cojo-gc [v]` → `--genomic-control auto|<v>`; `--diff-freq` and the six region and single-SNP filters keep their names; `--cojo-top-SNPs` → `--top-snps`; `--restrict-output-pC` → `--conditional-output-p`; `--cojo-actual-geno` is omitted (legacy no-op).
 
 Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Oracles: `analysis.cojo_matrix.*`, `analysis.cojo`, `workflow.cojo_joint`, `cli.typed_entry.contract`, `error.dosage_cojo_sblup`.
 
@@ -114,14 +116,14 @@ PLINK is `--bfile`/`--mbfile`; BGEN is `--bgen` or `--mbgen` with `--sample`; PG
 | `--pheno <file>`, `--mpheno <n>` | load phenotypes and drop samples missing them; `--mpheno` is the 1-based column and requires `--pheno` | column 1 | the same five actions |
 | `--geno <rate>` | finite `[0, 1]` minimum per-SNP call rate | 1 | freq, freq-x, recode-transposed |
 | `--method <m>` | `raw` \| `nomiss` \| `std` | `raw` on recode, `nomiss` on recode-transposed | recode, recode-transposed |
-| `--extract-snp`, `--exclude-snp <snp>` | legacy single-SNP include and exclude | unset | make-bed, freq-v1, recode |
+| `--extract-snp`, `--exclude-snp <snp>` | legacy single-SNP include and exclude (shared region-filter slice) | unset | make-bed, freq-v1, recode |
 | `--extract-region-snp`, `--exclude-region-snp <snp> <kb>` | window integer `[1, 100000]` kb | unset | make-bed, freq-v1, recode |
 | `--extract-region-bp`, `--exclude-region-bp <chr> <bp> <kb>` | chromosome `[1, 100]` | unset | make-bed, freq-v1, recode |
 | `--gencall <x>` | finite `[0, 1]` minimum GenCall score | 0.7 | raw-illumina |
 | `--qcovar`, `--covar`, `--rcovar`, `--envir <file>`; `--covar-maxlevel <n>` | covariate slices; maxlevel integer `[1, 1000]` | unset | test-covar |
 
 - The metadata slice (`--bim`, `--fam`, `--pheno`, `--mpheno`) exists on the five v2-backed actions only: `make-bed` rejects it once a dosage source, a BGEN source or a legacy single-SNP/region filter forces the legacy backend, and `freq-v1`/`recode` never offer it.
-- A single-SNP spelling and its `*-region-snp` alternative are mutually exclusive. The loader keeps one shared region window (`extract_region_wind_`), so every region window on a command must use the same kb value; differing windows are a usage error instead of a silent last-wins override. On `make-bed`, a two-value `--chr` range with any single-SNP or region filter is a usage error.
+- A single-SNP spelling and its `*-region-snp` alternative are mutually exclusive. The loader keeps one shared region window (`extract_region_wind_`), so every region window on a command must use the same kb value; differing windows are a usage error instead of a silent last-wins override. On `make-bed`, a two-value `--chr` range with any single-SNP or region filter is a usage error. The six filters live in the shared `RegionFilterOptions` slice (`src/cli/NextOptions.cpp`), so every PLINK-backed family that registers them shares one registration and validation; on `data` they stay limited to `make-bed`, `freq-v1` and `recode`.
 - The dosage loaders have no chromosome or region handling: `--chr`, `--autosome` and the four region windows are usage errors with a dosage source, while `--extract-snp`/`--exclude-snp` stay available. `--method std` with a dosage source, a legacy runtime error, is a usage error.
 - The BGEN-backed actions (`make-bed`, `freq`, `freq-x`, `recode-transposed`) accept the BGEN decoding slice plus `--dc <-1|0|1>` (equal variance, none, full).
 - `freq-x` and `sum-geno-x` pin the X chromosome and exclude unknown-sex samples; explicit `--chr`/`--autosome` are usage errors on both. `freq` writes the v2 `.frq`; `freq-v1` is not an alias of `freq` but the legacy `.freq` writer, which also carries every dosage run.
@@ -175,6 +177,7 @@ Input is exactly one genotype source: `--bfile`, `--mbfile`, a MACH/BEAGLE dosag
 - `--f3-diagonal` keeps the binary writer and `--f3-diagonal --output-format gz` selects the gzip writer; legacy resolved the pair by trigger order.
 - `--subpopulation-file` standardizes within subpopulations for algorithm 0 only; algorithm 1 silently keeps the whole-sample standardization, as in legacy.
 - v2 mode (`--part` or `--sparse-cutoff`) rejects `--inbred`, `--f3-diagonal`, `--subpopulation-file`, `--rm-high-ld` and `--output-format gz`; `--geno`, `--autosome-num` and `--xchr-dc` are usage errors without v2 mode; `--gpu-id` requires `--device cuda`. Invalid partition geometry is rejected at parse time.
+- `grm build` also registers the shared region and single-SNP filters. The legacy PLINK workflow applies all six; the dosage branch applies only `--extract-snp`/`--exclude-snp` (the four region windows are usage errors there), and the v2 builder never read any of them, so every one of the six is a usage error with `--part`, `--sparse-cutoff`, BGEN or PGEN input.
 - `--device cuda` is checked when the command starts, before any output file exists; `grm pca`, `ld matrix` and `reml` run the same check. A build without `GCTA_ENABLE_CUDA`, a host without a device or an out-of-range `--gpu-id` exits 1 with the log only.
 - v2 chromosome rule: an additive or dominance run pins the autosome span and keeps an explicit `--chr` only inside `1..--autosome-num`; an X-chromosome run keeps the explicit selections; `--autosome` with an `--chr` outside the autosomes is a usage error (legacy resolved it by argv order).
 - `--sparse-cutoff` has no range beyond finiteness: the legacy spelling compares raw GRM values against it.
@@ -224,7 +227,7 @@ The partition suffix is appended to the output prefix before the logger opens, s
 
 `--sparse` and `--set-value` compose (the legacy two-value `--make-bK-sparse` form). `--sparse` rejects any explicit `--output-format`; v2 mode rejects `--input-format gz` and a `--grm` prefix equal to `--out`; `--set-value` without `--sparse` rejects `--output-format gz`.
 
-Legacy mapping, construction: `--make-grm-v1`/`--make-grm-bin` → `grm build`; `--make-grm-gz` → `--output-format gz`; `--make-grm-alg` → `--algorithm`; `--make-grm-f3` → `--f3-diagonal`; `--make-grm-d-v1`/`-d-bin`/`--dominance` → `--dominance`; `--make-grm-d-gz` → `--dominance --output-format gz`; `--make-grm-xchr`/`-xchr-bin` → `--xchr`; `--make-grm-xchr-gz` → `--xchr --output-format gz`; `--make-grm-inbred`/`-inbred-bin` → `--inbred`; `--make-grm-inbred-gz` → `--inbred --output-format gz`; `--sub-popu` → `--subpopulation-file`; `--rm-high-ld` unchanged. The bare `--make-grm` and `--make-grm-xchr` triggers also selected the v2 builder in the reference; their dense v2 roles are `grm build --part 1 1` and `grm build --xchr --part 1 1`.
+Legacy mapping, construction: `--make-grm-v1`/`--make-grm-bin` → `grm build`; `--make-grm-gz` → `--output-format gz`; `--make-grm-alg` → `--algorithm`; `--make-grm-f3` → `--f3-diagonal`; `--make-grm-d-v1`/`-d-bin`/`--dominance` → `--dominance`; `--make-grm-d-gz` → `--dominance --output-format gz`; `--make-grm-xchr`/`-xchr-bin` → `--xchr`; `--make-grm-xchr-gz` → `--xchr --output-format gz`; `--make-grm-inbred`/`-inbred-bin` → `--inbred`; `--make-grm-inbred-gz` → `--inbred --output-format gz`; `--sub-popu` → `--subpopulation-file`; `--rm-high-ld` unchanged; `--extract-snp`, `--exclude-snp`, `--extract-region-snp`, `--exclude-region-snp`, `--extract-region-bp` and `--exclude-region-bp` keep their names. The bare `--make-grm` and `--make-grm-xchr` triggers also selected the v2 builder in the reference; their dense v2 roles are `grm build --part 1 1` and `grm build --xchr --part 1 1`.
 
 Legacy mapping, v2: `--make-grm-part` → `--part`; `--make-grm-d-part` → `--part --dominance`; `--make-grm-xchr-part` → `--part --xchr`; `--make-grm-d` → `--dominance --part 1 1`; `--sparse-cutoff` unchanged; `--make-bK-sparse <t> [<v>]` → `--threshold <t> --sparse [--set-value <v>]`; the two-value `--make-bK <t> <v>` → `--threshold <t> --set-value <v>`; the construction role of `--dc` → `--xchr-dc`. `--noblas`, `--num-vec` and `--trace-exact` are evidenced no-ops and are omitted.
 
@@ -328,10 +331,11 @@ Input: exactly one genotype source (`--bfile`, `--mbfile` or a MACH/BEAGLE dosag
 - `--no-adjust-covariates` replaces `--mlma-no-adj-covar` and `--mlma-no-preadj-covar`, which set the same field; it only takes effect with a covariate input.
 - The legacy "disabled in this analysis" warning surface is removed by omission: `--gxe`, `--update-sex`, `--grm-adj`, `--dc`, `--grm-cutoff`, `--reml-est-fix`, `--reml-est-fix-varcov`, `--reml-pred-rand`, `--cvblup`, the likelihood-ratio pair, `--bending`, `--diag-one`, `--prevalence`, `--gxqe` and `--res-diag` are not registered and are usage errors.
 - `mlma loco` constructs one leave-one-chromosome-out GRM per chromosome when no GRM input is given; a genotype set with a single chromosome keeps the legacy runtime error with exit 1.
+- Both actions register the shared single-SNP and region filters. The four region windows are usage errors with a dosage source (the dosage loader has no marker table); `--extract-snp`/`--exclude-snp` stay available there.
 
 Artifacts: `<out>.mlma` (`model`) or `<out>.loco.mlma` (`loco`).
 
-Legacy mapping: `--mlma` → `mlma model`; `--mlma-loco` → `mlma loco`; `--mlma-subtract-grm` → `--subtract-grm`; `--make-grm-inbred` → `--inbred`; the `--reml-*` solver modifiers take the REML renames.
+Legacy mapping: `--mlma` → `mlma model`; `--mlma-loco` → `mlma loco`; `--mlma-subtract-grm` → `--subtract-grm`; `--make-grm-inbred` → `--inbred`; the `--reml-*` solver modifiers take the REML renames; `--extract-snp`, `--exclude-snp`, `--extract-region-snp`, `--exclude-region-snp`, `--extract-region-bp` and `--exclude-region-bp` keep their names.
 
 Tests: `cli.mlma_cli`, `cli.typed_mlma.artifacts`, `cli.typed_mlma.errors`. Oracles: `analysis.mlma_oracle.*`, `analysis.mlma_internal_grm`, `analysis.mlma_matrix.*`, `analysis.mlma_loco_oracle`, `workflow.mlma`, `workflow.mlma_loco`.
 
@@ -431,11 +435,12 @@ Tests: `cli.fastgwa_cli`, `cli.typed_fastgwa.artifacts`, `cli.typed_fastgwa.erro
 
 - `--alpha` is `alpha_`, `--include-q` is `include_q_`, `--adjust` is `adjust_ld_score_` and `--score-file` is `region_file_`; `step_` and `save_ram_` keep their defaults.
 - Dosage sources additionally accept `--imput-rsq`/`--update-imput-rsq`. `--chr`, `--autosome` and `--dominance` with a dosage source are usage errors (legacy rejected the last at runtime).
+- The six `LDWorkflow` actions (`blocks`, `prune`, `score`, `score-multi`, `score-region`, `max-rsq`) also register the shared single-SNP and region filters; `matrix` does not. With a dosage source only `--extract-snp`/`--exclude-snp` are valid, and `--score-file` rejects every region filter because no genotypes are read.
 - With `--score-file` the workflow reads per-SNP scores instead of genotypes: the sample and marker filters, `--window-kb`, `--rsq-cutoff` and `--adjust` have no work there and are usage errors. `--dominance` stays because it selects the `.d.score.ld` name.
 - `matrix` registers the shared v2 `Pheno`/`Marker`/`Geno` modules and calls `LD::process_main(const LD::Options&)` directly. BGEN/PGEN and dosage sources and the six-action options are usage errors there. Preserved quirk: the v2 LD module never reads the r² selector back, so `--r2` output is byte-identical to `--r` output; giving both is a usage error and neither means r.
 - `--ld-step` is omitted: it set a field that no dispatch read (K15).
 
-Legacy mapping: `--ld` → `ld blocks`; `--ld-pruning` → `ld prune`; `--ld-score`, `--ld-score-multi`, `--ld-score-region`, `--ld-max-rsq` and `--ld-matrix` → the same-named actions; `--ld-wind`, `--ld-pruning-wind` and `--make-grm-wt-wind` → `--window-kb`; `--ld-sig` → `--alpha`; `--ld-i` → `--include-q`; `--ld-rsq-cutoff` → `--rsq-cutoff`; `--ld-score-adj` → `--adjust`; `--ld-file` → `--score-file`.
+Legacy mapping: `--ld` → `ld blocks`; `--ld-pruning` → `ld prune`; `--ld-score`, `--ld-score-multi`, `--ld-score-region`, `--ld-max-rsq` and `--ld-matrix` → the same-named actions; `--ld-wind`, `--ld-pruning-wind` and `--make-grm-wt-wind` → `--window-kb`; `--ld-sig` → `--alpha`; `--ld-i` → `--include-q`; `--ld-rsq-cutoff` → `--rsq-cutoff`; `--ld-score-adj` → `--adjust`; `--ld-file` → `--score-file`; the six region and single-SNP filters keep their names.
 
 Tests: `cli.ld_cli`, `cli.typed_ld.artifacts`, `cli.typed_ld.errors`. Oracles: `analysis.ld`, `analysis.ld_oracle.*`, `analysis.ld_secondary_blocks`, `error.ld_file_sparse`, `error.ld_invalid_window`, `error.ld_matrix_errors`.
 
@@ -460,7 +465,8 @@ Input: exactly one of `--bfile`/`--mbfile` (a MACH/BEAGLE dosage pair is also ac
 | `gwas-adj-pc` | `<pc-file>`: eigen-file prefix; `<list-file>`: the target summary followed by the PC-loading summaries; `--window-kb` (default 10000) → `window_size_`, with the workflow performing the only kb-to-bp multiplication | `<out>.pcadj.cma`; `.badsnps`, `.freq.badsnps` and `.miss_freq.badsnps` when applicable |
 
 - `frequency_threshold_` is fixed at 0.2 on `gwas-adj-pc`. PC-adjust fixtures must have deterministic IDs; the known NA-dependent missing-ID nondeterminism is neither fixed nor normalized.
-- Legacy mapping: `--paa <file>`, `--ibc`, `--ibc-all`, `--fst`, `--project-loading <prefix> <n>` and `--gwas-adj-pc <list>` map to the commands above; `--gwas-adj-pc-wind <kb>` → `--window-kb`. The legacy `--pc-loading <prefix>` alone is `pc load`, and beside `--gwas-adj-pc` it becomes the first positional of that command.
+- Every genotype-backed action (`paa`, `ibc`, `fst`, `pc load`, `pc project`, `gwas-adj-pc`) registers the shared single-SNP and region filters. `fst` keeps `--extract-snp`/`--exclude-snp` with its dosage source but rejects the four region windows, as do the other dosage-backed commands.
+- Legacy mapping: `--paa <file>`, `--ibc`, `--ibc-all`, `--fst`, `--project-loading <prefix> <n>` and `--gwas-adj-pc <list>` map to the commands above; `--gwas-adj-pc-wind <kb>` → `--window-kb`; the six region and single-SNP filters keep their names. The legacy `--pc-loading <prefix>` alone is `pc load`, and beside `--gwas-adj-pc` it becomes the first positional of that command.
 
 Tests: `cli.population_cli`, `cli.typed_population_pc.artifacts`, `cli.typed_population_pc.errors`. Oracles: `workflow.paa_allele_table`, `workflow.fst`, `analysis.fst_three_populations`, `workflow.pca_loading_ref_allele`, `workflow.project_loading_allele_swap`, `error.project_loading_too_many`, `workflow.pcadjust_qc`, `workflow.pcadjust_repeatability`.
 
@@ -494,11 +500,13 @@ fastBAT and mBAT: required `--out`, exactly one of `--bfile`/`--mbfile`, and the
 | `mbat gene` | `<out>.gene.assoc.mbat` | `<out>.gene.snpset.mbat` |
 | `mbat set` | `<out>.set.assoc.mbat` | `<out>.set.snpset.mbat` |
 
+The five fastbat/mbat actions register the shared single-SNP and region filters of the shared loader (PLINK input only); the reference applied them to every fastBAT/mBAT mode and the typed runs stay byte-identical. `acat` takes none of them.
+
 An option that does not belong to an action is a usage error, for example `--window-kb` on a set or segment action. `--diff-freq` is the legacy threshold of the summary-versus-reference allele-frequency check: a SNP whose summary frequency differs from the reference sample by the threshold or more is dropped and listed in `<out>.freq.badsnps`, and `--diff-freq 1` disables the check. The pinned reference rejects the flag and keeps its threshold at 0.2, so the default run stays byte-identical to it and the other values are pinned by typed-only behavioral assertions (`cli.typed_bat.artifacts`, the `diff_freq_*` runs). ACAT reads summary p-values only and rejects the option.
 
 ACAT requires existing gene and SNP list files. The SNP list carries a header line and is read by column: 1 the chromosome, 3 the SNP position, 6 the sample size, 7 the allele frequency (`AF1`) and 13 the p-value. The gene list has no header and holds the chromosome, gene start, gene end and gene name in columns 1 to 4. `--max-maf` is finite in `(0, 0.5]`, default 0.01; `--min-mac` is a nonnegative integer, default 20; `--window-bp` (alias `--wind`) is a nonnegative integer bp extension, default 0. Unlike every genotype-based command, `--out` (alias `--out-file`) is the complete output filename, not a prefix: ACAT creates no `<out>.log`, offers no `--threads` and no genotype filters, and calls `acat_func` directly.
 
-Legacy mapping: `--fastBAT` plus `--fastBAT-gene-list`, `--fastBAT-set-list` or `--fastBAT-seg` → the fastBAT actions; `--mBAT-combo` plus `--mBAT-gene-list`/`--mBAT-set-list` → the mBAT actions (separate actions replace the legacy gene-before-set-before-segment precedence); `--fastBAT-wind`/`--mBAT-wind` → `--window-kb`; `--fastBAT-ld-cutoff`/`--mBAT-ld-cutoff` and the shared `--cojo-gc` → `--ld-cutoff` and `--genomic-control`; `--diff-freq` keeps its name; `--fastBAT-write-snpset`/`--mBAT-write-snpset` → `--write-snpset`; `--mBAT-svd-gamma` and `--mBAT-print-all-p` → the kebab-case names; `--acat` → `acat`, with `--gene-list`, `--snp-list`, `--min-mac` and `--wind` keeping their names.
+Legacy mapping: `--fastBAT` plus `--fastBAT-gene-list`, `--fastBAT-set-list` or `--fastBAT-seg` → the fastBAT actions; `--mBAT-combo` plus `--mBAT-gene-list`/`--mBAT-set-list` → the mBAT actions (separate actions replace the legacy gene-before-set-before-segment precedence); `--fastBAT-wind`/`--mBAT-wind` → `--window-kb`; `--fastBAT-ld-cutoff`/`--mBAT-ld-cutoff` and the shared `--cojo-gc` → `--ld-cutoff` and `--genomic-control`; `--diff-freq` and the six region and single-SNP filters keep their names; `--fastBAT-write-snpset`/`--mBAT-write-snpset` → `--write-snpset`; `--mBAT-svd-gamma` and `--mBAT-print-all-p` → the kebab-case names; `--acat` → `acat`, with `--gene-list`, `--snp-list`, `--min-mac` and `--wind` keeping their names.
 
 Tests: `cli.bat_cli`, `cli.typed_bat.artifacts`, `cli.typed_bat.errors`. Oracles: `workflow.fastbat`, `workflow.mbat`, `analysis.acat`, `error.acat_missing_input`.
 
@@ -576,10 +584,11 @@ Input: exactly one of `--bfile`, `--mbfile` or a MACH/BEAGLE dosage pair (the sh
 | `--output-causal` | flag; requires `--em-bayes-b` | off | `output_causal_` |
 
 - An explicit seed drives both the unspecified QTL effects and the phenotype generation (the K12 fix); a fractional value is truncated after validation, like the legacy real-to-integer assignment. `--output-causal` without emBayesB was ineffective in legacy and is a usage error now.
+- Both actions register the shared single-SNP and region filters. The four region windows are usage errors with a dosage source; `--extract-snp`/`--exclude-snp` stay available there.
 
 Artifacts: `<out>.phen` and `<out>.par`; emBayesB runs write `<out>.emb` and `<out>.par` and no `.phen`. For the same explicit seed and thread count, typed and reference runs match `.phen` and `.par` byte for byte. The pinned-reference manifest compares only `.par` for its three simulation scenarios because the reference ignores the seed; the typed differentials do not use that exception.
 
-Legacy mapping: `--simu-qt` → `simu qt`; `--simu-cc <cases> <controls>` → `simu cc <cases> <controls>`; `--simu-rep`, `--simu-hsq`, `--simu-k`, `--simu-causal-loci`, `--simu-seed`, `--simu-eff-mod` and `--simu-embayesb` → `--rep`, `--hsq`, `--prevalence`, `--causal`, `--seed`, `--effect-model` and `--em-bayes-b`; `--simu-ouput-causal` → `--output-causal` (the legacy misspelling is not carried).
+Legacy mapping: `--simu-qt` → `simu qt`; `--simu-cc <cases> <controls>` → `simu cc <cases> <controls>`; `--simu-rep`, `--simu-hsq`, `--simu-k`, `--simu-causal-loci`, `--simu-seed`, `--simu-eff-mod` and `--simu-embayesb` → `--rep`, `--hsq`, `--prevalence`, `--causal`, `--seed`, `--effect-model` and `--em-bayes-b`; `--simu-ouput-causal` → `--output-causal` (the legacy misspelling is not carried); the six region and single-SNP filters keep their names.
 
 Tests: `cli.simulation_cli`, `cli.typed_simu.artifacts`, `cli.typed_simu.errors`. Oracles: `workflow.simu_qt`, `workflow.simu_cc`, `workflow.simu_emb`, `error.simu_seed`.
 
@@ -592,8 +601,9 @@ Tests: `cli.simulation_cli`, `cli.typed_simu.artifacts`, `cli.typed_simu.errors`
 An independent bypass, not a REML slice: the command consumes individual BLUP files written by any run (the REML `.indi.blp` files or user-supplied ones). The positional must exist (`indi_blup_file_`); the input is exactly one PLINK or dosage source. The shared filters apply, with `--autosome-num` in `[1, 100]` (default 22), `--maf` in `[0, 0.5]` (default 0), `--max-maf` in `(0, 0.5]` (default 0, off) and `--imput-rsq` in `[0, 1]` (default 0, dosage only).
 
 - The runner uses the shared PLINK or two-file MACH, gzip MACH or BEAGLE loader, loads the BLUP file through `GenotypeData::read_indi_blup` in the legacy order and calls `SNPBLUPWorkflow` with `Operation::HardCalls` for PLINK input or `Operation::Dosage` for a dosage source. It runs no fitting and no format conversion.
+- The shared single-SNP and region filters are registered; the four region windows are usage errors with a dosage source, while `--extract-snp`/`--exclude-snp` stay available.
 - `--chr`/`--autosome` with a dosage input and `--imput-rsq`/`--update-imput-rsq` without one are usage errors. `--update-sex` stays available on both input kinds.
-- Legacy mapping: `--blup-snp <indi-blup-file>` → `blup-snp <indi-blup-file>`; REML and HE flags are unknown options on the command.
+- Legacy mapping: `--blup-snp <indi-blup-file>` → `blup-snp <indi-blup-file>`; `--extract-snp`, `--exclude-snp`, `--extract-region-snp`, `--exclude-region-snp`, `--extract-region-bp` and `--exclude-region-bp` keep their names; REML and HE flags are unknown options on the command.
 
 Artifact: `<out>.snp.blp`, byte-identical to the reference at the same thread count. The log reaches the SNPBLUP workflow messages and carries no legacy `Accepted options:` echo.
 

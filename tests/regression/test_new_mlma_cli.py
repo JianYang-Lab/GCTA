@@ -325,6 +325,23 @@ def check_artifacts(gcta, work):
         ],
     )
 
+    # The shared region and single-SNP filters run through the same marker
+    # selection on both entries; the association artifact is byte-compared.
+    check_pair(
+        gcta,
+        work,
+        "model_extract_snp",
+        ["--bfile", prefix, "--grm", full, "--pheno", pheno, "--extract-snp", "rs1", "--mlma"],
+        ["--bfile", prefix, "--grm", full, "--pheno", pheno, "--extract-snp", "rs1"],
+    )
+    check_pair(
+        gcta,
+        work,
+        "model_exclude_region_bp",
+        ["--bfile", prefix, "--grm", full, "--pheno", pheno, "--exclude-region-bp", 1, 1000, 10, "--mlma"],
+        ["--bfile", prefix, "--grm", full, "--pheno", pheno, "--exclude-region-bp", 1, 1000, 10],
+    )
+
     # The loco action: the leave-one-chromosome-out artifacts.
     check_pair(
         gcta,
@@ -335,6 +352,17 @@ def check_artifacts(gcta, work):
         suffix=".loco.mlma",
         threads=4,
         action="loco",
+        timeout=300,
+    )
+    check_pair(
+        gcta,
+        work,
+        "loco_region",
+        ["--bfile", prefix, "--pheno", pheno, "--exclude-snp", "rs1", "--mlma-loco"],
+        ["--bfile", prefix, "--pheno", pheno, "--exclude-snp", "rs1"],
+        suffix=".loco.mlma",
+        action="loco",
+        threads=4,
         timeout=300,
     )
     check_pair(
@@ -410,6 +438,73 @@ def check_errors(gcta, work):
     assert Path(f"{dosage_out}.log").exists(), "dosage MLMA runtime error did not create a log"
     dosage_console = (work / "dosage_rejected.console").read_text(encoding="utf-8")
     assert "hard-call genotypes" in dosage_console, dosage_console
+    # The region windows belong to the PLINK marker table; the dosage branch
+    # keeps only the single-SNP pair, so the region spellings exit 2 pre-log.
+    expect_error(
+        "region_dosage_snp",
+        [
+            "model",
+            "--dosage-mach",
+            dose,
+            info,
+            "--pheno",
+            pheno,
+            "--out",
+            "region_dosage_snp",
+            "--extract-region-snp",
+            "rs0",
+            10,
+        ],
+    )
+    expect_error(
+        "region_dosage_bp",
+        [
+            "model",
+            "--dosage-mach",
+            dose,
+            info,
+            "--pheno",
+            pheno,
+            "--out",
+            "region_dosage_bp",
+            "--exclude-region-bp",
+            1,
+            100,
+            10,
+        ],
+    )
+    expect_error(
+        "region_extract_conflict",
+        [
+            "model",
+            "--bfile",
+            prefix,
+            "--pheno",
+            pheno,
+            "--out",
+            "region_extract_conflict",
+            "--extract-snp",
+            "rs1",
+            "--extract-region-snp",
+            "rs1",
+            2,
+        ],
+    )
+    expect_error(
+        "region_window_high",
+        [
+            "model",
+            "--bfile",
+            prefix,
+            "--pheno",
+            pheno,
+            "--out",
+            "region_window_high",
+            "--extract-region-snp",
+            "rs1",
+            100001,
+        ],
+    )
     expect_error("missing_out", ["model", "--bfile", prefix, "--pheno", pheno])
     expect_error("missing_pheno", ["model", "--bfile", prefix, "--out", "missing_pheno"])
     expect_error("missing_bfile", ["model", "--pheno", pheno, "--out", "missing_bfile"])
@@ -563,6 +658,11 @@ def check_errors(gcta, work):
         "runtime_disjoint_samples",
         ["--bfile", prefix, "--grm", full, "--pheno", disjoint, "--out", "runtime_disjoint_samples"],
         "no individual is in common among the input files.",
+    )
+    expect_runtime_error(
+        "runtime_unknown_snp",
+        ["--bfile", prefix, "--grm", full, "--pheno", pheno, "--extract-snp", "rs9999", "--out", "runtime_unknown_snp"],
+        "cannot find the SNP",
     )
 
     single_prefix = Path(work) / "input" / "single_chrom"

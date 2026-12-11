@@ -10,10 +10,12 @@
 namespace cli {
 namespace {
 
-void add_shared_options(CLI::App& app, PopulationCommand& command, bool genotype_input = true) {
+void add_shared_options(CLI::App& app, PopulationCommand& command, RegionFilterValues& region_values,
+                        bool genotype_input = true) {
     add_out_option(app, command.runtime_);
     if (genotype_input) {
         add_genotype_input_options(app, command.input_);
+        add_region_filter_options(app, command.region_, region_values);
     }
     add_threads_option(app, command.runtime_);
 }
@@ -24,6 +26,7 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
     PopulationParseResult result;
     PopulationCommand& command = result.command_;
     DosageOptionValues dosage_values;
+    RegionFilterValues region_values;
     const std::string family = argc > 0 ? argv[0] : "";
     if (family != "paa" && family != "ibc" && family != "fst" && family != "pc" &&
         family != "gwas-adj-pc") {
@@ -40,17 +43,18 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
         app.add_option("ancestral-file", command.ancestral_allele_file_, "File of ancestral alleles")
             ->required()
             ->check(CLI::ExistingFile);
-        add_shared_options(app, command);
+        add_shared_options(app, command, region_values);
     } else if (family == "ibc") {
         command.action_ = PopulationAction::Ibc;
-        add_shared_options(app, command);
+        add_shared_options(app, command, region_values);
         app.add_flag("--all", command.include_all_, "Report all three inbreeding-coefficient estimators");
     } else if (family == "fst") {
         command.action_ = PopulationAction::Fst;
-        add_shared_options(app, command, false);
+        add_shared_options(app, command, region_values, false);
         // The raw --fst dispatch accepted the dosage sources through the
         // shared data slice; paa/ibc did not.
         add_dosage_input_options(app, command.input_, command.dosage_, dosage_values);
+        add_region_filter_options(app, command.region_, region_values);
         app.add_option("--subpopulation-file,--sub-popu", command.subpopulation_file_,
                        "File of FID, IID and subpopulation labels")
             ->required()
@@ -61,21 +65,21 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
         app.add_option("list-file", command.list_file_, "List of target and PC-loading summary files")
             ->required()
             ->check(CLI::ExistingFile);
-        add_shared_options(app, command);
+        add_shared_options(app, command, region_values);
         app.add_option("--window-kb", command.window_kb_, "Window size in Kb")
             ->check(CLI::Range(0, std::numeric_limits<int>::max()));
     } else {
         app.require_subcommand(1);
         load = app.add_subcommand("load", "Calculate SNP loadings from principal components");
         load->add_option("pc-file", command.pc_file_, "Prefix of .eigenval and .eigenvec files")->required();
-        add_shared_options(*load, command);
+        add_shared_options(*load, command, region_values);
 
         project = app.add_subcommand("project", "Project samples using a PC-loading file");
         project->add_option("project-file", command.project_file_, "Prefix of the .pcl loading file")->required();
         project->add_option("pc-count", command.project_n_, "Number of principal components to output")
             ->required()
             ->check(CLI::Range(1, 1000));
-        add_shared_options(*project, command);
+        add_shared_options(*project, command, region_values);
     }
 
     if (!parse_app_with_help(app, argc, argv, {load, project}, result.exit_code_,
@@ -95,14 +99,26 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
         command.action_ = used == load ? PopulationAction::PcLoad : PopulationAction::PcProject;
     }
 
-    const std::string error = validate_maf_options(*used, command.input_);
+    resolve_dosage_input(dosage_values, command.dosage_);
+    std::string error = resolve_region_filters(*used, region_values, command.region_);
+    if (error.empty() && !command.dosage_.dose_file_.empty()) {
+        // The dosage reader applies the single-SNP pair only; the region
+        // windows belong to the PLINK marker table.
+        for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp",
+                                        "--extract-region-bp", "--exclude-region-bp"}) {
+            if (given_count(*used, flag) > 0) {
+                error = flag + " is not valid with dosage input";
+                break;
+            }
+        }
+    }
+    if (error.empty()) error = validate_maf_options(*used, command.input_);
     if (!error.empty()) {
         result.exit_code_ = 2;
         result.error_message_ = error;
         return result;
     }
 
-    resolve_dosage_input(dosage_values, command.dosage_);
     result.should_run_ = true;
     return result;
 }

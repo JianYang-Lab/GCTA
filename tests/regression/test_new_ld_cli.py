@@ -194,6 +194,56 @@ def check_artifacts(gcta, work):
         ["blocks", target, *bfile, *new_window, "--include-q"],
         BLOCK_ARTIFACTS,
     )
+    # The shared region filters: every six-action LD workflow row accepts
+    # them, and the primary artifact stays byte-identical to the legacy run.
+    check_pair(
+        gcta,
+        work,
+        "blocks_region",
+        [*bfile, "--ld", target, *legacy_window, "--exclude-snp", "rs0"],
+        ["blocks", target, *bfile, *new_window, "--exclude-snp", "rs0"],
+        BLOCK_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "prune_region",
+        [*bfile, "--ld-pruning", 0.5, *legacy_window, "--exclude-snp", "rs0"],
+        ["prune", 0.5, *bfile, *new_window, "--exclude-snp", "rs0"],
+        PRUNE_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "score_region",
+        [*bfile, "--ld-score", *legacy_window, "--exclude-snp", "rs0"],
+        ["score", *bfile, *new_window, "--exclude-snp", "rs0"],
+        SCORE_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "multi_region",
+        [*bfile, "--ld-score-multi", sets, *legacy_window, "--exclude-snp", "rs0"],
+        ["score-multi", sets, *bfile, *new_window, "--exclude-snp", "rs0"],
+        MULTI_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "region_region",
+        [*region_bfile, "--ld-score-region", *legacy_window, "--exclude-snp", "rs0"],
+        ["score-region", *region_bfile, *new_window, "--exclude-snp", "rs0"],
+        SCORE_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "max_rsq_region",
+        ("--bfile", max_prefix, "--ld-max-rsq", *legacy_window, "--exclude-snp", "rs0"),
+        ["max-rsq", "--bfile", max_prefix, *new_window, "--exclude-snp", "rs0"],
+        MAX_ARTIFACTS,
+    )
     check_pair(
         gcta,
         work,
@@ -574,6 +624,93 @@ def check_errors(gcta, work):
         "dosage_autosome",
         ["score", "--dosage-mach", dose, info, "--autosome", "--out", "dosage_autosome", "--threads", 1],
     )
+    # The four region windows are inactive for dosage data; the single-SNP
+    # pair stays available there. matrix never registers the slice, and
+    # --score-file reads no genotypes.
+    expect_error(
+        "region_dosage_snp",
+        [
+            "score",
+            "--dosage-mach",
+            dose,
+            info,
+            "--out",
+            "region_dosage_snp",
+            "--extract-region-snp",
+            "rs1",
+            10,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "region_dosage_bp",
+        [
+            "prune",
+            0.5,
+            "--dosage-mach",
+            dose,
+            info,
+            "--out",
+            "region_dosage_bp",
+            "--exclude-region-bp",
+            1,
+            100,
+            10,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "region_extract_conflict",
+        [
+            "score",
+            "--bfile",
+            prefix,
+            "--out",
+            "region_extract_conflict",
+            "--extract-snp",
+            "rs1",
+            "--extract-region-snp",
+            "rs1",
+            2,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "region_window_high",
+        [
+            "score",
+            "--bfile",
+            prefix,
+            "--out",
+            "region_window_high",
+            "--extract-region-snp",
+            "rs1",
+            100001,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "matrix_region_rejected",
+        ["matrix", "--bfile", prefix, "--out", "matrix_region_rejected", "--extract-snp", "rs1", "--threads", 1],
+    )
+    expect_error(
+        "score_file_region_rejected",
+        [
+            "score-region",
+            "--score-file",
+            score_file,
+            "--out",
+            "score_file_region_rejected",
+            "--exclude-snp",
+            "rs1",
+            "--threads",
+            1,
+        ],
+    )
     expect_error(
         "score_file_with_bfile",
         [
@@ -689,6 +826,18 @@ def check_errors(gcta, work):
     assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
     console = (work / "runtime_no_snp.console").read_text(encoding="utf-8")
     assert "no SNP is retained for analysis" in console, console
+
+    runtime_out = Path(work) / "runtime_unknown_snp"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_unknown_snp",
+        [*ld, "score", "--bfile", prefix, "--extract-snp", "rs9999", "--out", "runtime_unknown_snp", "--threads", 1],
+    )
+    assert code == 1, f"unknown SNP: expected runtime exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "unknown SNP did not create the log"
+    console = (work / "runtime_unknown_snp.console").read_text(encoding="utf-8")
+    assert "cannot find the SNP" in console, console
 
     runtime_out = Path(work) / "runtime_small_region"
     code = run_next(

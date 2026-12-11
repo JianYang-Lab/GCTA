@@ -29,6 +29,7 @@ struct GrmCommand {
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
     DosageInputOptions dosage_;
+    RegionFilterOptions region_;
     GrmInputOptions grm_;
 
     // GRM build slice, mirroring GRMConstructionWorkflow::Options.

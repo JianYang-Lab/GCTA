@@ -258,6 +258,32 @@ def check_artifacts(gcta, work, reference=None):
         [*next_base, "--hsq", 0.5, "--extract", extract, "--maf", 0.05, "--autosome-num", 2],
         threads=1,
     )
+    pair(
+        "region_qt",
+        [*legacy_base, "--simu-qt", "--simu-hsq", 0.5, "--exclude-snp", "rs0"],
+        [*next_base, "--hsq", 0.5, "--exclude-snp", "rs0"],
+        threads=1,
+    )
+    pair(
+        "region_cc",
+        [
+            "--bfile",
+            prefix,
+            "--simu-cc",
+            20,
+            20,
+            "--simu-hsq",
+            0.5,
+            "--simu-causal-loci",
+            qtl,
+            "--simu-seed",
+            SEED,
+            "--exclude-snp",
+            "rs0",
+        ],
+        ["cc", 20, 20, "--bfile", prefix, "--causal", qtl, "--hsq", 0.5, "--seed", SEED, "--exclude-snp", "rs0"],
+        threads=1,
+    )
 
     random_outputs = [
         run_gcta(
@@ -411,6 +437,52 @@ def check_errors(gcta, work):
         "threads_zero",
         [*qt_source, "--out", "threads_zero", "--threads", 0],
     )
+    # The four region windows are inactive for dosage data; the single-SNP
+    # pair stays available there. All usage errors exit 2 before the log.
+    dose, info = write_dosage_fixture(Path(work) / "input" / "dosage_errors", "mach")
+    expect_error(
+        "region_dosage_snp",
+        [
+            "qt",
+            "--dosage-mach",
+            dose,
+            info,
+            "--causal",
+            qtl,
+            "--out",
+            "region_dosage_snp",
+            "--extract-region-snp",
+            "rs0",
+            10,
+        ],
+    )
+    expect_error(
+        "region_dosage_bp",
+        [
+            "cc",
+            20,
+            20,
+            "--dosage-mach",
+            dose,
+            info,
+            "--causal",
+            qtl,
+            "--out",
+            "region_dosage_bp",
+            "--exclude-region-bp",
+            1,
+            100,
+            10,
+        ],
+    )
+    expect_error(
+        "region_extract_conflict",
+        [*qt_source, "--out", "region_extract_conflict", "--extract-snp", "rs1", "--extract-region-snp", "rs1", 2],
+    )
+    expect_error(
+        "region_window_zero",
+        [*qt_source, "--out", "region_window_zero", "--extract-region-snp", "rs1", 0],
+    )
 
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     runtime_out = Path(work) / "runtime_duplicate_causal"
@@ -435,6 +507,31 @@ def check_errors(gcta, work):
     assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
     console = (work / "runtime_duplicate_causal.console").read_text(encoding="utf-8")
     assert "there are duplicated SNP IDs." in console, console
+
+    runtime_out = Path(work) / "runtime_unknown_snp"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_unknown_snp",
+        [
+            *simu,
+            "qt",
+            "--bfile",
+            prefix,
+            "--causal",
+            qtl,
+            "--extract-snp",
+            "rs9999",
+            "--out",
+            "runtime_unknown_snp",
+            "--threads",
+            1,
+        ],
+    )
+    assert code == 1, f"unknown SNP: expected runtime exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "unknown SNP did not create the log"
+    console = (work / "runtime_unknown_snp.console").read_text(encoding="utf-8")
+    assert "cannot find the SNP" in console, console
 
     print("Passed typed simu error matrix")
 

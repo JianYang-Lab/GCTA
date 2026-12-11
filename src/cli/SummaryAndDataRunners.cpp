@@ -99,6 +99,7 @@ int cli::run_next_simu(int argc, char* argv[]) {
 void run_simulation_command(const cli::SimulationCommand& command) {
     cli::SharedLoaderOptions loader;
     apply_next_input(command.input_, command.runtime_, loader);
+    apply_next_regions(command.region_, loader);
     GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);
     apply_next_autosome(loader);
     if (!command.dosage_.dose_file_.empty()) {

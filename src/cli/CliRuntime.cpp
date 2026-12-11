@@ -118,7 +118,7 @@ void configure_reference_input(const GenotypeInputOptions& input, double maf, do
     Geno::configure_input(geno_input);
 }
 
-void apply_next_regions(const DataRegionOptions& region, SharedLoaderOptions& data) {
+void apply_next_regions(const RegionFilterOptions& region, SharedLoaderOptions& data) {
     data.extract_snp_name_ = region.extract_snp_;
     data.exclude_snp_name_ = region.exclude_snp_;
     data.extract_region_chr_ = region.extract_region_chr_;
@@ -137,7 +137,7 @@ void apply_next_regions(const DataRegionOptions& region, SharedLoaderOptions& da
     if (region.exclude_region_kb_ > 0) data.extract_region_wind_ = region.exclude_region_kb_ * 1000;
 }
 
-bool has_legacy_region_filter(const DataRegionOptions& region) {
+bool has_legacy_region_filter(const RegionFilterOptions& region) {
     return !region.extract_snp_.empty() || !region.exclude_snp_.empty() ||
            !region.extract_region_snp_.empty() || !region.exclude_region_snp_.empty() ||
            region.extract_region_chr_ > 0 || region.exclude_region_chr_ > 0;

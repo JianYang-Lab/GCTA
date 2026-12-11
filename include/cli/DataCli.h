@@ -25,21 +25,6 @@ enum class DataRecodeMethod {
     Std,
 };
 
-struct DataRegionOptions {
-    std::string extract_snp_;
-    std::string exclude_snp_;
-    std::string extract_region_snp_;
-    std::string exclude_region_snp_;
-    int extract_region_snp_kb_ = 0;
-    int exclude_region_snp_kb_ = 0;
-    int extract_region_chr_ = 0;
-    int extract_region_bp_ = 0;
-    int extract_region_kb_ = 0;
-    int exclude_region_chr_ = 0;
-    int exclude_region_bp_ = 0;
-    int exclude_region_kb_ = 0;
-};
-
 // Standalone covariate diagnostic slice of `data test-covar`; independent of
 // the genotype/phenotype slices. The fields mirror Covar::Options one for one.
 struct DataTestCovarOptions {
@@ -62,7 +47,7 @@ struct DataCommand {
     PhenoCovarOptions pheno_;
     DataAction action_ = DataAction::MakeBed;
     DataRecodeMethod recode_method_ = DataRecodeMethod::Raw;
-    DataRegionOptions region_;
+    RegionFilterOptions region_;
     double geno_rate_ = 1.0;
     // Genotype calling and QC of the raw --dosage-call/--hard-call-thresh/
     // --info/--dc flags; the v2 genotype loop consumes them for BGEN reading

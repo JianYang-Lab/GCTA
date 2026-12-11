@@ -16,6 +16,7 @@ struct BlupSnpCommand {
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
     DosageInputOptions dosage_;
+    RegionFilterOptions region_;
 
     // BLUP slice, mirroring the legacy --blup-snp value.
     std::string indi_blup_file_; // <indi-blup-file> positional

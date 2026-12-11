@@ -65,6 +65,7 @@ int cli::run_next_cojo(int argc, char* argv[]) {
 void run_cojo_command(const cli::CojoCommand& command) {
     cli::SharedLoaderOptions loader;
     apply_next_input(command.input_, command.runtime_, loader);
+    apply_next_regions(command.region_, loader);
 
     // The parser validates every option value; the loader only needs the
     // autosome/chromosome interaction of the legacy validation.
@@ -139,6 +140,7 @@ void run_mlma_command(const cli::MlmaCommand& command) {
     // constructs the GRM from them when no GRM input is given.
     cli::SharedLoaderOptions loader;
     apply_next_input(command.input_, command.runtime_, loader);
+    apply_next_regions(command.region_, loader);
 
     // The parser validates every option value; the loader only needs the
     // autosome/chromosome interaction of the legacy validation.
@@ -400,6 +402,7 @@ int cli::run_next_bat(int argc, char* argv[]) {
 void run_bat_command(const cli::BatCommand& command) {
     cli::SharedLoaderOptions loader;
     apply_next_input(command.input_, command.runtime_, loader);
+    apply_next_regions(command.region_, loader);
     apply_next_autosome(loader);
 
     GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);

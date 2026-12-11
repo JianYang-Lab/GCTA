@@ -35,6 +35,7 @@ from test_bgen_coverage import (
     write_probability_bgen,
 )
 from test_bgen_coverage import write_x_fixture as write_bgen_x_fixture
+from test_dosage import write_fixture as write_dosage_fixture
 from test_grm_x import MARKERS as X_PGEN_MARKERS
 from test_grm_x import SEXES
 from test_grm_x import SEXES as X_PGEN_SEXES
@@ -118,6 +119,19 @@ def write_extract(work, marker_count):
     extract = Path(work) / "input" / "extracted.txt"
     extract.write_text("".join(f"rs{index}\n" for index in range(0, marker_count, 2)), encoding="utf-8")
     return extract
+
+
+def spread_marker_positions(prefix, step=10000):
+    """Space the synthetic BIM positions so a region window really selects markers."""
+    prefix = Path(prefix)
+    bim = prefix.with_suffix(".bim")
+    rows = []
+    for index, line in enumerate(bim.read_text(encoding="utf-8").splitlines()):
+        fields = line.split()
+        fields[3] = str(1000 + index * step)
+        rows.append("\t".join(fields))
+    bim.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return prefix
 
 
 def part_artifacts(total, index, dominance=False):
@@ -277,6 +291,27 @@ def check_artifacts(gcta, work, reference=None):
         standard,
     )
 
+    # The shared region and single-SNP filters: the spaced fixture makes the
+    # windows select a real marker subset, and every primary GRM artifact is
+    # compared byte for byte with the legacy raw invocation.
+    region_prefix = Path(work) / "input" / "region_positions"
+    write_plink(region_prefix, synthetic_markers())
+    spread_marker_positions(region_prefix)
+    for name, flag, values in (
+        ("region_extract_snp", "--extract-snp", ["rs1"]),
+        ("region_exclude_snp", "--exclude-snp", ["rs5"]),
+        ("region_extract_region_snp", "--extract-region-snp", ["rs5", 10]),
+        ("region_exclude_region_snp", "--exclude-region-snp", ["rs5", 10]),
+        ("region_extract_region_bp", "--extract-region-bp", [1, 41000, 10]),
+        ("region_exclude_region_bp", "--exclude-region-bp", [1, 41000, 10]),
+    ):
+        pair(
+            name,
+            ["--bfile", region_prefix, "--make-grm-v1", flag, *values],
+            ["--bfile", region_prefix, flag, *values],
+            standard,
+        )
+
     # The X-chromosome fixture needs complete sex information; both paths take
     # it from --update-sex before the bed data is read.
     x_work = Path(work) / "xchr"
@@ -365,6 +400,49 @@ def check_errors(gcta, work):
         ["build", "--bfile", prefix, "--out", "legacy_option_rejected", "--sub-popu", "x.txt", "--threads", 1],
     )
 
+    # The shared region filters are usage errors around their own rules and in
+    # the v2 mode/dosage branch that never read them, all before any log.
+    expect_error(
+        "region_extract_conflict",
+        [
+            "build",
+            "--bfile",
+            prefix,
+            "--out",
+            "region_extract_conflict",
+            "--extract-snp",
+            "rs1",
+            "--extract-region-snp",
+            "rs1",
+            "2",
+        ],
+    )
+    expect_error(
+        "region_window_zero",
+        ["build", "--bfile", prefix, "--out", "region_window_zero", "--extract-region-snp", "rs1", 0],
+    )
+    expect_error(
+        "region_chromosome_high",
+        ["build", "--bfile", prefix, "--out", "region_chromosome_high", "--exclude-region-bp", 101, 100, 2],
+    )
+    expect_error(
+        "region_v2_part",
+        ["build", "--bfile", prefix, "--out", "region_v2_part", "--part", 2, 1, "--extract-snp", "rs1"],
+    )
+    expect_error(
+        "region_v2_sparse",
+        ["build", "--bfile", prefix, "--out", "region_v2_sparse", "--sparse-cutoff", "--exclude-region-bp", 1, 100, 2],
+    )
+    dose, info = write_dosage_fixture(Path(work) / "input" / "dosage_errors", "mach")
+    expect_error(
+        "region_dosage_snp",
+        ["build", "--dosage-mach", dose, info, "--out", "region_dosage_snp", "--extract-region-snp", "rs0", 10],
+    )
+    expect_error(
+        "region_dosage_bp",
+        ["build", "--dosage-mach", dose, info, "--out", "region_dosage_bp", "--exclude-region-bp", 1, 100, 10],
+    )
+
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     runtime_out = Path(work) / "runtime_no_snp"
     code = run_next(
@@ -388,6 +466,29 @@ def check_errors(gcta, work):
     assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
     console = (work / "runtime_no_snp.console").read_text(encoding="utf-8")
     assert "no SNP is retained for analysis" in console, console
+
+    runtime_out = Path(work) / "runtime_unknown_snp"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_unknown_snp",
+        [
+            *grm,
+            "build",
+            "--bfile",
+            prefix,
+            "--extract-snp",
+            "rs9999",
+            "--out",
+            "runtime_unknown_snp",
+            "--threads",
+            1,
+        ],
+    )
+    assert code == 1, f"unknown SNP: expected runtime exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "unknown SNP did not create the log"
+    console = (work / "runtime_unknown_snp.console").read_text(encoding="utf-8")
+    assert "cannot find the SNP" in console, console
 
 
 def check_v2_artifacts(gcta, work, reference=None):

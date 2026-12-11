@@ -16,6 +16,7 @@ struct SimulationCommand {
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
     DosageInputOptions dosage_;
+    RegionFilterOptions region_;
     std::string causal_file_;
     int case_count_ = 0;
     int control_count_ = 0;

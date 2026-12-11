@@ -19,9 +19,10 @@ namespace {
 // input rule (--bfile xor --mbfile), the shared data-layer filters, the
 // summary-statistics frequency check and the thread override. ACAT does not
 // use any of these.
-void add_bat_shared_options(CLI::App& sub, BatCommand& command) {
+void add_bat_shared_options(CLI::App& sub, BatCommand& command, RegionFilterValues& region_values) {
     add_out_option(sub, command.runtime_);
     add_genotype_input_options(sub, command.input_);
+    add_region_filter_options(sub, command.region_, region_values);
     sub.add_option("--diff-freq", command.frequency_threshold_,
                    "Maximum allele-frequency difference between the summary data and the reference sample")
         ->check(CLI::Range(0.0, 1.0));
@@ -59,6 +60,7 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
     CLI::App* set = nullptr;
     CLI::App* segment = nullptr;
     std::vector<std::string> genomic_control;
+    RegionFilterValues region_values;
     if (acat) {
         // ACAT aggregates summary p-values only: it takes no genotype input,
         // no threads, and its --out is the exact output file name.
@@ -88,7 +90,7 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
         gene->add_option("gene-list", command.gene_annotation_file_, "File of chr, start, end and gene name")
             ->required()
             ->check(CLI::ExistingFile);
-        add_bat_shared_options(*gene, command);
+        add_bat_shared_options(*gene, command, region_values);
         gene->add_option("--window-kb", command.window_kb_, "LD window size in Kb")->check(CLI::Range(0, 1000));
         add_ld_cutoff_option(*gene, command);
         add_genomic_control_option(*gene, genomic_control);
@@ -106,7 +108,7 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
         set->add_option("set-list", command.snpset_file_, "File of named SNP sets ending with END")
             ->required()
             ->check(CLI::ExistingFile);
-        add_bat_shared_options(*set, command);
+        add_bat_shared_options(*set, command, region_values);
         add_ld_cutoff_option(*set, command);
         add_genomic_control_option(*set, genomic_control);
         set->add_flag("--write-snpset", command.write_snpset_, "Write the retained SNPs of every gene/set");
@@ -122,7 +124,7 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
                 ->required()
                 ->check(CLI::ExistingFile);
             segment->add_option("size", command.segment_size_kb_, "Segment size in Kb")->check(CLI::Range(10, 10000));
-            add_bat_shared_options(*segment, command);
+            add_bat_shared_options(*segment, command, region_values);
             add_ld_cutoff_option(*segment, command);
             add_genomic_control_option(*segment, genomic_control);
             segment->add_flag("--write-snpset", command.write_snpset_, "Write the retained SNPs of every gene/set");
@@ -153,6 +155,7 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
         // The shared filters default to "off"; only reject the NaN/Inf and
         // out-of-range spellings when the option is actually given.
         error = validate_maf_options(*used, command.input_);
+        if (error.empty()) error = resolve_region_filters(*used, region_values, command.region_);
         if (error.empty() && used->get_option("--ld-cutoff")->count() > 0 &&
             (!std::isfinite(command.ld_rsq_cutoff_) || command.ld_rsq_cutoff_ <= 0.01)) {
             error = "--ld-cutoff must be a finite value > 0.01";

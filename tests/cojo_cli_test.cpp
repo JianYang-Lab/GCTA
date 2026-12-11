@@ -353,6 +353,66 @@ std::vector<std::string> extend(std::vector<std::string> arguments,
     return arguments;
 }
 
+void check_region_filters(const TempFiles& files) {
+    const std::string summary = path_text(files.summary_);
+    const std::vector<std::string> select_base = {"cojo", "select", "--bfile", "data",
+                                                  "--summary-file", summary, "--out", "out"};
+    const cli::CojoParseResult plain = parse(select_base);
+    if (check(plain.should_run_, "region defaults: parse failed: " + plain.error_message_)) {
+        const cli::RegionFilterOptions& region = plain.command_.region_;
+        check(region.extract_snp_.empty() && region.exclude_snp_.empty() &&
+                  region.extract_region_snp_.empty() && region.exclude_region_snp_.empty(),
+              "region defaults: SNP names unset");
+        check(region.extract_region_snp_kb_ == 0 && region.exclude_region_snp_kb_ == 0 &&
+                  region.extract_region_chr_ == 0 && region.extract_region_bp_ == 0 &&
+                  region.extract_region_kb_ == 0 && region.exclude_region_chr_ == 0 &&
+                  region.exclude_region_bp_ == 0 && region.exclude_region_kb_ == 0,
+              "region defaults: windows unset");
+    }
+
+    // Every action shares the six legacy filters; the windows stay in kb and
+    // the shared loader converts them.
+    const std::vector<std::string> filters = {"--exclude-snp", "rs5", "--extract-region-snp", "rs9",
+                                              "50", "--exclude-region-bp", "2", "2000", "50"};
+    const std::vector<std::vector<std::string>> bases = {
+        select_base,
+        {"cojo", "joint", "--bfile", "data", "--summary-file", summary, "--out", "out"},
+        {"cojo", "cond", path_text(files.snplist_), "--bfile", "data", "--summary-file", summary, "--out", "out"},
+        {"cojo", "sblup", "0.05", "--bfile", "data", "--summary-file", summary, "--out", "out"},
+    };
+    for (const std::vector<std::string>& base : bases) {
+        const cli::CojoParseResult result = parse(extend(base, filters));
+        if (!check(result.should_run_, base[1] + ": region filters must parse: " + result.error_message_)) continue;
+        const cli::RegionFilterOptions& region = result.command_.region_;
+        check(region.exclude_snp_ == "rs5", base[1] + ": exclude-snp");
+        check(region.extract_region_snp_ == "rs9" && region.extract_region_snp_kb_ == 50,
+              base[1] + ": extract-region-snp name and window");
+        check(region.exclude_region_chr_ == 2 && region.exclude_region_bp_ == 2000 && region.exclude_region_kb_ == 50,
+              base[1] + ": exclude-region-bp fields");
+    }
+
+    // A single-SNP spelling and its region alternative are mutually exclusive,
+    // the windows are integers in [1, 100000] kb on one shared value, and the
+    // bp chromosome is in [1, 100].
+    expect_usage_error("extract snp with extract region snp",
+                       extend(select_base, {"--extract-snp", "rs1", "--extract-region-snp", "rs2", "50"}));
+    expect_usage_error("exclude snp with exclude region snp",
+                       extend(select_base, {"--exclude-snp", "rs1", "--exclude-region-snp", "rs2", "50"}));
+    expect_usage_error("region window zero", extend(select_base, {"--extract-region-bp", "1", "2000", "0"}));
+    expect_usage_error("region window above ceiling",
+                       extend(select_base, {"--exclude-region-bp", "1", "2000", "100001"}));
+    expect_usage_error("region window not an integer",
+                       extend(select_base, {"--extract-region-snp", "rs1", "x"}));
+    expect_usage_error("region chromosome zero", extend(select_base, {"--extract-region-bp", "0", "2000", "50"}));
+    expect_usage_error("region chromosome above ceiling",
+                       extend(select_base, {"--exclude-region-bp", "101", "2000", "50"}));
+    expect_usage_error("region windows differ",
+                       extend(select_base, {"--extract-region-snp", "rs1", "50", "--exclude-region-bp", "1", "2000", "60"}));
+    expect_usage_error("sblup region windows differ",
+                       {"cojo", "sblup", "0.05", "--bfile", "data", "--summary-file", summary, "--out", "out",
+                        "--extract-region-bp", "1", "2000", "50", "--exclude-region-bp", "1", "2000", "60"});
+}
+
 void check_usage_errors(const TempFiles& files) {
     const std::string summary = path_text(files.summary_);
     const std::vector<std::string> select_base = {"cojo", "select", "--bfile", "data",
@@ -475,6 +535,7 @@ int main() {
     check_select_explicit_mapping(files);
     check_method_and_flag_mapping(files);
     check_other_actions(files);
+    check_region_filters(files);
     check_genomic_control_forms(files);
     check_non_finite_rejections(files);
     check_usage_errors(files);

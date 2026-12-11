@@ -27,13 +27,15 @@ struct SelectCounters {
 
 // Options accepted by every action: the COJO summary file, the shared runtime
 // slice, the genotype input rule (--bfile xor --mbfile), the shared
-// data-layer filters and the summary-statistics frequency check.
-void add_shared_options(CLI::App& sub, CojoCommand& command) {
+// data-layer filters with the region filters and the summary-statistics
+// frequency check.
+void add_shared_options(CLI::App& sub, CojoCommand& command, RegionFilterValues& region_values) {
     sub.add_option("--summary-file", command.summary_file_, "Summary statistics file (.ma format)")
         ->required()
         ->check(CLI::ExistingFile);
     add_out_option(sub, command.runtime_);
     add_genotype_input_options(sub, command.input_);
+    add_region_filter_options(sub, command.region_, region_values);
     sub.add_option("--diff-freq", command.frequency_threshold_,
                    "Maximum allele-frequency difference between the summary data and the reference sample")
         ->check(CLI::Range(0.0, 1.0));
@@ -52,7 +54,8 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
     auto* select = app.add_subcommand("select", "Stepwise, forward or backward COJO model selection");
     std::string method = "stepwise";
     std::vector<std::string> select_genomic_control;
-    add_shared_options(*select, command);
+    RegionFilterValues region_values;
+    add_shared_options(*select, command, region_values);
     select->add_option("--method", method, "Selection algorithm: stepwise, forward or backward")
         ->check(CLI::IsMember({"stepwise", "forward", "backward"}));
     SelectCounters select_counters;
@@ -73,7 +76,7 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
 
     auto* joint = app.add_subcommand("joint", "Joint analysis of all SNPs in the summary file");
     std::vector<std::string> joint_genomic_control;
-    add_shared_options(*joint, command);
+    add_shared_options(*joint, command, region_values);
     joint->add_option("--collinearity", command.collinearity_, "Collinearity cutoff")
         ->check(CLI::Range(0.01, 0.99));
     joint->add_option("--window-kb", command.window_kb_, "LD window size in Kb")
@@ -82,7 +85,7 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
 
     auto* cond = app.add_subcommand("cond", "Single-SNP association conditional on a given SNP list");
     std::vector<std::string> cond_genomic_control;
-    add_shared_options(*cond, command);
+    add_shared_options(*cond, command, region_values);
     cond->add_option("snp-list", command.given_snplist_file_, "File of SNP names to condition on")
         ->required();
     cond->add_option("--collinearity", command.collinearity_, "Collinearity cutoff")
@@ -95,7 +98,7 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
     add_genomic_control_option(*cond, cond_genomic_control);
 
     auto* sblup = app.add_subcommand("sblup", "SBLUP effect estimation");
-    add_shared_options(*sblup, command);
+    add_shared_options(*sblup, command, region_values);
     sblup->add_option("lambda", command.sblup_lambda_, "SHRINKAGE parameter lambda")->required();
     sblup->add_option("--window-kb", command.window_kb_, "LD window size in Kb")
         ->check(CLI::Range(100, 100000));
@@ -146,6 +149,7 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
         error = "--collinearity must be a finite value in [0.01, 0.99]";
     }
     if (error.empty()) error = validate_maf_options(*used, command.input_);
+    if (error.empty()) error = resolve_region_filters(*used, region_values, command.region_);
     // The Range validator cannot see through NaN, so a given threshold is
     // re-checked for finiteness before the range is trusted.
     if (error.empty() && used->get_option("--diff-freq")->count() > 0 &&

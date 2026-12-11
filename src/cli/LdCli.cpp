@@ -17,13 +17,14 @@ namespace {
 
 // Registration of one `ld blocks` action: the snplist positional plus the
 // bfile-xor-mbfile input rule; dosage inputs are not accepted.
-CLI::App* add_blocks(CLI::App& app, LdCommand& command) {
+CLI::App* add_blocks(CLI::App& app, LdCommand& command, RegionFilterValues& region_values) {
     auto* blocks = app.add_subcommand("blocks", "Estimate LD block boundaries from an SNP list");
     add_out_option(*blocks, command.runtime_);
     blocks->add_option("snp-list", command.snplist_file_, "File of SNP names to partition into LD blocks")
         ->required()
         ->check(CLI::ExistingFile);
     add_genotype_input_options(*blocks, command.input_);
+    add_region_filter_options(*blocks, command.region_, region_values);
     add_autosome_num_option(*blocks, command.input_);
     add_threads_option(*blocks, command.runtime_);
     blocks->add_option("--window-kb", command.window_kb_, "LD window size in kb")
@@ -35,13 +36,15 @@ CLI::App* add_blocks(CLI::App& app, LdCommand& command) {
 
 // Registration of one `ld prune` action: the r^2 positional plus the dosage
 // capable input rule.
-CLI::App* add_prune(CLI::App& app, LdCommand& command, DosageOptionValues& values) {
+CLI::App* add_prune(CLI::App& app, LdCommand& command, DosageOptionValues& values,
+                    RegionFilterValues& region_values) {
     auto* prune = app.add_subcommand("prune", "Prune SNPs by pairwise LD r^2");
     add_out_option(*prune, command.runtime_);
     prune->add_option("rsq", command.prune_rsq_, "Pairwise r^2 cutoff in [0.0001, 0.9999]")
         ->required()
         ->check(CLI::Range(0.0001, 0.9999));
     add_dosage_input_options(*prune, command.input_, command.dosage_, values);
+    add_region_filter_options(*prune, command.region_, region_values);
     add_autosome_num_option(*prune, command.input_);
     add_threads_option(*prune, command.runtime_);
     prune->add_option("--window-kb", command.window_kb_, "LD window size in kb")
@@ -50,10 +53,12 @@ CLI::App* add_prune(CLI::App& app, LdCommand& command, DosageOptionValues& value
 }
 
 // Registration of one `ld score` action: per-SNP mean r^2 LD scores.
-CLI::App* add_score(CLI::App& app, LdCommand& command, DosageOptionValues& values) {
+CLI::App* add_score(CLI::App& app, LdCommand& command, DosageOptionValues& values,
+                    RegionFilterValues& region_values) {
     auto* score = app.add_subcommand("score", "Compute per-SNP LD scores (mean r^2)");
     add_out_option(*score, command.runtime_);
     add_dosage_input_options(*score, command.input_, command.dosage_, values);
+    add_region_filter_options(*score, command.region_, region_values);
     add_autosome_num_option(*score, command.input_);
     add_threads_option(*score, command.runtime_);
     score->add_option("--window-kb", command.window_kb_, "LD window size in kb")
@@ -67,13 +72,15 @@ CLI::App* add_score(CLI::App& app, LdCommand& command, DosageOptionValues& value
 
 // Registration of one `ld score-multi` action: multi-component LD scores over
 // the SNP sets listed in the set-list positional.
-CLI::App* add_score_multi(CLI::App& app, LdCommand& command, DosageOptionValues& values) {
+CLI::App* add_score_multi(CLI::App& app, LdCommand& command, DosageOptionValues& values,
+                          RegionFilterValues& region_values) {
     auto* score_multi = app.add_subcommand("score-multi", "Compute multi-set LD scores over SNP sets");
     add_out_option(*score_multi, command.runtime_);
     score_multi->add_option("set-list", command.set_list_file_, "File of per-set SNP list filenames")
         ->required()
         ->check(CLI::ExistingFile);
     add_dosage_input_options(*score_multi, command.input_, command.dosage_, values);
+    add_region_filter_options(*score_multi, command.region_, region_values);
     add_autosome_num_option(*score_multi, command.input_);
     add_threads_option(*score_multi, command.runtime_);
     score_multi->add_option("--window-kb", command.window_kb_, "LD window size in kb")
@@ -88,7 +95,8 @@ CLI::App* add_score_multi(CLI::App& app, LdCommand& command, DosageOptionValues&
 // Registration of one `ld score-region` action: regional LD scores over fixed
 // size segments. The optional size positional defaults to 200 kb; the input is
 // exactly one of --bfile, --mbfile or --score-file, never a dosage input.
-CLI::App* add_score_region(CLI::App& app, LdCommand& command) {
+CLI::App* add_score_region(CLI::App& app, LdCommand& command,
+                           RegionFilterValues& region_values) {
     auto* score_region = app.add_subcommand("score-region", "Compute regional LD scores over fixed-size segments");
     add_out_option(*score_region, command.runtime_);
     score_region->add_option("size", command.segment_kb_, "Segment size in kb, at least 10")
@@ -102,6 +110,7 @@ CLI::App* add_score_region(CLI::App& app, LdCommand& command) {
         ->check(CLI::ExistingFile);
     source->require_option(1);
     add_genotype_filter_options(*score_region, command.input_);
+    add_region_filter_options(*score_region, command.region_, region_values);
     add_autosome_num_option(*score_region, command.input_);
     add_threads_option(*score_region, command.runtime_);
     score_region->add_option("--window-kb", command.window_kb_, "LD window size in kb")
@@ -114,10 +123,12 @@ CLI::App* add_score_region(CLI::App& app, LdCommand& command) {
 }
 
 // Registration of one `ld max-rsq` action: maximum pairwise LD r^2 per SNP.
-CLI::App* add_max_rsq(CLI::App& app, LdCommand& command, DosageOptionValues& values) {
+CLI::App* add_max_rsq(CLI::App& app, LdCommand& command, DosageOptionValues& values,
+                      RegionFilterValues& region_values) {
     auto* max_rsq = app.add_subcommand("max-rsq", "Compute the maximum pairwise LD r^2 of each SNP");
     add_out_option(*max_rsq, command.runtime_);
     add_dosage_input_options(*max_rsq, command.input_, command.dosage_, values);
+    add_region_filter_options(*max_rsq, command.region_, region_values);
     add_autosome_num_option(*max_rsq, command.input_);
     add_threads_option(*max_rsq, command.runtime_);
     max_rsq->add_option("--window-kb", command.window_kb_, "LD window size in kb")
@@ -189,7 +200,9 @@ std::string score_file_error(const CLI::App& used) {
     if (given_count(used, "--score-file") == 0) return "";
     for (const std::string name : {"--window-kb", "--rsq-cutoff", "--adjust", "--keep", "--remove",
                                    "--extract", "--exclude", "--chr", "--autosome", "--autosome-num", "--maf",
-                                   "--max-maf", "--update-ref-allele", "--update-freq"}) {
+                                   "--max-maf", "--update-ref-allele", "--update-freq", "--extract-snp",
+                                   "--exclude-snp", "--extract-region-snp", "--exclude-region-snp",
+                                   "--extract-region-bp", "--exclude-region-bp"}) {
         if (given_count(used, name) > 0) {
             return name + " is not valid with --score-file: the per-SNP LD score input "
                           "replaces the genotype data";
@@ -219,12 +232,13 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     app.require_subcommand(1);
 
     DosageOptionValues values;
-    auto* blocks = add_blocks(app, command);
-    auto* prune = add_prune(app, command, values);
-    auto* score = add_score(app, command, values);
-    auto* score_multi = add_score_multi(app, command, values);
-    auto* score_region = add_score_region(app, command);
-    auto* max_rsq = add_max_rsq(app, command, values);
+    RegionFilterValues region_values;
+    auto* blocks = add_blocks(app, command, region_values);
+    auto* prune = add_prune(app, command, values, region_values);
+    auto* score = add_score(app, command, values, region_values);
+    auto* score_multi = add_score_multi(app, command, values, region_values);
+    auto* score_region = add_score_region(app, command, region_values);
+    auto* max_rsq = add_max_rsq(app, command, values, region_values);
     auto* matrix = add_matrix(app, command);
 
     if (!parse_app_with_help(app, argc, argv, {blocks, prune, score, score_multi, score_region, max_rsq, matrix},
@@ -243,7 +257,19 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     }
 
     resolve_dosage_input(values, command.dosage_);
-    std::string error = float_error(*used, command);
+    std::string error = resolve_region_filters(*used, region_values, command.region_);
+    if (error.empty() && !command.dosage_.dose_file_.empty()) {
+        // The dosage reader applies the single-SNP pair only; the region
+        // windows belong to the PLINK marker table.
+        for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp",
+                                        "--extract-region-bp", "--exclude-region-bp"}) {
+            if (given_count(*used, flag) > 0) {
+                error = flag + " is not valid with dosage input";
+                break;
+            }
+        }
+    }
+    if (error.empty()) error = float_error(*used, command);
     if (error.empty()) error = validate_dosage_filters(*used, values);
     if (error.empty()) error = score_file_error(*used);
     if (error.empty() && used == matrix && given_count(*used, "--gpu-id") > 0 && command.device_ != "cuda") {

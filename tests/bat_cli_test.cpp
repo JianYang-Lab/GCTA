@@ -503,6 +503,60 @@ void check_usage_errors(const TempFiles& files) {
     check(size_ceiling.should_run_, "segment size 10000 must be accepted: " + size_ceiling.error_message_);
 }
 
+void check_region_filters(const TempFiles& files) {
+    const std::string summary = path_text(files.summary_);
+    const std::string genes = path_text(files.genes_);
+    const std::string sets = path_text(files.sets_);
+    const std::vector<std::string> filters = {"--extract-snp", "rs5", "--exclude-region-snp", "rs2",
+                                              "50", "--extract-region-bp", "3", "4000", "50"};
+    // The five fastbat/mbat actions share the six legacy filters; the windows
+    // stay in kb and the shared loader converts them.
+    const std::vector<std::vector<std::string>> bases = {
+        {"fastbat", "gene", summary, genes, "--bfile", "data", "--out", "out"},
+        {"fastbat", "set", summary, sets, "--bfile", "data", "--out", "out"},
+        {"fastbat", "segment", summary, "--bfile", "data", "--out", "out"},
+        {"mbat", "gene", summary, genes, "--bfile", "data", "--out", "out"},
+        {"mbat", "set", summary, sets, "--bfile", "data", "--out", "out"},
+    };
+    for (const std::vector<std::string>& base : bases) {
+        const std::string label = base[0] + " " + base[1];
+        const cli::BatParseResult plain = parse(base);
+        check(plain.should_run_ && plain.command_.region_.extract_snp_.empty() &&
+                  plain.command_.region_.extract_region_kb_ == 0 && plain.command_.region_.exclude_region_bp_ == 0,
+              label + ": region defaults unset: " + plain.error_message_);
+        const cli::BatParseResult result = parse(extend(base, filters));
+        if (!check(result.should_run_, label + ": region filters must parse: " + result.error_message_)) continue;
+        const cli::RegionFilterOptions& region = result.command_.region_;
+        check(region.extract_snp_ == "rs5", label + ": extract-snp");
+        check(region.exclude_region_snp_ == "rs2" && region.exclude_region_snp_kb_ == 50,
+              label + ": exclude-region-snp name and window");
+        check(region.extract_region_chr_ == 3 && region.extract_region_bp_ == 4000 && region.extract_region_kb_ == 50,
+              label + ": extract-region-bp fields");
+    }
+
+    // A single-SNP spelling and its region alternative are mutually exclusive,
+    // the windows are integers in [1, 100000] kb on one shared value, and the
+    // bp chromosome is in [1, 100].
+    const std::vector<std::string> gene = bases[0];
+    expect_usage_error("extract snp with extract region snp",
+                       extend(gene, {"--extract-snp", "rs1", "--extract-region-snp", "rs2", "50"}));
+    expect_usage_error("exclude snp with exclude region snp",
+                       extend(gene, {"--exclude-snp", "rs1", "--exclude-region-snp", "rs2", "50"}));
+    expect_usage_error("region window zero", extend(gene, {"--extract-region-bp", "1", "2000", "0"}));
+    expect_usage_error("region window above ceiling",
+                       extend(gene, {"--exclude-region-bp", "1", "2000", "100001"}));
+    expect_usage_error("region window not an integer", extend(gene, {"--extract-region-snp", "rs1", "x"}));
+    expect_usage_error("region chromosome zero", extend(gene, {"--extract-region-bp", "0", "2000", "50"}));
+    expect_usage_error("region chromosome above ceiling",
+                       extend(gene, {"--exclude-region-bp", "101", "2000", "50"}));
+    expect_usage_error("region windows differ",
+                       extend(gene, {"--extract-region-snp", "rs1", "50", "--exclude-region-bp", "1", "2000", "60"}));
+    // ACAT reads summary p-values only and takes none of the filters.
+    expect_usage_error("acat rejects extract snp",
+                       {"acat", "--gene-list", path_text(files.acat_genes_), "--snp-list",
+                        path_text(files.acat_snps_), "--out", "result.csv", "--extract-snp", "rs1"});
+}
+
 void check_family_dispatch() {
     // argv[0] selects the family tree; an unknown family is a usage error.
     const cli::BatParseResult unknown = parse({"fastbatt", "gene", "summary", "genes"});
@@ -553,6 +607,7 @@ int main() {
     check_genomic_control_forms(files);
     check_non_finite_rejections(files);
     check_usage_errors(files);
+    check_region_filters(files);
     check_family_dispatch();
     check_help(files);
 

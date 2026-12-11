@@ -177,6 +177,60 @@ void check_non_finite(const TempFiles& files) {
                        extend(qt_base(files), {"--maf", "0.4", "--max-maf", "0.2"}));
 }
 
+void check_region_filters(const TempFiles& files) {
+    const cli::SimulationParseResult qt = parse(extend(
+        qt_base(files),
+        {"--extract-snp", "rs1", "--exclude-region-snp", "rs2", "25", "--extract-region-bp", "2",
+         "1000", "25", "--exclude-region-bp", "3", "2000", "25"}));
+    if (check(qt.should_run_, "regions qt: " + qt.error_message_)) {
+        const cli::RegionFilterOptions& region = qt.command_.region_;
+        check(region.extract_snp_ == "rs1", "regions qt: extract-snp");
+        check(region.exclude_region_snp_ == "rs2" && region.exclude_region_snp_kb_ == 25,
+              "regions qt: exclude-region-snp keeps kb");
+        check(region.extract_region_chr_ == 2 && region.extract_region_bp_ == 1000 &&
+                  region.extract_region_kb_ == 25,
+              "regions qt: extract-region-bp keeps bp and kb");
+        check(region.exclude_region_chr_ == 3 && region.exclude_region_bp_ == 2000 &&
+                  region.exclude_region_kb_ == 25,
+              "regions qt: exclude-region-bp keeps bp and kb");
+    }
+    const cli::SimulationParseResult cc =
+        parse(extend(cc_base(files), {"--exclude-snp", "rs2", "--extract-region-snp", "rs1", "50"}));
+    check(cc.should_run_ && cc.command_.region_.exclude_snp_ == "rs2" &&
+              cc.command_.region_.extract_region_snp_ == "rs1" &&
+              cc.command_.region_.extract_region_snp_kb_ == 50,
+          "regions cc: the shared filters parse: " + cc.error_message_);
+
+    expect_usage_error("regions extract conflict",
+                       extend(qt_base(files), {"--extract-snp", "rs1", "--extract-region-snp", "rs1", "2"}));
+    expect_usage_error("regions exclude conflict",
+                       extend(qt_base(files), {"--exclude-snp", "rs1", "--exclude-region-snp", "rs1", "2"}));
+    expect_usage_error("regions window zero", extend(qt_base(files), {"--extract-region-snp", "rs1", "0"}));
+    expect_usage_error("regions window high", extend(qt_base(files), {"--extract-region-snp", "rs1", "100001"}));
+    expect_usage_error("regions window not integer",
+                       extend(qt_base(files), {"--extract-region-snp", "rs1", "abc"}));
+    expect_usage_error("regions chromosome zero",
+                       extend(qt_base(files), {"--extract-region-bp", "0", "100", "2"}));
+    expect_usage_error("regions chromosome high",
+                       extend(cc_base(files), {"--exclude-region-bp", "101", "100", "2"}));
+    expect_usage_error("regions window mismatch",
+                       extend(qt_base(files), {"--extract-region-snp", "rs1", "2",
+                                               "--exclude-region-bp", "1", "100", "3"}));
+
+    const std::vector<std::string> dosage_base = {
+        "simu", "qt", "--dosage-mach", files.dose_.string(), files.info_.string(),
+        "--causal", files.causal_.string(), "--out", "out"};
+    for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp"}) {
+        expect_usage_error("regions dosage " + flag, extend(dosage_base, {flag, "rs1", "2"}));
+    }
+    for (const std::string& flag : {"--extract-region-bp", "--exclude-region-bp"}) {
+        expect_usage_error("regions dosage " + flag, extend(dosage_base, {flag, "1", "100", "2"}));
+    }
+    const cli::SimulationParseResult dosage_snp = parse(extend(dosage_base, {"--extract-snp", "rs1"}));
+    check(dosage_snp.should_run_ && dosage_snp.command_.region_.extract_snp_ == "rs1",
+          "regions dosage: the single-SNP pair stays available");
+}
+
 void check_help() {
     for (const std::vector<std::string>& arguments : std::vector<std::vector<std::string>>{
              {"simu", "--help"}, {"simu", "qt", "--help"}, {"simu", "cc", "--help"}}) {
@@ -194,6 +248,7 @@ int main() {
     check_explicit(files);
     check_errors(files);
     check_non_finite(files);
+    check_region_filters(files);
     check_help();
     if (failures != 0) {
         std::cerr << failures << " simulation CLI parser check(s) failed" << std::endl;

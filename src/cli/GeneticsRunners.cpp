@@ -194,6 +194,7 @@ void run_grm_command(const cli::GrmCommand& command) {
     if (!command.dosage_.dose_file_.empty()) {
         cli::SharedLoaderOptions loader;
         apply_next_input(command.input_, command.runtime_, loader);
+        apply_next_regions(command.region_, loader);
         GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);
         read_next_genotypes(command.dosage_, loader, genotype_data);
 
@@ -264,6 +265,7 @@ void run_grm_command(const cli::GrmCommand& command) {
 
     cli::SharedLoaderOptions loader;
     apply_next_input(command.input_, command.runtime_, loader);
+    apply_next_regions(command.region_, loader);
     loader.rm_high_ld_cutoff_ = command.rm_high_ld_;
 
     // The parser validates every option value; the loader only needs the
@@ -321,6 +323,7 @@ int cli::run_next_ld(int argc, char* argv[]) {
 void run_ld_command(const cli::LdCommand& command) {
     cli::SharedLoaderOptions loader;
     apply_next_input(command.input_, command.runtime_, loader);
+    apply_next_regions(command.region_, loader);
     if (command.action_ == cli::LdAction::Blocks) {
         loader.ld_ = true;
         loader.ld_file_ = command.snplist_file_;
@@ -388,6 +391,7 @@ int cli::run_next_population(int argc, char* argv[]) {
 void run_population_command(const cli::PopulationCommand& command) {
     cli::SharedLoaderOptions loader;
     apply_next_input(command.input_, command.runtime_, loader);
+    apply_next_regions(command.region_, loader);
     apply_next_autosome(loader);
 
     GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);

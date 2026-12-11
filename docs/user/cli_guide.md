@@ -119,6 +119,15 @@ The family parsers reuse the slices in `src/cli/NextOptions.cpp` and
   and `recode-transposed`), `--autosome`, `--autosome-num`, `--maf`,
   `--max-maf`,
   `--update-ref-allele`, `--update-freq`.
+- **Region and single-SNP filters.** `--extract-snp <snp>`,
+  `--exclude-snp <snp>`, `--extract-region-snp <snp> <kb>`,
+  `--exclude-region-snp <snp> <kb>`, `--extract-region-bp <chr> <bp> <kb>`
+  and `--exclude-region-bp <chr> <bp> <kb>` on every PLINK-backed command
+  that reads through the shared loader (except `ld matrix` and the GRM v2
+  partition/sparse/BGEN/PGEN mode). Region windows are integers in
+  `[1, 100000]` kb, all given windows must share one kb value, and the four
+  region spellings are usage errors with a dosage source while the
+  single-SNP pair stays available.
 - **GRM input.** `--grm <prefix>` xor `--mgrm <list>` for REML and HE; MLMA
   accepts at most one; the `grm` actions document which spelling each one
   takes.
@@ -155,6 +164,7 @@ binary accepts the left column; the typed binary accepts the right column.
 | `--make-bK-sparse <t> [<v>]` | `grm prune-big-k --threshold <t> --sparse` (add `--set-value <v>` for the custom value) |
 | `--grm`, `--mgrm` | `--grm`, `--mgrm` on the GRM read/manipulation commands, REML, HE and MLMA |
 | `--grm-cutoff`, `--grm-adj`, `--dc`, `--update-sex`, `--keep`, `--remove` | Same names on the command that owns the role |
+| `--extract-snp`, `--exclude-snp`, `--extract-region-snp`, `--exclude-region-snp`, `--extract-region-bp`, `--exclude-region-bp` | Same names on `data make-bed`/`freq-v1`/`recode`, `grm build`, `mlma model`/`loco`, the six `ld` LD-workflow actions, `paa`/`ibc`/`fst`/`pc load`/`pc project`/`gwas-adj-pc`, `blup-snp`, `simu qt`/`cc`, the `cojo` actions and the `fastbat`/`mbat` actions/`cc` |
 | `--save-ram` | `grm prune-big-k --threshold` (dense big-K pruning role) |
 | `--reml` | `reml univariate` |
 | `--reml-bivar [t1 t2]` | `reml bivariate [t1 t2]` |

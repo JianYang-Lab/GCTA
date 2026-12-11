@@ -233,6 +233,7 @@ int cli::run_next_blup_snp(int argc, char* argv[]) {
 void run_blup_snp_command(const cli::BlupSnpCommand& command) {
     cli::SharedLoaderOptions loader;
     apply_next_input(command.input_, command.runtime_, loader);
+    apply_next_regions(command.region_, loader);
     loader.blup_indi_file_ = command.indi_blup_file_;
 
     GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);

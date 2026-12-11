@@ -33,6 +33,7 @@ struct MlmaCommand {
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
     DosageInputOptions dosage_;
+    RegionFilterOptions region_;
     GrmInputOptions grm_;
     PhenoCovarOptions pheno_;
     RemlSolverOptions solver_;

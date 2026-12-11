@@ -22,6 +22,7 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
 
     std::string input_format = "binary";
     DosageOptionValues dosage_values;
+    RegionFilterValues region_values;
     // Both actions share the full grammar: the required PLINK genotype input
     // with its keep/remove/marker filters, the optional GRM input with its
     // format spelling, the subtraction pair, the phenotype and covariate
@@ -33,6 +34,7 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     for (CLI::App* action : {model, loco}) {
         add_out_option(*action, command.runtime_);
         add_dosage_input_options(*action, command.input_, command.dosage_, dosage_values);
+        add_region_filter_options(*action, command.region_, region_values);
         add_optional_grm_file_options(*action, command.grm_);
         action->add_option("--input-format", input_format, "GRM file format: binary or gz")
             ->check(CLI::IsMember({"binary", "gz"}));
@@ -65,6 +67,7 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
 
     command.grm_.multi_grm_ = used->get_option("--mgrm")->count() > 0;
     command.grm_.input_binary_ = input_format == "binary";
+    resolve_dosage_input(dosage_values, command.dosage_);
 
     // Option handles of the cross-option rules; the counts tell given state
     // apart from the typed defaults.
@@ -81,6 +84,18 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     std::string error;
     if (error.empty() && mpheno->count() > 0 && command.pheno_.selected_trait_ < 1) {
         error = "--mpheno must be an integer >= 1";
+    }
+    if (error.empty()) error = resolve_region_filters(*used, region_values, command.region_);
+    if (error.empty() && !command.dosage_.dose_file_.empty()) {
+        // The dosage reader applies the single-SNP pair only; the region
+        // windows belong to the PLINK marker table.
+        for (const std::string& flag : {"--extract-region-snp", "--exclude-region-snp",
+                                        "--extract-region-bp", "--exclude-region-bp"}) {
+            if (given_count(*used, flag) > 0) {
+                error = flag + " is not valid with dosage input";
+                break;
+            }
+        }
     }
     if (error.empty() && subtract_grm->count() > 0) {
         if (command.grm_.multi_grm_) {
@@ -142,7 +157,6 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     }
 
     command.action_ = used == loco ? MlmaAction::Loco : MlmaAction::Model;
-    resolve_dosage_input(dosage_values, command.dosage_);
     result.should_run_ = true;
     return result;
 }

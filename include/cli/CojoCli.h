@@ -25,6 +25,7 @@ struct CojoCommand {
     CojoAction action_ = CojoAction::Select;
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
+    RegionFilterOptions region_;
     std::string summary_file_;
 
     // COJO slice, mirroring COJOWorkflow::Options.

@@ -165,6 +165,14 @@ def check_artifacts(gcta, work):
         [plink_blup, "--bfile", prefix, "--extract", extract, "--maf", 0.1],
         threads=1,
     )
+    check_pair(
+        gcta,
+        work,
+        "plink_region",
+        ["--bfile", prefix, "--blup-snp", plink_blup, "--extract-snp", "rs1"],
+        [plink_blup, "--bfile", prefix, "--extract-snp", "rs1"],
+        threads=1,
+    )
 
     new_prefix = check_pair(
         gcta,
@@ -253,6 +261,62 @@ def check_errors(gcta, work):
     expect_error(
         "reml_flag_rejected", [blup, "--bfile", prefix, "--out", "reml_flag_rejected", "--reml", "--threads", 1]
     )
+    # The four region windows are inactive for dosage data; the single-SNP
+    # pair stays available there.
+    expect_error(
+        "region_dosage_snp",
+        [
+            blup,
+            "--dosage-mach",
+            dose,
+            info,
+            "--out",
+            "region_dosage_snp",
+            "--extract-region-snp",
+            "rs1",
+            10,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "region_dosage_bp",
+        [
+            blup,
+            "--dosage-mach",
+            dose,
+            info,
+            "--out",
+            "region_dosage_bp",
+            "--exclude-region-bp",
+            1,
+            100,
+            10,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "region_extract_conflict",
+        [
+            blup,
+            "--bfile",
+            prefix,
+            "--out",
+            "region_extract_conflict",
+            "--extract-snp",
+            "rs1",
+            "--extract-region-snp",
+            "rs1",
+            2,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "region_window_high",
+        [blup, "--bfile", prefix, "--out", "region_window_high", "--extract-region-snp", "rs1", 100001, "--threads", 1],
+    )
 
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     runtime_out = Path(work) / "runtime_no_snp"
@@ -266,6 +330,29 @@ def check_errors(gcta, work):
     assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
     console = (work / "runtime_no_snp.console").read_text(encoding="utf-8")
     assert "no SNP is retained for analysis" in console, console
+
+    runtime_out = Path(work) / "runtime_unknown_snp"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_unknown_snp",
+        [
+            "blup-snp",
+            blup,
+            "--bfile",
+            prefix,
+            "--extract-snp",
+            "rs9999",
+            "--out",
+            "runtime_unknown_snp",
+            "--threads",
+            1,
+        ],
+    )
+    assert code == 1, f"unknown SNP: expected runtime exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "unknown SNP did not create the log"
+    console = (work / "runtime_unknown_snp.console").read_text(encoding="utf-8")
+    assert "cannot find the SNP" in console, console
 
     print("Passed typed blup-snp error matrix")
 
