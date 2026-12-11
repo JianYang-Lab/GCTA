@@ -139,7 +139,7 @@ jobs:
           set -euo pipefail
           apt-get update
           apt-get install -y build-essential cmake libgsl-dev ninja-build python3 wget gpg
-          wget -qO- https://apt.repos.intel.com/intel-oneapi/gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB |
+          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB |
             gpg --dearmor > /usr/share/keyrings/oneapi-archive-keyring.gpg
           echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" >
             /etc/apt/sources.list.d/oneAPI.list
