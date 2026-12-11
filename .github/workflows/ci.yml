@@ -1,7 +1,12 @@
 name: CI
 
 on:
+  # A push and a pull_request event of one commit land in two concurrency
+  # groups (github.ref differs), so an unfiltered push trigger builds every
+  # pull request update twice. Integration branches keep their push runs;
+  # every other branch is built through its pull request.
   push:
+    branches: [main, dev]
   pull_request:
 
 permissions:
@@ -21,7 +26,8 @@ env:
 
 jobs:
   # Fast, MKL-free gate: style, audits and test-data checks run on every push
-  # and pull request, so a formatting error never waits for a full build.
+  # to an integration branch and on every pull request, so a formatting error
+  # never waits for a full build.
   style-and-audits:
     name: Style and audits
     runs-on: ubuntu-latest
