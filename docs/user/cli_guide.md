@@ -127,7 +127,8 @@ The family parsers reuse the slices in `src/cli/NextOptions.cpp` and
   partition/sparse/BGEN/PGEN mode). Region windows are integers in
   `[1, 100000]` kb, all given windows must share one kb value, and the four
   region spellings are usage errors with a dosage source while the
-  single-SNP pair stays available.
+  single-SNP pair stays available; all six are usage errors on
+  `data make-bed` with a BGEN source.
 - **GRM input.** `--grm <prefix>` xor `--mgrm <list>` for REML and HE; MLMA
   accepts at most one; the `grm` actions document which spelling each one
   takes.

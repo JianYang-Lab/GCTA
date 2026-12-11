@@ -480,6 +480,16 @@ def check_errors(gcta, work):
             0.8,
         ],
     )
+    # The dosage branch builds one complete GRM: --part only stamped the
+    # output prefix, and --sparse-cutoff was dropped.
+    expect_error(
+        "part_with_dosage",
+        ["build", "--dosage-mach", dose, info, "--out", "part_with_dosage", "--part", 2, 1],
+    )
+    expect_error(
+        "sparse_with_dosage",
+        ["build", "--dosage-mach", dose, info, "--out", "sparse_with_dosage", "--sparse-cutoff"],
+    )
 
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     runtime_out = Path(work) / "runtime_no_snp"

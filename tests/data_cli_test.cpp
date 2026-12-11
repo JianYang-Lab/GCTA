@@ -68,6 +68,8 @@ struct TempFiles {
     std::filesystem::path freq_;
     std::filesystem::path sex_;
     std::filesystem::path rsq_;
+    std::filesystem::path bgen_;
+    std::filesystem::path sample_;
     std::filesystem::path raw_list_;
     std::filesystem::path raw_summary_;
 
@@ -83,6 +85,8 @@ struct TempFiles {
         freq_ = write("freq.txt", "rs1 A 0.3\n");
         sex_ = write("sex.txt", "fam1 ind1 1\n");
         rsq_ = write("rsq.txt", "rs1 0.9\n");
+        bgen_ = write("data.bgen", "");
+        sample_ = write("data.sample", "");
         raw_list_ = write("raw_files.txt", "sample.txt\n");
         raw_summary_ = write("raw_summary.txt", "Index SNP CHR BP\n");
     }
@@ -355,6 +359,23 @@ void check_conflicts(const TempFiles& files) {
     for (const std::string flag : {"--extract-region-bp", "--exclude-region-bp"}) {
         expect_usage_error("dosage bp" + flag, extend(dosage(files, "make-bed"), {flag, "1", "100", "2"}));
     }
+    // Single-file BGEN make-bed uses the v2 converter, which has no region
+    // filters and no GenotypeData path to apply them.
+    const std::vector<std::string> bgen_make_bed = {
+        "data", "make-bed", "--bgen", path_text(files.bgen_), "--sample", path_text(files.sample_),
+        "--out", "out"};
+    for (const auto& [flag, values] :
+         std::vector<std::pair<std::string, std::vector<std::string>>>{
+             {"--extract-snp", {"rs1"}}, {"--exclude-snp", {"rs1"}}, {"--extract-region-snp", {"rs1", "2"}}, {"--exclude-region-snp", {"rs1", "2"}}, {"--extract-region-bp", {"1", "100", "2"}}, {"--exclude-region-bp", {"1", "100", "2"}}}) {
+        std::vector<std::string> extra = {flag};
+        extra.insert(extra.end(), values.begin(), values.end());
+        expect_usage_error("bgen make-bed " + flag, extend(bgen_make_bed, extra));
+    }
+    const cli::DataParseResult bgen_region = parse(extend(bgen_make_bed, {"--extract-snp", "rs1"}));
+    check(!bgen_region.should_run_ &&
+              bgen_region.error_message_ == "--extract-snp is not valid with BGEN input on make-bed",
+          "bgen make-bed --extract-snp message: " + bgen_region.error_message_);
+    expect_ok("bgen make-bed without filters", bgen_make_bed);
     expect_usage_error("dosage missing info", {"data", "make-bed", "--dosage-mach", path_text(files.dose_), "--out", "out"});
     expect_usage_error("dosage missing file",
                        {"data", "make-bed", "--dosage-mach", "missing.dose", path_text(files.info_), "--out", "out"});

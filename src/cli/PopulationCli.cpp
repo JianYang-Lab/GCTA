@@ -112,6 +112,9 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
             }
         }
     }
+    // Shared dosage rules: the quality options require a dosage source, and
+    // --chr/--autosome are inactive for one (like ld prune and blup-snp).
+    if (error.empty()) error = validate_dosage_filters(*used, dosage_values);
     if (error.empty()) error = validate_maf_options(*used, command.input_);
     if (!error.empty()) {
         result.exit_code_ = 2;

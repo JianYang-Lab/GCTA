@@ -272,6 +272,16 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
                 }
             }
         }
+        // The dosage runner picks the GenotypeData workflow, which builds one
+        // complete GRM and never reads partition or sparse state.
+        if (error.empty() && dosage_given) {
+            for (const std::string& flag : {"--part", "--sparse-cutoff"}) {
+                if (given_count(*build, flag) > 0) {
+                    error = flag + " is not valid with dosage input";
+                    break;
+                }
+            }
+        }
         if (error.empty() && command.use_v2_module_) {
             for (const std::string& flag : {"--extract-snp", "--exclude-snp", "--extract-region-snp",
                                             "--exclude-region-snp", "--extract-region-bp",

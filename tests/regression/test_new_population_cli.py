@@ -369,6 +369,16 @@ def check_errors(gcta, work):
             10,
         ],
     )
+    # The shared dosage rules on fst: quality options require a dosage
+    # source, and the chromosome filters are usage errors with one.
+    expect_usage(
+        "imput_rsq_without_dosage",
+        ["fst", "--sub-popu", subpopu, "--bfile", "data", "--out", "imput_rsq_without_dosage", "--imput-rsq", 0.8],
+    )
+    expect_usage(
+        "dosage_with_chr",
+        ["fst", "--sub-popu", subpopu, "--dosage-mach", dose, info, "--out", "dosage_with_chr", "--chr", 1],
+    )
 
     prefix, _ = make_polymorphic_fixture(work / "runtime")
     runtime_out = work / "runtime" / "missing_eigen"

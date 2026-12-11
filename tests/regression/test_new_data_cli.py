@@ -1207,6 +1207,31 @@ def check_errors(gcta, work):
         "sample_without_bgen",
         ["freq", "--bfile", prefix, "--sample", bgen_input.with_suffix(".sample"), "--out", "sample_without_bgen"],
     )
+    # Single-file BGEN make-bed runs the v2 converter, which has no region
+    # filters: any of the six used to be accepted and ignored.
+    for flag, values in (
+        ("--extract-snp", ["rs0"]),
+        ("--exclude-snp", ["rs0"]),
+        ("--extract-region-snp", ["rs0", 10]),
+        ("--exclude-region-snp", ["rs0", 10]),
+        ("--extract-region-bp", [1, 1000, 10]),
+        ("--exclude-region-bp", [1, 1000, 10]),
+    ):
+        name = f"bgen_{flag[2:].replace('-', '_')}_make_bed"
+        expect_error(
+            name,
+            [
+                "make-bed",
+                "--bgen",
+                bgen_input.with_suffix(".bgen"),
+                "--sample",
+                bgen_input.with_suffix(".sample"),
+                flag,
+                *values,
+                "--out",
+                name,
+            ],
+        )
     # The pinned reference's BGEN/PGEN sum-geno-x and LD-matrix products are
     # wrong, so the typed actions keep their PLINK-only inputs and reject the
     # probability sources as usage errors.

@@ -97,6 +97,9 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
             }
         }
     }
+    // Shared dosage rules: the quality options require a dosage source, and
+    // --chr/--autosome are inactive for one (like ld prune and blup-snp).
+    if (error.empty()) error = validate_dosage_filters(*used, dosage_values);
     if (error.empty() && subtract_grm->count() > 0) {
         if (command.grm_.multi_grm_) {
             // The legacy path hard-errored at runtime (exit 1, after the log

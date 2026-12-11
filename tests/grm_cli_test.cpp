@@ -475,6 +475,16 @@ void check_usage_errors(const TempFiles& files) {
     expect_usage_error("v2 with subpopulation",
                        extend(base_arguments(), {"--part", "2", "1", "--subpopulation-file", path_text(files.subpopulation_)}));
     expect_usage_error("v2 with high-LD filter", extend(base_arguments(), {"--part", "2", "1", "--rm-high-ld", "0.5"}));
+    // The dosage workflow builds one complete GRM: partition and sparse
+    // modifiers have nothing to act on there.
+    const std::vector<std::string> dosage_base = {
+        "grm", "build", "--dosage-mach", path_text(files.dose_), path_text(files.info_), "--out", "out"};
+    expect_usage_error("dosage --part", extend(dosage_base, {"--part", "2", "1"}));
+    expect_usage_error("dosage --sparse-cutoff", extend(dosage_base, {"--sparse-cutoff"}));
+    expect_usage_error("dosage --sparse-cutoff value", extend(dosage_base, {"--sparse-cutoff", "0.2"}));
+    const cli::GrmParseResult kept_part = parse(extend(dosage_base, {"--part", "2", "1"}));
+    check(!kept_part.should_run_ && kept_part.error_message_ == "--part is not valid with dosage input",
+          "dosage --part message: " + kept_part.error_message_);
     expect_usage_error("additive v2 chromosome outside autosomes",
                        extend(base_arguments(), {"--part", "2", "1", "--chr", "23"}));
 

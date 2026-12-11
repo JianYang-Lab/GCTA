@@ -49,6 +49,7 @@ struct TempFiles {
     std::filesystem::path qcovar_;
     std::filesystem::path dose_;
     std::filesystem::path info_;
+    std::filesystem::path rsq_;
 
     TempFiles() : directory_(std::filesystem::path("mlma_cli_test_files")) {
         std::filesystem::create_directories(directory_);
@@ -59,6 +60,7 @@ struct TempFiles {
         qcovar_ = write("qcovar.txt", "F1 I1 0.5\n");
         dose_ = write("dose.txt", "F1:I1 DOSE 0.0 1.0\n");
         info_ = write("info.txt", "SNP A1 A2 0 0 0 Rsq\nrs1 A G 0 0 0 0.9\n");
+        rsq_ = write("rsq.txt", "rs1 0.9\n");
     }
 
     ~TempFiles() {
@@ -397,6 +399,18 @@ void check_region_filters(const TempFiles& files) {
     const cli::MlmaParseResult dosage_snp = parse(extend(dosage_base, {"--extract-snp", "rs1"}));
     check(dosage_snp.should_run_ && dosage_snp.command_.region_.extract_snp_ == "rs1",
           "regions dosage: the single-SNP pair stays available");
+
+    // Shared dosage rules: quality options need a dosage source, and the
+    // chromosome filters are inactive for one.
+    expect_usage_error("imput-rsq without dosage", extend(base_arguments(), {"--imput-rsq", "0.8"}));
+    expect_usage_error("update-imput-rsq without dosage",
+                       extend(base_arguments(), {"--update-imput-rsq", path_text(files.rsq_)}));
+    expect_usage_error("dosage with chr", extend(dosage_base, {"--chr", "1"}));
+    expect_usage_error("dosage with autosome", extend(dosage_base, {"--autosome"}));
+    const cli::MlmaParseResult kept = parse(extend(base_arguments(), {"--imput-rsq", "0.8"}));
+    check(!kept.should_run_ &&
+              kept.error_message_ == "--imput-rsq and --update-imput-rsq require dosage input",
+          "imput-rsq without dosage message: " + kept.error_message_);
 }
 
 void check_help() {

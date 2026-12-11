@@ -2122,6 +2122,15 @@
           "oracle_tests": [
             "cli.data_cli"
           ]
+        },
+        {
+          "id": "make-bed-bgen-region",
+          "legacy": "--bgen --make-bed ran the v2 converter and ignored every region and single-SNP filter",
+          "resolution": "all six region and single-SNP spellings are usage errors (exit 2, no log) with BGEN input on make-bed; the v2 converter has no region filters and BGEN has no GenotypeData path",
+          "oracle_tests": [
+            "cli.data_cli",
+            "cli.typed_data.errors"
+          ]
         }
       ],
       "required_interactions": [
@@ -2134,7 +2143,8 @@
         "legacy-trigger-precedence",
         "make-bed-chr-range-filter",
         "metadata-backend-scope",
-        "imput-dosage-only"
+        "imput-dosage-only",
+        "make-bed-bgen-region"
       ]
     },
     "grm_build": {
@@ -2614,6 +2624,15 @@
             "cli.typed_grm.errors"
           ],
           "coverage_note": "grm.xchr pins the X-chromosome values themselves; cli.grm_cli pins the parser conflict and cli.next_grm.errors pins the exit-2-without-log contract"
+        },
+        {
+          "id": "dosage-part-sparse",
+          "legacy": "the dosage branch of --make-grm ran GRMConstructionWorkflow with a --part suffix on the output prefix, writing the complete GRM under a partition name and dropping --sparse-cutoff",
+          "resolution": "--part and --sparse-cutoff are usage errors (exit 2, no log) with a dosage source",
+          "oracle_tests": [
+            "cli.grm_cli",
+            "cli.typed_grm.errors"
+          ]
         }
       ],
       "required_interactions": [
@@ -2621,7 +2640,8 @@
         "f3+gz",
         "rm-high-ld+construction",
         "subpopu+algorithm1",
-        "xchr+dominance"
+        "xchr+dominance",
+        "dosage-part-sparse"
       ]
     },
     "grm_input": {
@@ -6681,6 +6701,15 @@
             "cli.typed_mlma.errors"
           ],
           "coverage_note": "the loco_single_chromosome oracle pins the legacy diagnostic on the shared path and cli.next_mlma.errors pins the exit-1-with-log contract"
+        },
+        {
+          "id": "dosage-filter-validation",
+          "legacy": "--imput-rsq and --update-imput-rsq were accepted and ignored on PLINK input, and --chr/--autosome with a dosage source reached the runtime hard-call check",
+          "resolution": "the shared dosage rules apply: quality options without a dosage source and --chr/--autosome with one are usage errors (exit 2, no log); a dosage input without them keeps its runtime hard-call rejection",
+          "oracle_tests": [
+            "cli.mlma_cli",
+            "cli.typed_mlma.errors"
+          ]
         }
       ],
       "required_interactions": [
@@ -6692,7 +6721,8 @@
         "disabled-option-suppression",
         "reml-only-solver-fields",
         "shared-solver-slice",
-        "loco-single-chromosome"
+        "loco-single-chromosome",
+        "dosage-filter-validation"
       ]
     },
     "population_pc": {
@@ -7355,6 +7385,15 @@
             "workflow.pcadjust_repeatability",
             "cli.typed_population_pc.artifacts"
           ]
+        },
+        {
+          "id": "dosage-filter-validation",
+          "legacy": "on fst, --imput-rsq and --update-imput-rsq were accepted and ignored on PLINK input, and --chr/--autosome with a dosage source reached the runtime hard-call check",
+          "resolution": "fst applies the shared dosage rules: quality options without a dosage source and --chr/--autosome with one are usage errors (exit 2, no log)",
+          "oracle_tests": [
+            "cli.population_cli",
+            "cli.typed_population_pc.errors"
+          ]
         }
       ],
       "required_interactions": [
@@ -7362,7 +7401,8 @@
         "pc-loading-dual-role",
         "fst-requires-groups",
         "pc-adjust-window-unit",
-        "pc-adjust-determinism"
+        "pc-adjust-determinism",
+        "dosage-filter-validation"
       ]
     },
     "bat": {

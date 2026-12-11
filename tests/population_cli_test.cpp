@@ -43,6 +43,7 @@ struct TempFiles {
     std::filesystem::path freq_;
     std::filesystem::path dose_;
     std::filesystem::path info_;
+    std::filesystem::path rsq_;
 
     TempFiles() {
         std::filesystem::create_directories(directory_);
@@ -57,6 +58,7 @@ struct TempFiles {
         freq_ = write("freq.txt", "rs1 0.3\n");
         dose_ = write("dose.txt", "F1:I1 DOSE 0.0 1.0\n");
         info_ = write("info.txt", "SNP A1 A2 0 0 0 Rsq\nrs1 A G 0 0 0 0.9\n");
+        rsq_ = write("rsq.txt", "rs1 0.9\n");
     }
 
     ~TempFiles() {
@@ -279,6 +281,17 @@ void check_region_filters(const TempFiles& files) {
     const cli::PopulationParseResult dosage_snp = parse(extend(fst_dosage, {"--extract-snp", "rs1"}));
     check(dosage_snp.should_run_ && dosage_snp.command_.region_.extract_snp_ == "rs1",
           "regions dosage: the single-SNP pair stays available");
+
+    // Shared dosage rules: quality options need a dosage source, and the
+    // chromosome filters are inactive for one.
+    expect_usage_error("fst imput-rsq without dosage",
+                       {"fst", "--sub-popu", text(files.subpopulation_), "--bfile", "data", "--out", "out",
+                        "--imput-rsq", "0.8"});
+    expect_usage_error("fst update-imput-rsq without dosage",
+                       {"fst", "--sub-popu", text(files.subpopulation_), "--bfile", "data", "--out", "out",
+                        "--update-imput-rsq", text(files.rsq_)});
+    expect_usage_error("fst dosage with chr", extend(fst_dosage, {"--chr", "1"}));
+    expect_usage_error("fst dosage with autosome", extend(fst_dosage, {"--autosome"}));
 }
 
 void check_help(const TempFiles& files) {

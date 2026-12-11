@@ -113,6 +113,15 @@ std::string validate_command(const CLI::App& used, DataCommand& command) {
     if (command.action_ == DataAction::MakeBed && !command.input_.mbgen_file_.empty()) {
         return "--mbgen does not support make-bed: pass a single --bgen file";
     }
+    // Single-file BGEN make-bed runs the v2 converter, which has no region
+    // filters and no GenotypeData path to apply them.
+    if (command.action_ == DataAction::MakeBed && bgen_given) {
+        for (const std::string& flag : {"--extract-snp", "--exclude-snp", "--extract-region-snp",
+                                        "--exclude-region-snp", "--extract-region-bp",
+                                        "--exclude-region-bp"}) {
+            if (given_count(used, flag) > 0) return flag + " is not valid with BGEN input on make-bed";
+        }
+    }
     if (!dosage_given &&
         (given_count(used, "--imput-rsq") > 0 || given_count(used, "--update-imput-rsq") > 0)) {
         return "--imput-rsq and --update-imput-rsq require dosage input";

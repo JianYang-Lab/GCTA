@@ -473,6 +473,16 @@ def check_errors(gcta, work):
             10,
         ],
     )
+    # The shared dosage rules: quality options require a dosage source, and
+    # the chromosome filters are usage errors with one (exit 2, no log).
+    expect_error(
+        "imput_rsq_without_dosage",
+        ["model", "--bfile", prefix, "--pheno", pheno, "--out", "imput_rsq_without_dosage", "--imput-rsq", 0.8],
+    )
+    expect_error(
+        "dosage_with_chr",
+        ["model", "--dosage-mach", dose, info, "--pheno", pheno, "--out", "dosage_with_chr", "--chr", 1],
+    )
     expect_error(
         "region_extract_conflict",
         [
