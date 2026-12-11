@@ -64,6 +64,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      # cmake/CPM.cmake keeps the source cache off unless CPM_SOURCE_CACHE is
+      # set, and then downloads into <build>/_deps; the cache step below would
+      # store an empty directory.
+      - name: Point CPM at the source cache
+        run: echo "CPM_SOURCE_CACHE=$HOME/.cache/CPM" >> "$GITHUB_ENV"
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/CPM
+          key: cpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/GCTADependencies.cmake', 'cmake/CPM.cmake') }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -106,6 +116,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Point CPM at the source cache
+        run: echo "CPM_SOURCE_CACHE=$HOME/.cache/CPM" >> "$GITHUB_ENV"
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/CPM
+          key: cpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/GCTADependencies.cmake', 'cmake/CPM.cmake') }}
       - name: Install build dependencies and MKL
         run: |
           set -euo pipefail
@@ -140,6 +157,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Point CPM at the source cache
+        run: echo "CPM_SOURCE_CACHE=$HOME/.cache/CPM" >> "$GITHUB_ENV"
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/CPM
+          key: cpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/GCTADependencies.cmake', 'cmake/CPM.cmake') }}
       - name: Install build dependencies and MKL
         run: |
           set -euo pipefail
@@ -184,6 +208,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Point CPM at the source cache
+        run: echo "CPM_SOURCE_CACHE=$HOME/.cache/CPM" >> "$GITHUB_ENV"
       - name: Cache CPM sources
         uses: actions/cache@v4
         with:
