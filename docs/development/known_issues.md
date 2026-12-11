@@ -72,6 +72,15 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K28: both shared PLINK BIM readers (`bim_file::read_token_bim` and
+  `read_multi_bimfiles`'s `read_single_bimfile`) read the chromosome with
+  `operator>> int` inside `while (input)`. A non-numeric label such as `X`
+  failed the extraction without setting eofbit, appended one stale-token
+  record and dropped every later SNP with exit 0. Both now read the token as
+  a string, validate it with `std::from_chars` and fail with exit 1 naming
+  the file, the entry, the token and the numeric recoding. `Marker::read_bim`
+  (the v2 path) already maps X/Y/MT and is unchanged; short-row semantics
+  stay as they were (`tests/bim_file_test.cpp`, `cli.typed_data.errors`).
 - K27: bivariate REML applied `--grm-adj` and `--dc` only to the lower triangle
   of the GRM, while `bivariate_reml::fill_genetic_components` read both
   triangles, so V was asymmetric (the inversion used one triangle and the REML

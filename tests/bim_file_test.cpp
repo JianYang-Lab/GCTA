@@ -27,7 +27,7 @@ bool check_bim(const std::string& contents,
                const std::vector<Expected>& expected,
                const std::string& label) {
     std::istringstream input(contents);
-    bim_file::Records records = bim_file::read_token_bim(input);
+    bim_file::Records records = bim_file::read_token_bim(input, "input.bim");
     bool ok = check(records.chromosomes_.size() == expected.size(), label + ": chromosome count differs") &&
               check(records.snp_names_.size() == expected.size(), label + ": name count differs") &&
               check(records.genetic_distances_.size() == expected.size(), label + ": distance count differs") &&
@@ -62,16 +62,6 @@ bool test_short_rows() {
            check_bim("1 rs1 0.5 100 a\n", {{1, "rs1", 0.5, 100, "A", "A"}}, "five tokens");
 }
 
-bool test_failed_numeric_tokens() {
-    return check_bim("x rs1 0.5 100 a g\n", {{0, "", 0.0, 0, "0", "0"}}, "invalid chromosome") &&
-           check_bim("1 rs1 0.5 100 a g extra\n",
-                     {{1, "rs1", 0.5, 100, "A", "G"}, {0, "rs1", 0.5, 0, "G", "G"}},
-                     "trailing non-numeric token") &&
-           check_bim("1 rs1 0.5 100.5 a g\n",
-                     {{1, "rs1", 0.5, 100, ".5", "A"}, {0, "rs1", 0.5, 0, "A", "A"}},
-                     "decimal position");
-}
-
 bool test_empty() {
     return check_bim("", {}, "empty input") &&
            check_bim("  \n", {}, "whitespace-only input");
@@ -83,7 +73,6 @@ int main() {
     bool ok = true;
     ok = test_rows() && ok;
     ok = test_short_rows() && ok;
-    ok = test_failed_numeric_tokens() && ok;
     ok = test_empty() && ok;
     if (!ok) return 1;
     std::cout << "bim_file tests passed" << std::endl;

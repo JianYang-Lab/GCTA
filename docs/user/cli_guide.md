@@ -128,7 +128,12 @@ The family parsers reuse the slices in `src/cli/NextOptions.cpp` and
   `[1, 100000]` kb, all given windows must share one kb value, and the four
   region spellings are usage errors with a dosage source while the
   single-SNP pair stays available; all six are usage errors on
-  `data make-bed` with a BGEN source.
+  `data make-bed` with a BGEN source. Commands that read through the shared
+  PLINK loader (`grm build` without v2, `mlma`, `ld`, `cojo`, `fastbat`,
+  `mbat`, `paa`, `ibc`, `fst`, `simu`, `blup-snp`, `data freq-v1` and
+  `data recode`) require numeric chromosome codes in `.bim`; a non-numeric
+  label such as `X` fails at runtime with exit 1, so recode `X`/`Y`/`MT` to
+  numbers (for example `23`/`24`/`25`) first.
 - **GRM input.** `--grm <prefix>` xor `--mgrm <list>` for REML and HE; MLMA
   accepts at most one; the `grm` actions document which spelling each one
   takes.

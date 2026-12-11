@@ -34,6 +34,7 @@ import argparse
 import functools
 import gzip
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -1295,6 +1296,41 @@ def check_errors(gcta, work):
     assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
     console = (work / "runtime_raw_snp_mismatch.console").read_text(encoding="utf-8")
     assert "Has the order of the SNPs been changed?" in console, console
+
+    # A non-numeric chromosome used to append a stale-token record and drop
+    # every later SNP with exit 0; both the single-file and --mbfile BIM
+    # readers now stop with exit 1.
+    chrom_prefix = work / "input" / "chrom_codes"
+    for suffix in (".bed", ".bim", ".fam"):
+        shutil.copyfile(Path(f"{prefix}{suffix}"), Path(f"{chrom_prefix}{suffix}"))
+    bim_rows = Path(f"{chrom_prefix}.bim").read_text(encoding="utf-8").splitlines()
+    x_rows = [f"X\t{row.split(None, 1)[1]}" if index == 1 else row for index, row in enumerate(bim_rows)]
+    Path(f"{chrom_prefix}.bim").write_text("\n".join(x_rows) + "\n", encoding="utf-8")
+    chrom_list = work / "input" / "chrom_codes.mbfile"
+    chrom_list.write_text(f"{chrom_prefix.resolve()}\n", encoding="utf-8")
+    for source_args, name in (
+        (["--bfile", str(chrom_prefix)], "runtime_non_numeric_chromosome"),
+        (["--mbfile", str(chrom_list)], "runtime_mbfile_non_numeric_chromosome"),
+    ):
+        runtime_out = work / name
+        code = run_next(gcta, work, name, [*data, "freq-v1", *source_args, "--out", name])
+        assert code == 1, f"{name}: expected exit 1, got {code}"
+        assert Path(f"{runtime_out}.log").exists(), f"{name}: runtime error did not create the log"
+        console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert "non-numeric chromosome 'X'" in console, console
+        assert str(chrom_prefix.with_suffix(".bim")) in console, console
+
+    numeric_rows = [f"23\t{row.split(None, 1)[1]}" if index == 1 else row for index, row in enumerate(bim_rows)]
+    Path(f"{chrom_prefix}.bim").write_text("\n".join(numeric_rows) + "\n", encoding="utf-8")
+    numeric_out = run_next(
+        gcta,
+        work,
+        "numeric_chromosome_control",
+        [*data, "freq-v1", "--bfile", str(chrom_prefix), "--out", "numeric_chromosome_control"],
+    )
+    assert numeric_out == 0, f"numeric chromosome control failed: {numeric_out}"
+    freq_rows = (work / "numeric_chromosome_control.freq").read_text(encoding="utf-8").splitlines()
+    assert len(freq_rows) == len(bim_rows), (len(freq_rows), len(bim_rows))
 
     print("Passed typed data error matrix")
 

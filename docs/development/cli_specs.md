@@ -108,7 +108,7 @@ Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Orac
 | `raw-illumina` | no genotype input | `raw_illumina::convert` | `.map`, `.ped` |
 | `test-covar` | no genotype or phenotype input | `Covar` design-matrix diagnostic | `.log` only |
 
-PLINK is `--bfile`/`--mbfile`; BGEN is `--bgen` or `--mbgen` with `--sample`; PGEN is `--pfile`, `--bpfile`, `--mpfile` or `--mbpfile`; a dosage pair is `--dosage-mach`, `--dosage-mach-gz` or `--dosage-beagle` with their dosage and information files. Two boundaries are deliberate rejections, pinned by `cli.typed_data.artifacts` and `cli.typed_data.errors`: `make-bed` accepts a single-file `--bgen` only (the reference's `--mbgen` make-bed output is corrupt and its raw PGEN make-bed runs produced no valid artifacts), and `sum-geno-x` stays PLINK-only (the reference's BGEN/PGEN products are wrong).
+PLINK is `--bfile`/`--mbfile`; BGEN is `--bgen` or `--mbgen` with `--sample`; PGEN is `--pfile`, `--bpfile`, `--mpfile` or `--mbpfile`; a dosage pair is `--dosage-mach`, `--dosage-mach-gz` or `--dosage-beagle` with their dosage and information files. The shared PLINK loader requires numeric chromosome codes in `.bim`: a non-numeric label such as `X` is a runtime data error with exit 1 (the v2 actions through `Marker::read_bim` map `X`/`Y`/`MT` instead). Two boundaries are deliberate rejections, pinned by `cli.typed_data.artifacts` and `cli.typed_data.errors`: `make-bed` accepts a single-file `--bgen` only (the reference's `--mbgen` make-bed output is corrupt and its raw PGEN make-bed runs produced no valid artifacts), and `sum-geno-x` stays PLINK-only (the reference's BGEN/PGEN products are wrong).
 
 | Option | Range / values | Default | Actions |
 |---|---|---|---|

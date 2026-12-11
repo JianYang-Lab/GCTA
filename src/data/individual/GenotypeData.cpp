@@ -41,6 +41,7 @@
 #include <Eigen/Dense>
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <fstream>
 #include <ios>
@@ -48,6 +49,7 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -120,7 +122,7 @@ void GenotypeData::read_bimfile(std::string bimfile) {
     std::ifstream bim(bimfile.c_str());
     if (!bim) LOGGER.e(0, "cannot open the file [" + bimfile + "] to read.");
     LOGGER << "Reading PLINK BIM file from [" + bimfile + "]." << std::endl;
-    bim_file::Records records = bim_file::read_token_bim(bim);
+    bim_file::Records records = bim_file::read_token_bim(bim, bimfile);
     chr_ = std::move(records.chromosomes_);
     snp_name_ = std::move(records.snp_names_);
     genet_dst_ = std::move(records.genetic_distances_);
@@ -389,9 +391,14 @@ void read_single_bimfile(std::string bimfile, std::vector<int>& chr, std::vector
     bp.clear();
     allele1.clear();
     allele2.clear();
-    while (bim) {
-        bim >> int_token;
-        if (bim.eof()) break;
+    std::string chr_token;
+    while (bim >> chr_token) {
+        const auto parsed = std::from_chars(chr_token.data(), chr_token.data() + chr_token.size(), int_token);
+        if (parsed.ec != std::errc() || parsed.ptr != chr_token.data() + chr_token.size()) {
+            LOGGER.e(0, "non-numeric chromosome '" + chr_token + "' at entry " +
+                            std::to_string(chr.size() + 1) + " of [" + bimfile +
+                            "]: recode X/Y/MT chromosomes to numeric codes (for example 23, 24, 25)");
+        }
         chr.push_back(int_token);
         bim >> str_buf;
         snp_name.push_back(str_buf);

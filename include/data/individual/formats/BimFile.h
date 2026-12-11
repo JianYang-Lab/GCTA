@@ -15,7 +15,8 @@ struct Records {
 };
 
 // Reads chromosome, SNP ID, genetic distance, base position and both alleles
-// as a whitespace token stream, uppercasing alleles. Failed numeric
-// extractions keep the previous token semantics of the legacy reader.
-Records read_token_bim(std::istream& input);
+// as a whitespace token stream, uppercasing alleles. A chromosome token that
+// is not an integer is a data error rather than a bogus record followed by
+// silent truncation of the rest of the file.
+Records read_token_bim(std::istream& input, const std::string& bimfile);
 } // namespace bim_file
