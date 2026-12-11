@@ -577,7 +577,7 @@
         },
         {
           "suffix": ".freq.badsnps",
-          "condition": "written only when summary QC finds allele-frequency differences above the --diff-freq threshold (default 0.2)"
+          "condition": "written only when summary QC finds SNPs whose absolute summary-versus-reference frequency difference is not strictly below the --diff-freq threshold (default 0.2); a seven-column table with a header"
         }
       ],
       "error_oracle_tests": [

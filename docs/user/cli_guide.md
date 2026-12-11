@@ -201,7 +201,7 @@ binary accepts the left column; the typed binary accepts the right column.
 | `--cojo-top-SNPs <n>` | `--top-snps <n>` |
 | `--cojo-p <p>`, `--cojo-wind <kb>`, `--cojo-collinear <c>` | `--p-cutoff`, `--window-kb`, `--collinearity` |
 | `--cojo-gc [auto\|<v>]` | `--genomic-control auto\|<v>` |
-| `--diff-freq <x>` | Same name on `cojo`, `fastbat`, `mbat`, `gsmr` and `mtcojo` (default 0.2; 1 disables the check) |
+| `--diff-freq <x>` | Same name on `cojo`, `fastbat`, `mbat`, `gsmr` and `mtcojo` (default 0.2). `cojo`, `fastbat` and `mbat` keep a SNP only when its summary frequency differs from the reference by less than `x`, so `1` still drops a 0-versus-1 difference; `gsmr` and `mtcojo` drop a SNP only when the difference exceeds `x`, so `1` disables the check there |
 | `--restrict-output-pC <p>` | `--conditional-output-p <p>` |
 | `--cojo-actual-geno` | Not carried (legacy no-op) |
 | `--fastBAT` + `--fastBAT-gene-list` / `--fastBAT-set-list` / `--fastBAT-seg` | `fastbat gene <ma> <gene-list>` / `fastbat set <ma> <set-list>` / `fastbat segment <ma> [size]` |

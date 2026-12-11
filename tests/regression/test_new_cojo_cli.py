@@ -308,8 +308,10 @@ def check_diff_freq(gcta, work):
     threshold is hard-wired to 0.2, so the non-default values have typed-only
     behavioral assertions: a SNP whose summary frequency differs from the
     reference sample by the threshold or more is dropped and listed in
-    <out>.freq.badsnps, 1 disables the check, and the flag is the identity on
-    a summary whose frequencies match the reference.
+    <out>.freq.badsnps, a difference strictly below the threshold passes,
+    and --diff-freq 1 only rejects the extreme 0-versus-1 difference, so it
+    is not a disable switch. The flag is the identity on a summary whose
+    frequencies match the reference.
     """
     prefix, meta = simulate(work, "diff_freq")
     big = shifted_summary(meta, work / "shift_big.ma", {"rs2": 0.5, "rs7": -0.3})
@@ -359,6 +361,33 @@ def check_diff_freq(gcta, work):
     strict = run("diff_freq_small_strict", "joint", small, ["--diff-freq", 0.05])
     assert listed_snps(f"{strict}.freq.badsnps") == {"rs3"}
     assert "rs3" not in listed_snps(f"{strict}.jma.cojo", 1)
+
+    # The threshold is exclusive: rs7 has a reference frequency of exactly
+    # 0.5, so a shift of 0.25 differs from it by exactly the 0.25 threshold
+    # and is dropped, while half the threshold survives.
+    boundary = shifted_summary(meta, work / "shift_boundary.ma", {"rs7": 0.25})
+    at_threshold = run("diff_freq_boundary_equal", "joint", boundary, ["--diff-freq", 0.25])
+    assert listed_snps(f"{at_threshold}.freq.badsnps") == {"rs7"}
+    assert "rs7" not in listed_snps(f"{at_threshold}.jma.cojo", 1)
+    below = shifted_summary(meta, work / "shift_boundary_below.ma", {"rs7": 0.125})
+    under_threshold = run("diff_freq_boundary_below", "joint", below, ["--diff-freq", 0.25])
+    assert not Path(f"{under_threshold}.freq.badsnps").exists()
+    assert "rs7" in listed_snps(f"{under_threshold}.jma.cojo", 1)
+
+    # --diff-freq 1 is not a disable switch: rs0 is monomorphic in the
+    # reference sample (frequency 0), so a summary frequency of 1 differs by
+    # exactly 1 and is still dropped.
+    monomorphic_prefix, monomorphic_meta = simulate(work, "diff_freq_monomorphic", monomorphic=0)
+    extreme = shifted_summary(monomorphic_meta, work / "shift_monomorphic.ma", {"rs0": 1.0})
+    extreme_out = run_gcta(
+        gcta,
+        work,
+        "diff_freq_zero_vs_one",
+        ["cojo", "joint", "--bfile", monomorphic_prefix, "--summary-file", extreme, "--diff-freq", 1],
+        thread_flag="--threads",
+    )
+    assert listed_snps(f"{extreme_out}.freq.badsnps") == {"rs0"}
+    assert "rs0" not in listed_snps(f"{extreme_out}.jma.cojo", 1)
     print("Passed typed cojo --diff-freq behavior")
 
 

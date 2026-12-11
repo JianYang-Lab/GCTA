@@ -534,8 +534,10 @@ def check_diff_freq(gcta, work):
     threshold is hard-wired to 0.2, so the non-default value has typed-only
     behavioral assertions: a SNP whose summary frequency differs from the
     reference sample by the threshold or more is dropped and listed in
-    <out>.freq.badsnps, 1 disables the check, and the flag is the identity on
-    a summary whose frequencies match the reference.
+    <out>.freq.badsnps, a difference strictly below the threshold passes,
+    and --diff-freq 1 only rejects the extreme 0-versus-1 difference, so it
+    is not a disable switch. The flag is the identity on a summary whose
+    frequencies match the reference.
     """
     prefix, _, meta, _ = make_summary_fixture(work)
     sets = write_snp_sets(work)
