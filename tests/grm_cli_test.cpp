@@ -402,6 +402,25 @@ void check_region_filters(const TempFiles& files) {
         expect_usage_error("regions sparse " + flag,
                            extend(extend(base_arguments(), {"--sparse-cutoff"}), extra));
     }
+
+    // A valid --rm-high-ld used to overwrite the errors above: the build
+    // branch assigned its own checks without looking at error first.
+    const cli::GrmParseResult kept = parse(extend(
+        base_arguments(),
+        {"--extract-snp", "rs1", "--extract-region-snp", "rs1", "2", "--rm-high-ld", "0.8"}));
+    check(!kept.should_run_ && kept.exit_code_ == 2 &&
+              kept.error_message_ == "--extract-snp and --extract-region-snp are mutually exclusive",
+          "regions extract conflict with rm-high-ld: " + kept.error_message_);
+    const cli::GrmParseResult kept_v2 = parse(extend(
+        base_arguments(), {"--part", "1", "1", "--extract-snp", "rs1", "--rm-high-ld", "0.8"}));
+    check(!kept_v2.should_run_ && kept_v2.exit_code_ == 2 &&
+              kept_v2.error_message_ ==
+                  "--extract-snp is not valid with --part, --sparse-cutoff, BGEN or PGEN input",
+          "regions v2 with rm-high-ld: " + kept_v2.error_message_);
+    for (const std::string& flag : {"--extract-region-bp", "--exclude-region-bp"}) {
+        expect_usage_error("regions dosage " + flag + " with rm-high-ld",
+                           extend(dosage_base, {flag, "1", "100", "2", "--rm-high-ld", "0.8"}));
+    }
 }
 
 void check_usage_errors(const TempFiles& files) {

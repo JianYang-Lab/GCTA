@@ -291,13 +291,17 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
             command.sparse_cutoff_ = sparse_cutoff[0];
         }
 
-        if (command.xchr_ && command.dominance_) {
-            error = "--xchr is not valid with --dominance: the dominance matrix cannot be "
-                    "computed for the X chromosome";
-        } else if (has_partition && command.part_ > command.num_parts_) {
-            error = "--part requires the partition index not to exceed the total partition count";
-        } else if (build->get_option("--rm-high-ld")->count() > 0) {
-            error = rm_high_ld_error(command.rm_high_ld_);
+        // Every branch assigns error, so a valid --rm-high-ld would clear an
+        // earlier message (a region filter the chosen branch cannot apply).
+        if (error.empty()) {
+            if (command.xchr_ && command.dominance_) {
+                error = "--xchr is not valid with --dominance: the dominance matrix cannot be "
+                        "computed for the X chromosome";
+            } else if (has_partition && command.part_ > command.num_parts_) {
+                error = "--part requires the partition index not to exceed the total partition count";
+            } else if (build->get_option("--rm-high-ld")->count() > 0) {
+                error = rm_high_ld_error(command.rm_high_ld_);
+            }
         }
         if (error.empty() && has_sparse_cutoff) {
             error = finite_option_error("--sparse-cutoff", command.sparse_cutoff_);

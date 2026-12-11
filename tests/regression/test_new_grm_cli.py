@@ -442,6 +442,44 @@ def check_errors(gcta, work):
         "region_dosage_bp",
         ["build", "--dosage-mach", dose, info, "--out", "region_dosage_bp", "--exclude-region-bp", 1, 100, 10],
     )
+    # A valid --rm-high-ld used to reset the error of the build branch, so
+    # these lines ran with the conflicting filter applied or dropped.
+    expect_error(
+        "region_extract_conflict_with_rm_high_ld",
+        [
+            "build",
+            "--bfile",
+            prefix,
+            "--out",
+            "region_extract_conflict_with_rm_high_ld",
+            "--extract-snp",
+            "rs1",
+            "--extract-region-snp",
+            "rs1",
+            "2",
+            "--rm-high-ld",
+            0.8,
+        ],
+    )
+    console = (work / "region_extract_conflict_with_rm_high_ld.console").read_text(encoding="utf-8")
+    assert "--extract-snp and --extract-region-snp are mutually exclusive" in console, console
+    expect_error(
+        "region_dosage_bp_with_rm_high_ld",
+        [
+            "build",
+            "--dosage-mach",
+            dose,
+            info,
+            "--out",
+            "region_dosage_bp_with_rm_high_ld",
+            "--exclude-region-bp",
+            1,
+            100,
+            10,
+            "--rm-high-ld",
+            0.8,
+        ],
+    )
 
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     runtime_out = Path(work) / "runtime_no_snp"
