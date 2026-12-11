@@ -170,6 +170,12 @@ class FastFAM {
     double grammar_gamma_ = 1.0;
     uint64_t finished_rand_marker_ = 0;
     Eigen::ConjugateGradient<SpMat, Eigen::Lower | Eigen::Upper> solver_;
+    // V has one sparsity pattern for a model, so the serial REML grid loops
+    // share one solver: the ordering and symbolic factorization run once
+    // and only factorize() per grid point.
+    Eigen::SimplicialLDLT<SpMat> ldlt_solver_;
+    Eigen::Index ldlt_pattern_size_ = -1;
+    Eigen::SimplicialLDLT<SpMat>& factorize_covariance(const SpMat& covariance_matrix);
     void grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index, const SpMat& fam);
     void decode_geno_block(uintptr_t* geno, const std::vector<uint32_t>& marker_index, int start, int count,
                            Eigen::MatrixXd& genotype_matrix, std::vector<uint8_t>& is_valids);
