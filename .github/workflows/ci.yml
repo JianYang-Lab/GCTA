@@ -17,8 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The tree is formatted with these releases, so every job that checks the
-  # style installs the same ones: clang-format 21 and older (Ubuntu's apt
+  # The tree is formatted with these releases, so the Linux jobs that check
+  # the style install the same ones: clang-format 21 and older (Ubuntu's apt
   # package among them) and the one bundled with the Command Line Tools cannot
   # read .clang-format, and another release may format differently.
   CLANG_FORMAT_VERSION: 23.1.5
@@ -231,9 +231,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - name: Point CPM at the source cache
         run: echo "CPM_SOURCE_CACHE=$HOME/.cache/CPM" >> "$GITHUB_ENV"
       - name: Cache CPM sources
@@ -242,13 +239,11 @@ jobs:
           path: ~/.cache/CPM
           key: cpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/GCTADependencies.cmake', 'cmake/CPM.cmake') }}
       - name: Install dependencies
-        # The style tools are the same pinned wheels as in the Linux jobs; they
-        # let style.audit register on macOS too.
-        run: |
-          set -euo pipefail
-          brew install dylibbundler gsl libomp ninja
-          python -m pip install --upgrade pip
-          python -m pip install "clang-format==${CLANG_FORMAT_VERSION}" "ruff==${RUFF_VERSION}"
+        # No setup-python here: the BGEN drivers locate libzstd through ctypes,
+        # which only the runner's Homebrew Python searches, and pip cannot
+        # install into that interpreter, so the style tools come from Homebrew
+        # too. They let style.audit register on macOS.
+        run: brew install clang-format dylibbundler gsl libomp ninja ruff
       - name: Configure
         # The release preset takes MKL_DIR and GCTA_LEGACY_REFERENCE from the
         # environment; both are unset here, so macOS uses Accelerate and the
