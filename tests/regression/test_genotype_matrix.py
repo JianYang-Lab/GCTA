@@ -407,6 +407,28 @@ def check_filters(gcta, work):
     )
     console = (work / "errors" / "extract_snp_exclude_region.console").read_text(encoding="utf-8")
     assert "cannot find the SNP [rs4]" in console
+    if _REFERENCE:
+        expect_error(
+            _REFERENCE,
+            work / "errors",
+            "extract_snp_exclude_region_legacy",
+            [
+                "--bfile",
+                spaced,
+                "--extract-snp",
+                "rs3",
+                "--exclude-region-snp",
+                "rs4",
+                2000,
+                "--make-bed",
+                "--out",
+                work / "errors" / "extract_snp_exclude_region_legacy",
+            ],
+        )
+        legacy_console = (work / "errors" / "extract_snp_exclude_region_legacy.console").read_text(encoding="utf-8")
+        assert "cannot find the SNP [rs4]" in legacy_console, f"Missing legacy diagnostic:\n{legacy_console}"
+    else:
+        print("SKIP: extract_snp_exclude_region: no GCTA_LEGACY_REFERENCE; legacy-side error comparison not run")
 
     run_grm_build(gcta, work, "chr_single", prefix, ("--chr", 1))
 

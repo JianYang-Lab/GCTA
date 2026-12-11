@@ -864,16 +864,19 @@ def check_errors(gcta, work):
     full_matrix = Path(work).joinpath("unwritable_matrix.zld")
     if full_matrix.is_symlink():
         full_matrix.unlink()
-    full_matrix.symlink_to("/dev/full")
-    code = run_next(
-        gcta,
-        work,
-        "unwritable_matrix",
-        [*ld, "matrix", "--bfile", prefix, "--out", "unwritable_matrix", "--threads", 1],
-    )
-    assert code == 1, f"unwritable_matrix: expected exit 1, got {code}"
-    console = (work / "unwritable_matrix.console").read_text(encoding="utf-8")
-    assert "cannot write to the file [" in console, console
+    if not Path("/dev/full").exists():
+        print("SKIP: unwritable_matrix: /dev/full is unavailable")
+    else:
+        full_matrix.symlink_to("/dev/full")
+        code = run_next(
+            gcta,
+            work,
+            "unwritable_matrix",
+            [*ld, "matrix", "--bfile", prefix, "--out", "unwritable_matrix", "--threads", 1],
+        )
+        assert code == 1, f"unwritable_matrix: expected exit 1, got {code}"
+        console = (work / "unwritable_matrix.console").read_text(encoding="utf-8")
+        assert "cannot write to the file [" in console, console
 
     runtime_out = Path(work) / "runtime_small_region"
     code = run_next(
@@ -917,9 +920,7 @@ def check_errors(gcta, work):
         if code != 0:
             assert code == 1, f"{name}: expected exit 1, got {code}"
             assert Path(f"{device_out}.log").exists(), f"{name}: the rejected device did not create the log"
-            assert not Path(f"{device_out}{artifact}").exists(), (
-                f"{name}: the rejected device left a {artifact} behind"
-            )
+            assert not Path(f"{device_out}{artifact}").exists(), f"{name}: the rejected device left a {artifact} behind"
 
     # A directory named <out>.zld blocks the matrix output while <out>.log
     # still opens: a runtime failure keeps exit 1 and the log beside the

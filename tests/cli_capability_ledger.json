@@ -2068,7 +2068,8 @@
           "resolution": "the loader keeps the same two windows, so a window on one side never widens the single-SNP spelling of the other side; region windows are validated in [1,100000] kb and every region window given on a command must use the same kb value, a usage error otherwise; each single-SNP spelling and its region-snp alternative are mutually exclusive",
           "oracle_tests": [
             "cli.data_cli",
-            "cli.typed_entry.contract"
+            "cli.typed_entry.contract",
+            "analysis.genotype_matrix.legacy_filters"
           ]
         },
         {
