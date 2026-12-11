@@ -13,6 +13,7 @@ normalization or a replacement baseline.
 
 import argparse
 import os
+import shutil
 from pathlib import Path
 
 from bgen import write_bgen
@@ -921,6 +922,24 @@ def check_errors(gcta, work):
                 "MCREML",
             ],
             "Unknown method to estimate the Vg",
+        )
+    )
+    # A later sample file in another order used to pass the consistency check
+    # (the mismatch was overwritten) and was read in the first file's order.
+    reordered_dir = work / "input" / "reordered_fam"
+    reordered_dir.mkdir(parents=True, exist_ok=True)
+    reordered = reordered_dir / "part"
+    for suffix in (".bed", ".bim"):
+        shutil.copyfile(Path(f"{prefix}{suffix}"), Path(f"{reordered}{suffix}"))
+    fam_lines = Path(f"{prefix}.fam").read_text(encoding="utf-8").splitlines()
+    fam_lines[0], fam_lines[1] = fam_lines[1], fam_lines[0]
+    Path(f"{reordered}.fam").write_text("\n".join(fam_lines) + "\n", encoding="utf-8")
+    reordered_mbfile = write_multi_list(reordered_dir / "mbfile.txt", [prefix, reordered])
+    runtime_cases.append(
+        (
+            "mbfile_sample_order",
+            ["lr", "--mbfile", reordered_mbfile, "--pheno", pheno],
+            "GCTA requires all files with same sample information.",
         )
     )
     for name, arguments, diagnostic in runtime_cases:

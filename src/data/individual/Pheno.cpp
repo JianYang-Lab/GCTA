@@ -364,13 +364,16 @@ void Pheno::read_check_mp_sample(std::string sample_files) {
             if (read_txt_list(mfiles[i], 2, head, n_header, lists)) {
                 const int num_lists = static_cast<int>(lists.size());
                 if (head == head1 && ncol1 == num_lists) {
+                    bool same_samples = true;
                     for (int j = 0; j < ncol1; j++) {
                         if (lists[j] != lists1[j]) {
-                            file_valids[i] = false;
+                            same_samples = false;
                             break;
                         }
                     }
-                    file_valids[i] = 1;
+                    // The old unconditional store marked every file valid,
+                    // so a reordered sample file was read in the first order.
+                    file_valids[i] = same_samples ? 1 : 0;
                 }
             }
         }

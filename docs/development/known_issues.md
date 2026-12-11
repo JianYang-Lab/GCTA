@@ -72,6 +72,13 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K32: `Pheno::read_check_mp_sample` stored `file_valids[i] = 1` after the
+  sample-list comparison whatever the loop had found, so a later
+  `--mbfile`/`--mpfile`/`--mbpfile` sample file in another order passed the
+  consistency check and was read in the first file's order (the reference
+  shares the defect). The flag now follows the comparison and the existing
+  diagnostic (`GCTA requires all files with same sample information.`) ends
+  the run; `cli.typed_fastgwa.errors` pins it (`src/data/individual/Pheno.cpp`).
 - K31: `mbat::svd_decomposition` stepped its column cursor to -1 when the
   cumulative share was 1 or more (`rightCols(n + 1)` read before the
   eigenvector buffer) and read `eigenvalues[-1]` for a 1x1 matrix. The
