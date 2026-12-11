@@ -154,25 +154,27 @@ def check_typed_smoke(gcta, work, toy, reference=None):
 
 
 def check_thread_fallback(gcta, work, toy):
-    """Without --threads a run takes OMP_NUM_THREADS; a value that is not a number falls back to one thread."""
-    directory = work / "non_numeric_threads"
-    directory.mkdir(parents=True, exist_ok=True)
-    output = directory / "ibc"
-    environment = os.environ.copy()
-    environment["OMP_NUM_THREADS"] = "not-a-number"
-    result = subprocess.run(
-        [str(Path(gcta).resolve()), "ibc", "--bfile", str(toy), "--out", str(output)],
-        cwd=directory,
-        env=environment,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        timeout=30,
-        check=False,
-    )
-    (directory / "non_numeric_threads.console").write_text(result.stdout, encoding="utf-8")
-    assert result.returncode == 0, f"non-numeric OMP_NUM_THREADS ended the run:\n{result.stdout}"
-    assert Path(f"{output}.ibc").exists(), f"non-numeric OMP_NUM_THREADS left no result:\n{result.stdout}"
+    """Without --threads a run takes OMP_NUM_THREADS; non-numeric or out-of-int values fall back to one thread."""
+    for value in ("not-a-number", "3000000000"):
+        name = "non_numeric_threads" if not value.isdigit() else "out_of_range_threads"
+        directory = work / name
+        directory.mkdir(parents=True, exist_ok=True)
+        output = directory / "ibc"
+        environment = os.environ.copy()
+        environment["OMP_NUM_THREADS"] = value
+        result = subprocess.run(
+            [str(Path(gcta).resolve()), "ibc", "--bfile", str(toy), "--out", str(output)],
+            cwd=directory,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        (directory / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+        assert result.returncode == 0, f"OMP_NUM_THREADS={value} ended the run:\n{result.stdout}"
+        assert Path(f"{output}.ibc").exists(), f"OMP_NUM_THREADS={value} left no result:\n{result.stdout}"
 
 
 def main():

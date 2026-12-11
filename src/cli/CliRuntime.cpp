@@ -49,7 +49,8 @@ RuntimeScope::RuntimeScope(const RuntimeOptions& runtime) : verbose_(runtime.ver
             try {
                 const int env_threads = std::stoi(thread_char);
                 if (env_threads > 0) thread_num = env_threads;
-            } catch (std::invalid_argument&) {
+            } catch (const std::exception&) {
+                // Not a number or outside int: keep the single-thread default.
                 ;
             }
         }
