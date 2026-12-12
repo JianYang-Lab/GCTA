@@ -170,6 +170,7 @@ if(GCTA_COMBINATION STREQUAL "linux+mkl")
     set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
     set(GCTA_SYMMETRIC_EIGEN_SOURCE backends/mkl/symmetric_eigen.cpp)
+    set(GCTA_DENSE_INVERT_SOURCE backends/mkl/dense_invert.cpp)
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
     # The OpenBLAS runtime override (GCTA_NUMERIC_BACKEND=openblas) reads
     # CPUID and dlopens libopenblaso, so it exists for x86 CPUs only. The
@@ -220,6 +221,7 @@ elseif(GCTA_COMBINATION STREQUAL "windows+mkl")
     set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
     set(GCTA_SYMMETRIC_EIGEN_SOURCE backends/mkl/symmetric_eigen.cpp)
+    set(GCTA_DENSE_INVERT_SOURCE backends/mkl/dense_invert.cpp)
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
     set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/no_override.cpp)
 elseif(GCTA_COMBINATION STREQUAL "macos+accelerate")
@@ -234,6 +236,7 @@ elseif(GCTA_COMBINATION STREQUAL "macos+accelerate")
     # a vendor divide-and-conquer routine through EIGEN_USE_LAPACKE; the
     # backend calls Accelerate's dsyevd directly instead.
     set(GCTA_SYMMETRIC_EIGEN_SOURCE backends/accelerate/symmetric_eigen.cpp)
+    set(GCTA_DENSE_INVERT_SOURCE backends/accelerate/dense_invert.cpp)
     # K23 (docs/development/known_issues.md): the panel products go through
     # the BLAS, which is bit-stable across thread counts. Eigen's own GEMM,
     # used before this row defined EIGEN_USE_BLAS, split the k sum differently

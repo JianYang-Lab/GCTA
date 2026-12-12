@@ -65,6 +65,22 @@ inline void syevd(char* jobz, char* uplo, BlasIndex* order, double* matrix, Blas
     ::dsyevd_(jobz, uplo, order, matrix, lda, eigenvalues, work, lwork, iwork, liwork, info);
 }
 
+inline void syevd_2stage(char* jobz, char* uplo, BlasIndex* order, double* matrix, BlasIndex* lda, double* eigenvalues,
+                         double* work, BlasIndex* lwork, BlasIndex* iwork, BlasIndex* liwork, BlasIndex* info) {
+    ::dsyevd_2stage_(jobz, uplo, order, matrix, lda, eigenvalues, work, lwork, iwork, liwork, info);
+}
+
+inline void syevd_float(char* jobz, char* uplo, BlasIndex* order, float* matrix, BlasIndex* lda, float* eigenvalues,
+                        float* work, BlasIndex* lwork, BlasIndex* iwork, BlasIndex* liwork, BlasIndex* info) {
+    ::ssyevd_(jobz, uplo, order, matrix, lda, eigenvalues, work, lwork, iwork, liwork, info);
+}
+
+inline void syevd_2stage_float(char* jobz, char* uplo, BlasIndex* order, float* matrix, BlasIndex* lda,
+                               float* eigenvalues, float* work, BlasIndex* lwork, BlasIndex* iwork, BlasIndex* liwork,
+                               BlasIndex* info) {
+    ::ssyevd_2stage_(jobz, uplo, order, matrix, lda, eigenvalues, work, lwork, iwork, liwork, info);
+}
+
 inline void gemv(const char* trans, const BlasIndex* rows, const BlasIndex* cols, const double* alpha,
                  const double* matrix, const BlasIndex* lda, const double* vec_in, const BlasIndex* incx,
                  const double* beta, double* vec_out, const BlasIndex* incy) {

@@ -50,5 +50,24 @@ int main() {
         return fail("unsupported inverse method was not rejected");
     }
     if (sgn(-4) != -1 || sgn(0) != 0 || sgn(8) != 1) return fail("sign helper failed");
+
+    // Empty and larger dense matrices through backend-dispatched LU inversion.
+    Eigen::MatrixXd empty(0, 0);
+    double empty_logdet = 1.0;
+    if (!matrix_operations::inverse_lu(empty, empty_logdet) || empty_logdet != 0.0) {
+        return fail("empty LU inversion failed");
+    }
+    Eigen::MatrixXd larger = Eigen::MatrixXd::Identity(64, 64) * 4.0;
+    for (int i = 0; i < 64; i++) {
+        for (int j = 0; j < 64; j++) {
+            larger(i, j) += 0.05 * static_cast<double>(((i * 17 + j * 31) % 13) - 6);
+        }
+    }
+    if (!inverse_matches(larger, INVmethod::InvLu, INVmethod::InvLu)) return fail("64x64 LU inversion failed");
+
+    // Near-singular tiny determinant must fail LU inversion cleanly.
+    Eigen::MatrixXd tiny = Eigen::MatrixXd::Identity(2, 2) * 1e-8;
+    double tiny_logdet = 0.0;
+    if (matrix_operations::inverse_lu(tiny, tiny_logdet)) return fail("tiny determinant was accepted by LU");
     return 0;
 }

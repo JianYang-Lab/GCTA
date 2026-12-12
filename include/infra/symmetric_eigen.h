@@ -28,11 +28,20 @@ struct SymmetricEigen {
     Eigen::MatrixXd eigenvectors_;
 };
 
+struct SymmetricEigenFloat {
+    Eigen::VectorXf eigenvalues_;
+    Eigen::MatrixXf eigenvectors_;
+};
+
 // Only the lower triangle of matrix is read, as with
 // Eigen::SelfAdjointEigenSolver's default option. Implemented per math library
 // in src/infra/backends/<backend>/symmetric_eigen.cpp: the MKL pairs keep
 // Eigen's solver, whose numerics the pinned reference defines, while Accelerate
-// uses its divide-and-conquer LAPACK routine dsyevd.
+// uses its divide-and-conquer LAPACK routines (dsyevd/ssyevd and the 2-stage
+// eigenvalues-only variants for large matrices).
 SymmetricEigen symmetric_eigen(const Eigen::MatrixXd& matrix);
+Eigen::VectorXd symmetric_eigen_values(const Eigen::MatrixXd& matrix);
+SymmetricEigenFloat symmetric_eigen_float(const Eigen::MatrixXf& matrix);
+Eigen::VectorXf symmetric_eigen_values_float(const Eigen::MatrixXf& matrix);
 
 } // namespace infra

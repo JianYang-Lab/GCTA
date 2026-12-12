@@ -4,6 +4,7 @@
 
 #include "infra/Logger.h"
 #include "infra/matrix_inverse.h"
+#include "infra/symmetric_eigen.h"
 
 #include "linalg/DenseSolvers.h"
 
@@ -85,11 +86,23 @@ bool reml_inversion::invert_v(const std::vector<Matrix<Scalar>>& components,
             }
         } else if (policy.diagonal_adjustment_ == 2) {
             LOGGER << "Switching to the \"bending\" approach to invert V. This method hasn't been tested extensively. The results might not be reliable!" << std::endl;
-            Eigen::SelfAdjointEigenSolver<Matrix<Scalar>> eigensolver(inverse);
-            Vector<Scalar> eval = eigensolver.eigenvalues();
-            reml_bending::bend_eigenvalues(eval, policy.diagonal_multiplier_);
-            eval.array() = 1.0 / eval.array();
-            inverse = eigensolver.eigenvectors() * Eigen::DiagonalMatrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>(eval) * eigensolver.eigenvectors().transpose();
+            if constexpr (std::is_same<Scalar, double>::value) {
+                const infra::SymmetricEigen eigensolver = infra::symmetric_eigen(inverse);
+                Vector<Scalar> eval = eigensolver.eigenvalues_;
+                reml_bending::bend_eigenvalues(eval, policy.diagonal_multiplier_);
+                eval.array() = 1.0 / eval.array();
+                inverse = eigensolver.eigenvectors_ *
+                          Eigen::DiagonalMatrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>(eval) *
+                          eigensolver.eigenvectors_.transpose();
+            } else {
+                const infra::SymmetricEigenFloat eigensolver = infra::symmetric_eigen_float(inverse);
+                Vector<Scalar> eval = eigensolver.eigenvalues_;
+                reml_bending::bend_eigenvalues(eval, policy.diagonal_multiplier_);
+                eval.array() = 1.0f / eval.array();
+                inverse = eigensolver.eigenvectors_ *
+                          Eigen::DiagonalMatrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>(eval) *
+                          eigensolver.eigenvectors_.transpose();
+            }
         } else if (policy.diagonal_adjustment_ == 0) {
             return false;
         } else {

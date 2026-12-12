@@ -6,8 +6,16 @@
 #include <Eigen/Dense>
 
 #include <limits>
+#include <type_traits>
 
 static_assert(std::numeric_limits<double>::is_iec559, "Not a supported compiler");
+
+namespace matrix_operations {
+
+bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet);
+bool inverse_lu(Eigen::MatrixXd& matrix, double& logdet);
+
+} // namespace matrix_operations
 
 // two step to inverse the matrix
 
@@ -56,14 +64,22 @@ bool square_matrix_inverse(MatrixType& matrix, double& logdet, int& rank, INVmet
         }
     }
     case INVmethod::InvLu: {
-        Eigen::PartialPivLU<MatrixType> lu(matrix);
-        double det = lu.determinant();
-        if (det >= 1e-10 || det <= -1e-10) {
-            logdet = lu.matrixLU().diagonal().array().abs().log().sum();
-            matrix = lu.inverse();
-            method = INVmethod::InvLu;
-            ret = true;
-            break;
+        if constexpr (std::is_same<MatrixType, Eigen::MatrixXd>::value) {
+            if (matrix_operations::inverse_lu(matrix, logdet)) {
+                method = INVmethod::InvLu;
+                ret = true;
+                break;
+            }
+        } else {
+            Eigen::PartialPivLU<MatrixType> lu(matrix);
+            double det = lu.determinant();
+            if (det >= 1e-10 || det <= -1e-10) {
+                logdet = lu.matrixLU().diagonal().array().abs().log().sum();
+                matrix = lu.inverse();
+                method = INVmethod::InvLu;
+                ret = true;
+                break;
+            }
         }
     }
     case INVmethod::InvQr: {
@@ -109,9 +125,3 @@ template <typename T>
 int sgn(T val) {
     return (T(0) < val) - (val < T(0));
 }
-
-namespace matrix_operations {
-
-bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet);
-
-} // namespace matrix_operations

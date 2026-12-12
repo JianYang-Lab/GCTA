@@ -47,6 +47,9 @@ INLINE_BACKEND_SYMBOLS = (
     "numeric_backend::geqrf",
     "numeric_backend::ormqr",
     "numeric_backend::syevd",
+    "numeric_backend::syevd_2stage",
+    "numeric_backend::syevd_float",
+    "numeric_backend::syevd_2stage_float",
     "numeric_backend::gemv",
     "numeric_backend::gemm_call",
     "numeric_backend::syrk_call",
@@ -64,7 +67,7 @@ HEADER_LINK_SYMBOLS = {
         "numeric_backend::initialize",
         "numeric_backend::set_num_threads",
     ),
-    "infra/matrix_inverse.h": ("matrix_operations::",),
+    "infra/matrix_inverse.h": ("matrix_operations::", "square_matrix_inverse"),
     "analysis/grm/SparseGRM.h": ("read_sparse_grm",),
     "analysis/he/HERegression.h": ("he_regression::run", "he_regression::open_grm_inputs"),
 }

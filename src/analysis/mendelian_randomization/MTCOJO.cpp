@@ -6,8 +6,9 @@
 
 #include "data/summary/SummaryData.h"
 
-#include "infra/Logger.h"
 #include "infra/GzipInputStream.h"
+#include "infra/Logger.h"
+#include "infra/symmetric_eigen.h"
 
 #include <Eigen/Dense>
 
@@ -780,8 +781,8 @@ double heidi_outlier_topsnp(EigenVector& indi_het_pval, EigenVector bxy, EigenMa
             for (int j = i + 1; j < (n_indices_snp - 1); j++)
                 corr_d(i, j) = corr_d(j, i) = var_d(i, j) / sqrt(var_d(i, i) * var_d(j, j));
         double chival = (bxy_difference.array() * bxy_difference.array() / var_d.diagonal().array()).sum();
-        Eigen::SelfAdjointEigenSolver<EigenMatrix> saes(corr_d);
-        double global_heidi_pval = distributions::weighted_chi_square_upper(chival, saes.eigenvalues().cast<double>());
+        const Eigen::VectorXd eigenvalues = infra::symmetric_eigen_values(corr_d);
+        double global_heidi_pval = distributions::weighted_chi_square_upper(chival, eigenvalues);
         return (global_heidi_pval);
     }
 }

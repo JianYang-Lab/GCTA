@@ -1,11 +1,13 @@
 #include "analysis/reml/REMLBending.h"
 
 #include "infra/Logger.h"
+#include "infra/symmetric_eigen.h"
 
 #include <Eigen/Dense>
 
 #include <cstddef>
 #include <ostream>
+#include <type_traits>
 #include <vector>
 
 template <typename Scalar>
@@ -37,12 +39,25 @@ void reml_bending::bend_components(std::vector<Matrix<Scalar>>& components,
     projection.resize(0, 0);
     LOGGER << "Bending the GRM(s) to be positive-definite (may take a while if there are multiple GRMs)..." << std::endl;
     for (std::size_t i = 0; i + 1 < component_indices.size(); i++) {
-        Eigen::SelfAdjointEigenSolver<Matrix<Scalar>> eigensolver(
-            components[component_indices[i]]);
-        Vector<Scalar> eval = eigensolver.eigenvalues();
-        if (bend_eigenvalues(eval, diagonal_scale)) {
-            components[component_indices[i]] = eigensolver.eigenvectors() * Eigen::DiagonalMatrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>(eval) * eigensolver.eigenvectors().transpose();
-            LOGGER << "Bending the " << i + 1 << "th GRM completed." << std::endl;
+        if constexpr (std::is_same<Scalar, double>::value) {
+            const infra::SymmetricEigen eigensolver = infra::symmetric_eigen(components[component_indices[i]]);
+            Vector<Scalar> eval = eigensolver.eigenvalues_;
+            if (bend_eigenvalues(eval, diagonal_scale)) {
+                components[component_indices[i]] =
+                    eigensolver.eigenvectors_ * Eigen::DiagonalMatrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>(eval) *
+                    eigensolver.eigenvectors_.transpose();
+                LOGGER << "Bending the " << i + 1 << "th GRM completed." << std::endl;
+            }
+        } else {
+            const infra::SymmetricEigenFloat eigensolver =
+                infra::symmetric_eigen_float(components[component_indices[i]]);
+            Vector<Scalar> eval = eigensolver.eigenvalues_;
+            if (bend_eigenvalues(eval, diagonal_scale)) {
+                components[component_indices[i]] =
+                    eigensolver.eigenvectors_ * Eigen::DiagonalMatrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>(eval) *
+                    eigensolver.eigenvectors_.transpose();
+                LOGGER << "Bending the " << i + 1 << "th GRM completed." << std::endl;
+            }
         }
     }
 }

@@ -6,6 +6,7 @@
 
 #include "infra/Logger.h"
 #include "infra/string_utils.h"
+#include "infra/symmetric_eigen.h"
 
 #include <Eigen/Eigenvalues>
 
@@ -153,8 +154,7 @@ sbat::Result sbat::calculate_lambda(const Eigen::MatrixXf& genotypes, double cut
         correlation = reduced;
     }
 
-    const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXf> solver(correlation);
-    result.eigenvalues_ = solver.eigenvalues().cast<double>();
+    result.eigenvalues_ = infra::symmetric_eigen_values_float(correlation).cast<double>();
     return result;
 }
 

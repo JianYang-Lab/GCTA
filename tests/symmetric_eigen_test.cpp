@@ -60,6 +60,39 @@ void check_decomposition(const Eigen::MatrixXd& matrix, const std::string& label
     check(orthonormality < 1e-10, label + ": eigenvectors are not orthonormal");
     const Eigen::MatrixXd residual = symmetric * decomposition.eigenvectors_ - decomposition.eigenvectors_ * decomposition.eigenvalues_.asDiagonal();
     check(residual.norm() <= 1e-10 * std::max(1.0, symmetric.norm()), label + ": A * V differs from V * Lambda");
+
+    const Eigen::VectorXd values_only = infra::symmetric_eigen_values(matrix);
+    check(values_only.size() == decomposition.eigenvalues_.size() &&
+              (values_only - decomposition.eigenvalues_).norm() <= 1e-10 * std::max(1.0, symmetric.norm()),
+          label + ": eigenvalues-only differs from full decomposition");
+}
+
+void check_decomposition_float(const Eigen::MatrixXd& matrix_double, const std::string& label) {
+    const Eigen::MatrixXf matrix = matrix_double.cast<float>();
+    const Eigen::MatrixXf symmetric(matrix.selfadjointView<Eigen::Lower>());
+    const infra::SymmetricEigenFloat decomposition = infra::symmetric_eigen_float(matrix);
+    if (decomposition.eigenvalues_.size() != symmetric.rows() || decomposition.eigenvectors_.rows() != symmetric.rows() ||
+        decomposition.eigenvectors_.cols() != symmetric.cols()) {
+        check(false, label + " (float): unexpected decomposition size");
+        return;
+    }
+    for (Eigen::Index index = 1; index < decomposition.eigenvalues_.size(); index++) {
+        check(decomposition.eigenvalues_(index - 1) <= decomposition.eigenvalues_(index),
+              label + " (float): eigenvalues are not ascending");
+    }
+    const Eigen::MatrixXf identity = Eigen::MatrixXf::Identity(symmetric.rows(), symmetric.cols());
+    const float orthonormality =
+        (decomposition.eigenvectors_.transpose() * decomposition.eigenvectors_ - identity).cwiseAbs().maxCoeff();
+    check(orthonormality < 1e-4f, label + " (float): eigenvectors are not orthonormal");
+    const Eigen::MatrixXf residual =
+        symmetric * decomposition.eigenvectors_ - decomposition.eigenvectors_ * decomposition.eigenvalues_.asDiagonal();
+    check(residual.norm() <= 1e-4f * std::max(1.0f, symmetric.norm()),
+          label + " (float): A * V differs from V * Lambda");
+
+    const Eigen::VectorXf values_only = infra::symmetric_eigen_values_float(matrix);
+    check(values_only.size() == decomposition.eigenvalues_.size() &&
+              (values_only - decomposition.eigenvalues_).norm() <= 1e-4f * std::max(1.0f, symmetric.norm()),
+          label + " (float): eigenvalues-only differs from full decomposition");
 }
 
 // Matrices whose eigenpairs are known exactly.
@@ -96,8 +129,30 @@ void check_lower_triangle_only() {
 } // namespace
 
 int main() {
+    // Empty matrices return empty spectra without calling LAPACK.
+    check(infra::symmetric_eigen(Eigen::MatrixXd(0, 0)).eigenvalues_.size() == 0, "empty double full failed");
+    check(infra::symmetric_eigen_values(Eigen::MatrixXd(0, 0)).size() == 0, "empty double values failed");
+    check(infra::symmetric_eigen_float(Eigen::MatrixXf(0, 0)).eigenvalues_.size() == 0, "empty float full failed");
+    check(infra::symmetric_eigen_values_float(Eigen::MatrixXf(0, 0)).size() == 0, "empty float values failed");
+
     for (const Eigen::Index size : {1, 2, 3, 10, 64, 257}) {
-        check_decomposition(make_symmetric_matrix(size), "size " + std::to_string(size));
+        const Eigen::MatrixXd matrix = make_symmetric_matrix(size);
+        check_decomposition(matrix, "size " + std::to_string(size));
+        check_decomposition_float(matrix, "size " + std::to_string(size));
+    }
+    // Exercise the 2-stage eigenvalues-only path (>= 512) in both precisions.
+    {
+        const Eigen::MatrixXd large = make_symmetric_matrix(512);
+        const infra::SymmetricEigen full_double = infra::symmetric_eigen(large);
+        const Eigen::VectorXd vals_double = infra::symmetric_eigen_values(large);
+        check((vals_double - full_double.eigenvalues_).norm() <= 1e-10 * std::max(1.0, large.norm()),
+              "size 512 double 2-stage eigenvalues differ");
+
+        const Eigen::MatrixXf large_float = large.cast<float>();
+        const infra::SymmetricEigenFloat full_float = infra::symmetric_eigen_float(large_float);
+        const Eigen::VectorXf vals_float = infra::symmetric_eigen_values_float(large_float);
+        check((vals_float - full_float.eigenvalues_).norm() <= 1e-4f * std::max(1.0f, large_float.norm()),
+              "size 512 float 2-stage eigenvalues differ");
     }
     // Repeated eigenvalues leave the eigenvectors underdetermined but must
     // still come back orthonormal.

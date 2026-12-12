@@ -5,6 +5,7 @@
 #include "analysis/ld/LDScore.h"
 
 #include "infra/Logger.h"
+#include "infra/symmetric_eigen.h"
 
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
@@ -83,8 +84,8 @@ void ld_max::accumulate(const ld_score::Input& input, const std::vector<int>& po
             }
         }
 
-        Eigen::SelfAdjointEigenSolver<Eigen::MatrixXf> pca(rsq_sub);
-        Eigen::VectorXf inverse_eigenvalues = pca.eigenvalues();
+        const infra::SymmetricEigenFloat pca = infra::symmetric_eigen_float(rsq_sub);
+        Eigen::VectorXf inverse_eigenvalues = pca.eigenvalues_;
         double effective = 0.0;
         for (int j = 0; j < size; j++) {
             if (inverse_eigenvalues(j) < 1e-5) inverse_eigenvalues(j) = 0.0;
@@ -95,7 +96,7 @@ void ld_max::accumulate(const ld_score::Input& input, const std::vector<int>& po
         }
 
         LOGGER << "size = " << size << "; eff_m = " << effective << std::endl;
-        Eigen::MatrixXf inverse = pca.eigenvectors() * inverse_eigenvalues.asDiagonal() * pca.eigenvectors().transpose();
+        Eigen::MatrixXf inverse = pca.eigenvectors_ * inverse_eigenvalues.asDiagonal() * pca.eigenvectors_.transpose();
         inverse = inverse.array();
         Eigen::VectorXf q_diagonal(size);
         for (int j = 0; j < size; j++) q_diagonal(j) = inverse.col(j).dot(rsq_sub.row(j).transpose());

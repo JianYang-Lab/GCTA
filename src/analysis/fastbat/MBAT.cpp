@@ -6,6 +6,7 @@
 #include "analysis/fastbat/SBAT.h"
 
 #include "infra/Logger.h"
+#include "infra/symmetric_eigen.h"
 
 #include <Eigen/Eigenvalues>
 
@@ -81,9 +82,9 @@ void mbat::svd_decomposition(Eigen::MatrixXf& matrix, double proportion, int& ei
                              Eigen::VectorXd& eigenvalues_used, Eigen::MatrixXd& vectors_used) {
     Eigen::VectorXd cumulative;
     double sum = 0.0;
-    const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXf> solver(matrix);
-    const Eigen::VectorXd eigenvalues = solver.eigenvalues().cast<double>();
-    const Eigen::MatrixXd eigenvectors = solver.eigenvectors().cast<double>();
+    const infra::SymmetricEigenFloat solver = infra::symmetric_eigen_float(matrix);
+    const Eigen::VectorXd eigenvalues = solver.eigenvalues_.cast<double>();
+    const Eigen::MatrixXd eigenvectors = solver.eigenvectors_.cast<double>();
     int reverse = eigenvalues.size();
     cumulative.resize(reverse);
     const int num_eigenvalues = static_cast<int>(eigenvalues.size());
