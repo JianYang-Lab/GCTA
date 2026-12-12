@@ -239,6 +239,151 @@ bool test_whole_rows_match_codes() {
     return true;
 }
 
+// The whole-row reader maps retained rows across chunk starts. The payload
+// holds more rows than one chunk, with retained rows before, on both sides of
+// chunk boundaries and at the end.
+bool test_whole_rows_across_chunks() {
+    constexpr int snp_count = 20000;
+    constexpr int individual_count = 4;
+    std::mt19937 generator(54321);
+    std::vector<std::uint8_t> raw(snp_count);
+    for (std::uint8_t& value : raw) value = static_cast<std::uint8_t>(generator());
+    const std::string bytes(reinterpret_cast<const char*>(raw.data()), raw.size());
+
+    std::vector<int> snp_mask(snp_count, 0);
+    const std::vector<int> retained = {0, 1, 8191, 8192, 8193, 16383, 16384, 19999};
+    for (int index : retained) snp_mask[index] = 1;
+
+    std::istringstream input(bytes);
+    bed_file::Planes planes;
+    if (!check(bed_file::read_snp_major(input, snp_count, individual_count, snp_mask,
+                                        std::vector<int>(individual_count, 1),
+                                        static_cast<int>(retained.size()), individual_count, planes),
+               "chunked whole-row read failed")) {
+        return false;
+    }
+    for (std::size_t k = 0; k < retained.size(); k++) {
+        const int snp = retained[k];
+        if (!planes_match_codes(planes.first_[k], planes.second_[k], raw.data() + snp, individual_count,
+                                "chunked whole row " + std::to_string(snp))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A short chunk that ends in skipped rows is accepted, because only retained
+// rows check their read.
+bool test_chunked_trailing_skipped_truncation() {
+    constexpr int snp_count = 20000;
+    constexpr int individual_count = 4;
+    constexpr std::size_t available_rows = 8194;
+    std::mt19937 generator(24680);
+    std::vector<std::uint8_t> raw(available_rows);
+    for (std::uint8_t& value : raw) value = static_cast<std::uint8_t>(generator());
+
+    std::vector<int> snp_mask(snp_count, 0);
+    const std::vector<int> retained = {0, 8192, 8193};
+    for (int index : retained) snp_mask[index] = 1;
+
+    std::istringstream input(std::string(reinterpret_cast<const char*>(raw.data()), raw.size()));
+    bed_file::Planes planes;
+    if (!check(bed_file::read_snp_major(input, snp_count, individual_count, snp_mask,
+                                        std::vector<int>(individual_count, 1),
+                                        static_cast<int>(retained.size()), individual_count, planes),
+               "truncated trailing skipped rows reported an error")) {
+        return false;
+    }
+    for (std::size_t k = 0; k < retained.size(); k++) {
+        const int snp = retained[k];
+        if (!planes_match_codes(planes.first_[k], planes.second_[k], raw.data() + snp, individual_count,
+                                "truncated chunk row " + std::to_string(snp))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A short chunk before a later retained row fails, even when the truncated
+// row itself is skipped.
+bool test_chunked_truncation_before_retained() {
+    constexpr int snp_count = 20000;
+    constexpr int individual_count = 4;
+    std::mt19937 generator(13579);
+    std::vector<std::uint8_t> raw(8194);
+    for (std::uint8_t& value : raw) value = static_cast<std::uint8_t>(generator());
+
+    std::vector<int> snp_mask(snp_count, 0);
+    snp_mask[0] = 1;
+    snp_mask[19999] = 1;
+
+    std::istringstream input(std::string(reinterpret_cast<const char*>(raw.data()), raw.size()));
+    bed_file::Planes planes;
+    return check(!bed_file::read_snp_major(input, snp_count, individual_count, snp_mask,
+                                           std::vector<int>(individual_count, 1), 2, individual_count,
+                                           planes),
+                 "truncation before a retained row was accepted");
+}
+
+// The indexed whole-row reader maps pairs across chunk starts.
+bool test_indexed_across_chunks() {
+    constexpr int snp_count = 20000;
+    constexpr int individual_count = 4;
+    std::mt19937 generator(97531);
+    std::vector<std::uint8_t> raw(snp_count);
+    for (std::uint8_t& value : raw) value = static_cast<std::uint8_t>(generator());
+    const std::string bytes(reinterpret_cast<const char*>(raw.data()), raw.size());
+
+    const std::vector<std::pair<int, int>> pairs = {
+        {0, 0}, {8191, 1}, {8192, 2}, {8193, 3}, {16384, 4}, {19999, 5}};
+    std::istringstream input(bytes);
+    BitRows first(pairs.size(), BitRow(individual_count));
+    BitRows second(pairs.size(), BitRow(individual_count));
+    if (!check(bed_file::read_snp_major_indexed(input, pairs, std::vector<int>(individual_count, 1),
+                                                first, second),
+               "chunked indexed whole-row read failed")) {
+        return false;
+    }
+    for (const auto& pair : pairs) {
+        if (!planes_match_codes(first[pair.second], second[pair.second], raw.data() + pair.first,
+                                individual_count,
+                                "chunked indexed row " + std::to_string(pair.first))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The indexed reader stops after its last pair, so it must not require the
+// following rows, and a short chunk before a pair is an error.
+bool test_indexed_chunk_truncation() {
+    constexpr int individual_count = 4;
+    std::mt19937 generator(86420);
+    std::vector<std::uint8_t> raw(5000);
+    for (std::uint8_t& value : raw) value = static_cast<std::uint8_t>(generator());
+
+    std::istringstream truncated_input(std::string(reinterpret_cast<const char*>(raw.data()), raw.size()));
+    BitRows truncated_first(2, BitRow(individual_count));
+    BitRows truncated_second(2, BitRow(individual_count));
+    if (!check(!bed_file::read_snp_major_indexed(truncated_input, {{0, 0}, {10000, 1}},
+                                                 std::vector<int>(individual_count, 1), truncated_first,
+                                                 truncated_second),
+               "truncation before an indexed pair was accepted")) {
+        return false;
+    }
+
+    std::vector<std::uint8_t> short_raw(8193);
+    for (std::uint8_t& value : short_raw) value = static_cast<std::uint8_t>(generator());
+    std::istringstream short_input(std::string(reinterpret_cast<const char*>(short_raw.data()),
+                                               short_raw.size()));
+    BitRows short_first(2, BitRow(individual_count));
+    BitRows short_second(2, BitRow(individual_count));
+    return check(bed_file::read_snp_major_indexed(short_input, {{0, 0}, {8192, 1}},
+                                                  std::vector<int>(individual_count, 1), short_first,
+                                                  short_second),
+                 "indexed read consumed rows after its last pair");
+}
+
 } // namespace
 
 int main() {
@@ -255,6 +400,11 @@ int main() {
     ok = test_indexed_empty_pairs() && ok;
     ok = test_indexed_truncated() && ok;
     ok = test_whole_rows_match_codes() && ok;
+    ok = test_whole_rows_across_chunks() && ok;
+    ok = test_chunked_trailing_skipped_truncation() && ok;
+    ok = test_chunked_truncation_before_retained() && ok;
+    ok = test_indexed_across_chunks() && ok;
+    ok = test_indexed_chunk_truncation() && ok;
     if (!ok) return 1;
     std::cout << "bed_file tests passed" << std::endl;
     return 0;

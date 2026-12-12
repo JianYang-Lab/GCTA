@@ -89,6 +89,14 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K41: the eager whole-row BED reader read and expanded one SNP at a time.
+  `bed_file::read_snp_major` and `read_snp_major_indexed` now read a bounded
+  4 MiB chunk of rows and expand the retained rows in parallel, keeping the
+  per-sample subset path, skipped-row consumption and truncation semantics
+  unchanged. On a 512 MiB fixture (8192 samples, 262144 SNPs) the reader fell
+  from 0.676 s to 0.204 s at eight threads (0.662 s at one thread) and the
+  indexed reader from 0.606 s to 0.169 s, adding 4 MiB of peak RSS;
+  `analysis.bed_file` covers the chunk boundaries and partial chunks.
 - K40: `bivariate_reml::invert_v` kept a CPU-only legacy Cholesky helper with a
   double buffer and two OpenMP copies beside the backend-neutral
   `gcta_linalg::cholesky_inverse` path used on CUDA. Both backends now use

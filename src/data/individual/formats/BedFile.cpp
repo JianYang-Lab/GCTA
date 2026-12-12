@@ -1,5 +1,7 @@
 #include "data/individual/formats/BedFile.h"
 
+#include <omp.h>
+
 #include <algorithm>
 #include <bitset>
 #include <cstdint>
@@ -14,6 +16,15 @@ namespace {
 constexpr int SAMPLES_PER_CHUNK = 32;
 constexpr int SAMPLES_PER_WORD = 64;
 constexpr int CHUNKS_PER_WORD = SAMPLES_PER_WORD / SAMPLES_PER_CHUNK;
+
+// The whole-row path reads a bounded run of marker rows at once, leaving the
+// per-sample path and the output planes unchanged. A chunk holds at most
+// MAX_WHOLE_ROW_CHUNK_BYTES bytes so its buffer is independent of file size.
+constexpr std::size_t MAX_WHOLE_ROW_CHUNK_BYTES = 4 * 1024 * 1024;
+constexpr int MAX_WHOLE_ROW_CHUNK_ROWS = 8192;
+// expand_row loads the last 8-byte word of a row whole, so rows packed without
+// padding need this many bytes after the last row.
+constexpr std::size_t ROW_TAIL_PADDING = sizeof(std::uint64_t) - 1;
 
 bool keeps_every_sample(const std::vector<int>& individual_mask, int individual_count,
                         int retained_individual_count) {
@@ -99,9 +110,37 @@ void expand_row(const std::uint8_t* row, int individual_count, bool little_endia
     }
 }
 
-std::size_t row_bytes_padded(int individual_count) {
-    const std::size_t row_bytes = (static_cast<std::size_t>(individual_count) + 3) / 4;
-    return (row_bytes + sizeof(std::uint64_t) - 1) / sizeof(std::uint64_t) * sizeof(std::uint64_t);
+std::size_t row_bytes_for(int individual_count) {
+    return (static_cast<std::size_t>(individual_count) + 3) / 4;
+}
+
+int whole_row_chunk_rows(int individual_count) {
+    const std::size_t row_bytes = row_bytes_for(individual_count);
+    if (row_bytes == 0) return MAX_WHOLE_ROW_CHUNK_ROWS;
+    const std::size_t rows = std::max<std::size_t>(1, MAX_WHOLE_ROW_CHUNK_BYTES / row_bytes);
+    return static_cast<int>(std::min<std::size_t>(rows, MAX_WHOLE_ROW_CHUNK_ROWS));
+}
+
+// Expands the retained rows of one packed chunk. The output index of each
+// retained row is its index in the caller's planes, which the two lists map
+// from the row's slot in the buffer.
+void expand_chunk(const std::uint8_t* rows, std::size_t row_bytes, int individual_count,
+                  bool little_endian_memory, const std::vector<int>& slots,
+                  const std::vector<int>& outputs, BitRows& first, BitRows& second) {
+    const int count = static_cast<int>(slots.size());
+    if (count == 0) return;
+    if (count == 1 || omp_get_max_threads() == 1) {
+        for (int k = 0; k < count; k++) {
+            expand_row(rows + static_cast<std::size_t>(slots[k]) * row_bytes, individual_count,
+                       little_endian_memory, first[outputs[k]].data(), second[outputs[k]].data());
+        }
+        return;
+    }
+    #pragma omp parallel for schedule(static)
+    for (int k = 0; k < count; k++) {
+        expand_row(rows + static_cast<std::size_t>(slots[k]) * row_bytes, individual_count,
+                   little_endian_memory, first[outputs[k]].data(), second[outputs[k]].data());
+    }
 }
 
 } // namespace
@@ -114,33 +153,65 @@ bool read_snp_major(std::istream& input, int snp_count, int individual_count,
     planes.first_.assign(retained_snp_count, BitRow(retained_individual_count));
     planes.second_.assign(retained_snp_count, BitRow(retained_individual_count));
 
-    // Every sample retained: a row is read as a whole and expanded word by
-    // word. The per-sample path stays for a sample subset.
+    // Every sample retained: rows are read in bounded chunks and expanded in
+    // parallel. The per-sample path stays for a sample subset.
     const bool whole_rows = keeps_every_sample(individual_mask, individual_count, retained_individual_count);
-    const bool little_endian_memory = whole_rows ? little_endian() : false;
-    std::vector<std::uint8_t> row(whole_rows ? row_bytes_padded(individual_count) : 0);
+    if (whole_rows) {
+        const bool little_endian_memory = little_endian();
+        const std::size_t row_bytes = row_bytes_for(individual_count);
+        const int chunk_rows = whole_row_chunk_rows(individual_count);
+        std::vector<std::uint8_t> rows(static_cast<std::size_t>(chunk_rows) * row_bytes +
+                                       ROW_TAIL_PADDING);
+        std::vector<int> slots;
+        std::vector<int> outputs;
+        slots.reserve(static_cast<std::size_t>(chunk_rows));
+        outputs.reserve(static_cast<std::size_t>(chunk_rows));
+        int snp_indx = 0;
+        for (int chunk_start = 0; chunk_start < snp_count;) {
+            const int chunk_count = std::min(chunk_rows, snp_count - chunk_start);
+            input.read(reinterpret_cast<char*>(rows.data()),
+                       static_cast<std::streamsize>(static_cast<std::size_t>(chunk_count) * row_bytes));
+            const std::size_t bytes_read = static_cast<std::size_t>(input.gcount());
+            const int complete_rows =
+                row_bytes == 0
+                    ? chunk_count
+                    : static_cast<int>(std::min<std::size_t>(bytes_read / row_bytes, chunk_count));
+            slots.clear();
+            outputs.clear();
+            int next_snp = snp_indx;
+            for (int slot = 0; slot < complete_rows; slot++) {
+                if (!snp_mask[chunk_start + slot]) continue;
+                slots.push_back(slot);
+                outputs.push_back(next_snp++);
+            }
+            expand_chunk(rows.data(), row_bytes, individual_count, little_endian_memory, slots, outputs,
+                         planes.first_, planes.second_);
+            snp_indx = next_snp;
+            if (complete_rows == chunk_count) {
+                chunk_start += chunk_count;
+                continue;
+            }
+            // The stream ended inside this chunk. A retained row is the only
+            // one whose short read is checked, so truncation in a skipped row
+            // is harmless unless a later row is retained.
+            bool retained_later = false;
+            for (int row_index = chunk_start + complete_rows; row_index < snp_count; row_index++) {
+                if (snp_mask[row_index]) {
+                    retained_later = true;
+                    break;
+                }
+            }
+            return !retained_later;
+        }
+        return true;
+    }
 
     char ch;
     std::bitset<8> bits;
     int snp_indx = 0;
     for (int j = 0; j < snp_count; j++) {
         if (!snp_mask[j]) {
-            if (whole_rows) {
-                // A skipped row is consumed without a check, like the bytes below.
-                input.ignore(static_cast<std::streamsize>((individual_count + 3) / 4));
-            } else {
-                for (int i = 0; i < individual_count; i += 4) input.read(&ch, 1);
-            }
-            continue;
-        }
-        if (whole_rows) {
-            input.read(reinterpret_cast<char*>(row.data()),
-                       static_cast<std::streamsize>((individual_count + 3) / 4));
-            if (!input) return false;
-            expand_row(row.data(), individual_count, little_endian_memory, planes.first_[snp_indx].data(),
-                       planes.second_[snp_indx].data());
-            if (snp_indx == retained_snp_count) break;
-            snp_indx++;
+            for (int i = 0; i < individual_count; i += 4) input.read(&ch, 1);
             continue;
         }
         int indi_indx = 0;
@@ -175,31 +246,58 @@ bool read_snp_major_indexed(std::istream& input,
     const bool whole_rows = !first.empty() &&
                             keeps_every_sample(individual_mask, individual_count,
                                                static_cast<int>(first.front().size()));
-    const bool little_endian_memory = whole_rows ? little_endian() : false;
-    std::vector<std::uint8_t> row(whole_rows ? row_bytes_padded(individual_count) : 0);
+    if (whole_rows && !snp_pairs.empty()) {
+        const bool little_endian_memory = little_endian();
+        const std::size_t row_bytes = row_bytes_for(individual_count);
+        const int chunk_rows = whole_row_chunk_rows(individual_count);
+        const int last_row = snp_pairs.back().first;
+        std::vector<std::uint8_t> rows(static_cast<std::size_t>(chunk_rows) * row_bytes +
+                                       ROW_TAIL_PADDING);
+        std::vector<int> slots;
+        std::vector<int> outputs;
+        slots.reserve(static_cast<std::size_t>(chunk_rows));
+        outputs.reserve(static_cast<std::size_t>(chunk_rows));
+        int t1 = 0;
+        for (int chunk_start = 0; t1 < pair_count;) {
+            const int chunk_end = std::min(chunk_start + chunk_rows, last_row + 1);
+            const int chunk_count = chunk_end - chunk_start;
+            if (chunk_count <= 0) break;
+            input.read(reinterpret_cast<char*>(rows.data()),
+                       static_cast<std::streamsize>(static_cast<std::size_t>(chunk_count) * row_bytes));
+            const std::size_t bytes_read = static_cast<std::size_t>(input.gcount());
+            const int complete_rows =
+                row_bytes == 0
+                    ? chunk_count
+                    : static_cast<int>(std::min<std::size_t>(bytes_read / row_bytes, chunk_count));
+            slots.clear();
+            outputs.clear();
+            int next_pair = t1;
+            for (int slot = 0; slot < complete_rows; slot++) {
+                if (next_pair == pair_count || snp_pairs[next_pair].first != chunk_start + slot) continue;
+                slots.push_back(slot);
+                outputs.push_back(snp_pairs[next_pair].second);
+                next_pair++;
+            }
+            expand_chunk(rows.data(), row_bytes, individual_count, little_endian_memory, slots, outputs,
+                         first, second);
+            t1 = next_pair;
+            // Reading stops after the last requested row, so a short chunk
+            // always leaves either that row or a later requested row unread.
+            if (complete_rows != chunk_count) return false;
+            chunk_start = chunk_end;
+        }
+        return true;
+    }
 
     char ch;
     std::bitset<8> bits;
     int t1 = 0;
     for (int j = 0; t1 < pair_count; j++) {
         if (j != snp_pairs[t1].first) {
-            if (whole_rows) {
-                input.ignore(static_cast<std::streamsize>((individual_count + 3) / 4));
-            } else {
-                for (int i = 0; i < individual_count; i += 4) input.read(&ch, 1);
-            }
+            for (int i = 0; i < individual_count; i += 4) input.read(&ch, 1);
             continue;
         }
         const int snp_index = snp_pairs[t1].second;
-        if (whole_rows) {
-            input.read(reinterpret_cast<char*>(row.data()),
-                       static_cast<std::streamsize>((individual_count + 3) / 4));
-            if (!input) return false;
-            expand_row(row.data(), individual_count, little_endian_memory, first[snp_index].data(),
-                       second[snp_index].data());
-            t1++;
-            continue;
-        }
         int indi_indx = 0;
         for (int i = 0; i < individual_count;) {
             input.read(&ch, 1);
