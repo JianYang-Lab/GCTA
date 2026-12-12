@@ -1,5 +1,7 @@
+#include "infra/environment.h"
 #include "infra/numeric_backend.h"
 
+#include <cstdlib>
 #include <string>
 
 namespace numeric_backend {
@@ -23,5 +25,16 @@ void accelerate_dgemm(const char* transa, const char* transb, const int* rows, c
 DsyrkFunc dsyrk = &accelerate_dsyrk;
 DgemmFunc dgemm = &accelerate_dgemm;
 std::string current_name = "SYSTEM";
+
+void set_num_threads(int num_threads) {
+    // Accelerate ignores OMP_NUM_THREADS. On macOS 15+, BLASSetThreading pins
+    // single-thread invocations immediately; exporting VECLIB_MAXIMUM_THREADS
+    // when unset also bounds Accelerate's multi-threaded pool before its first
+    // BLAS call.
+    if (num_threads > 0 && std::getenv("VECLIB_MAXIMUM_THREADS") == nullptr) {
+        infra::set_environment("VECLIB_MAXIMUM_THREADS", std::to_string(num_threads));
+    }
+    BLASSetThreading(num_threads <= 1 ? BLAS_THREADING_SINGLE_THREADED : BLAS_THREADING_MULTI_THREADED);
+}
 
 } // namespace numeric_backend

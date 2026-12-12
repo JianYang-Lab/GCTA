@@ -7,6 +7,7 @@
 
 #include <cblas_new.h>
 #include <lapack.h>
+#include <thread_api.h>
 
 #include <type_traits>
 
@@ -85,5 +86,25 @@ inline void syrk_call(const char* uplo, const char* trans, const BlasIndex* orde
     cblas_dsyrk(CblasColMajor, detail::to_cblas_uplo(*uplo), detail::to_cblas_transpose(*trans), *order, *inner, *alpha,
                 input, *lda, *beta, output, *ldc);
 }
+
+// Per-thread guard that pins Accelerate to single-threaded BLAS/LAPACK while an
+// outer OpenMP region already distributes work across cores, preventing nested
+// OpenMP x GCD oversubscription and AMX contention on Apple Silicon.
+class ScopedSingleThreadBlas {
+  public:
+    ScopedSingleThreadBlas() : previous_(BLASGetThreading()) {
+        BLASSetThreading(BLAS_THREADING_SINGLE_THREADED);
+    }
+
+    ~ScopedSingleThreadBlas() {
+        BLASSetThreading(previous_);
+    }
+
+    ScopedSingleThreadBlas(const ScopedSingleThreadBlas&) = delete;
+    ScopedSingleThreadBlas& operator=(const ScopedSingleThreadBlas&) = delete;
+
+  private:
+    enum BLAS_THREADING previous_;
+};
 
 } // namespace numeric_backend

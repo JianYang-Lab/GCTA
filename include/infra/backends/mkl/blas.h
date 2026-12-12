@@ -63,4 +63,15 @@ inline void syrk_call(const char* uplo, const char* trans, const BlasIndex* orde
     ::dsyrk(uplo, trans, order, inner, alpha, input, lda, beta, output, ldc);
 }
 
+// MKL respects the surrounding OpenMP nesting policy directly, so no
+// per-thread BLAS toggle is needed inside an OpenMP parallel region.
+class ScopedSingleThreadBlas {
+  public:
+    ScopedSingleThreadBlas() = default;
+    ~ScopedSingleThreadBlas() = default;
+
+    ScopedSingleThreadBlas(const ScopedSingleThreadBlas&) = delete;
+    ScopedSingleThreadBlas& operator=(const ScopedSingleThreadBlas&) = delete;
+};
+
 } // namespace numeric_backend

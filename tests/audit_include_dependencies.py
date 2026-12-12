@@ -50,6 +50,7 @@ INLINE_BACKEND_SYMBOLS = (
     "numeric_backend::gemv",
     "numeric_backend::gemm_call",
     "numeric_backend::syrk_call",
+    "numeric_backend::ScopedSingleThreadBlas",
 )
 
 # These headers also provide macros, templates, or type aliases that do not
@@ -57,7 +58,12 @@ INLINE_BACKEND_SYMBOLS = (
 HEADER_LINK_SYMBOLS = {
     # BlasIndex is an alias and the INLINE_BACKEND_SYMBOLS wrappers are inline,
     # so only the entry points of gcta_infra tie a caller to that archive.
-    "infra/numeric_backend.h": ("numeric_backend::dsyrk", "numeric_backend::dgemm", "numeric_backend::initialize"),
+    "infra/numeric_backend.h": (
+        "numeric_backend::dsyrk",
+        "numeric_backend::dgemm",
+        "numeric_backend::initialize",
+        "numeric_backend::set_num_threads",
+    ),
     "infra/matrix_inverse.h": ("matrix_operations::",),
     "analysis/grm/SparseGRM.h": ("read_sparse_grm",),
     "analysis/he/HERegression.h": ("he_regression::run", "he_regression::open_grm_inputs"),

@@ -368,6 +368,8 @@ gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES gcta_infra Eigen
 
 gcta_add_unit_test(infra.symmetric_eigen symmetric_eigen_test LIBRARIES gcta_infra Eigen3::Eigen MATH)
 
+gcta_add_unit_test(infra.numeric_backend numeric_backend_test LIBRARIES gcta_infra MATH)
+
 gcta_add_unit_test(infra.logger logger_test LIBRARIES gcta_infra)
 
 gcta_add_unit_test(infra.random_normal random_normal_test LIBRARIES gcta_infra)

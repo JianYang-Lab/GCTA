@@ -8,4 +8,7 @@ DsyrkFunc dsyrk = &::dsyrk;
 DgemmFunc dgemm = &::dgemm;
 std::string current_name = "MKL";
 
+void set_num_threads(int) {
+}
+
 } // namespace numeric_backend

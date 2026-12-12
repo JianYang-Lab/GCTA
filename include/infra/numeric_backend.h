@@ -19,5 +19,6 @@ extern DsyrkFunc dsyrk;
 extern DgemmFunc dgemm;
 
 void initialize();
+void set_num_threads(int num_threads);
 
 } // namespace numeric_backend
