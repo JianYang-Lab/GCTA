@@ -13,6 +13,7 @@ import argparse
 import math
 import os
 import struct
+import sys
 from pathlib import Path
 
 from gcta_runner import baseline_path, read_table, remind_baseline_checksums, run_gcta
@@ -94,11 +95,41 @@ def run_scenario(gcta, work_dir, scenario, threads):
     return binary_path, snpinfo_path
 
 
+def compare_binary_records(actual_data, expected_data, scenario, actual_path):
+    assert len(actual_data) == len(expected_data), (
+        f"Binary size mismatch for {actual_path}: {len(actual_data)} != {len(expected_data)}"
+    )
+    layout = "<fffdI" if scenario == "fastgwa_lr_savebin" else "<fffddI"
+    record = struct.Struct(layout)
+    for index, (actual_row, expected_row) in enumerate(
+        zip(record.iter_unpack(actual_data), record.iter_unpack(expected_data), strict=True)
+    ):
+        assert actual_row[-1] == expected_row[-1], f"Count mismatch at {actual_path}[{index}]"
+        if scenario == "fastgwa_glmm_savebin":
+            af, beta, se, p_value, padj, _ = actual_row
+            exp_af, exp_beta, exp_se, exp_p, exp_padj, _ = expected_row
+            assert_close(padj, exp_padj, f"baseline adjusted P at {actual_path}[{index}]", 1e-6)
+        else:
+            af, beta, se, p_value, _ = actual_row
+            exp_af, exp_beta, exp_se, exp_p, _ = expected_row
+        assert_close(af, exp_af, f"baseline AF at {actual_path}[{index}]")
+        assert_close(beta, exp_beta, f"baseline beta at {actual_path}[{index}]")
+        assert_close(se, exp_se, f"baseline SE at {actual_path}[{index}]")
+        assert_close(p_value, exp_p, f"baseline P at {actual_path}[{index}]", 1e-6)
+
+
 def compare_baseline(binary, snpinfo, data_dir, scenario):
     for actual, name in ((binary, "bin"), (snpinfo, "snpinfo")):
         expected = baseline_path(data_dir, f"{scenario}.{name}")
         actual_data = actual.read_bytes()
         expected_data = expected.read_bytes()
+        if actual_data == expected_data:
+            continue
+        if name == "bin" and sys.platform == "darwin":
+            # One darwin baseline is shared across macOS releases (15, 26+),
+            # where last-bit Accelerate/libm differences alter raw float bytes.
+            compare_binary_records(actual_data, expected_data, scenario, actual)
+            continue
         assert actual_data == expected_data, f"Output differs from baseline: {actual}"
 
 

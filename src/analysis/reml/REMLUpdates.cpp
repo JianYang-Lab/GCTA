@@ -30,6 +30,7 @@ void expectation_maximization_impl(const reml_updates::Matrix<Scalar>& projectio
     updated.resize(component_count);
     #pragma omp parallel for
     for (int i = 0; i < component_count; i++) {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         scores(i) = (py.transpose() * components[component_indices[i]] * py)(0, 0);
         updated(i) = previous_variance(i) - previous_variance(i) * previous_variance(i) * (traces(i) - scores(i)) / sample_count;
     }
@@ -53,6 +54,7 @@ bool average_information_impl(const reml_updates::Matrix<Scalar>& projection,
     reml_updates::Matrix<Scalar> a_py(sample_count, component_count);
     #pragma omp parallel for
     for (int i = 0; i < component_count; i++) {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         a_py.col(i) = components[component_indices[i]] * py;
     }
 
@@ -60,6 +62,7 @@ bool average_information_impl(const reml_updates::Matrix<Scalar>& projection,
     hi.resize(component_count, component_count);
     #pragma omp parallel for
     for (int i = 0; i < component_count; i++) {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         scores(i) = (py.transpose() * a_py.col(i))(0, 0);
         reml_updates::Vector<Scalar> cvec = projection * a_py.col(i);
         hi(i, i) = (a_py.col(i).transpose() * cvec)(0, 0);

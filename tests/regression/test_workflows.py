@@ -13,6 +13,7 @@ workflows; the pinned baselines stay the historical oracle.
 import argparse
 import math
 import os
+import sys
 from pathlib import Path
 
 from gcta_runner import assert_tables_close, baseline_path, read_table, remind_baseline_checksums, run_gcta
@@ -336,6 +337,10 @@ def compare_outputs(actual, data_dir, scenario):
         assert expected.exists(), f"Missing baseline: {expected}"
         if scenario == "pca" and name.endswith(".eigenvec"):
             assert_eigenvectors_close(actual_path, expected)
+        elif scenario == "pca" and name.endswith(".eigenval"):
+            # The GRM input is float32 (largest eigenvalue ~2.31), so a near-zero
+            # eigenvalue shifts by ~1e-6 across Accelerate versions on macOS 15 vs 26+.
+            assert_tables_close(actual_path, expected, rel_tol=2e-5, abs_tol=5e-6)
         elif scenario == "fastgwa_lr_nofilter":
             assert_nofilter_close(actual_path, expected)
         else:
@@ -345,6 +350,11 @@ def compare_outputs(actual, data_dir, scenario):
 def assert_mlma_loco_covar_parity(work_dir):
     single = Path(work_dir) / "single" / "loco_covar.loco.mlma"
     multi = Path(work_dir) / "multi" / "loco_covar.loco.mlma"
+    if sys.platform == "darwin":
+        # Accelerate's float32 BLAS (cblas_sgemm/sgemv/sdot) reorders accumulation
+        # across thread counts on macOS 15, so 1-vs-4 thread parity is numeric.
+        assert_tables_close(single, multi)
+        return
     assert single.read_bytes() == multi.read_bytes(), (
         f"MLMA LOCO discrete-covariate output differs between 1 and 4 threads: {single}, {multi}"
     )

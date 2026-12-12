@@ -44,12 +44,22 @@ rm -rf "${PACKAGE_DIR}"
 mkdir -p "${PACKAGE_DIR}/bin"
 cp "${EXECUTABLE_PATH}" "${PACKAGE_DIR}/bin/${APP_NAME}"
 
-echo "[3/6] 修复 dylib 路径..."
+echo "[3/6] 修复 dylib 路径并重签..."
 dylibbundler -od -b \
     -x "${PACKAGE_DIR}/bin/${APP_NAME}" \
     -d "${PACKAGE_DIR}/lib" \
     -p @executable_path/../lib \
     -s "${INSTALL_DIR}/usr/lib"
+
+# Rewriting Mach-O load commands invalidates the existing ad-hoc signature,
+# which causes dyld to kill the process on Apple Silicon; re-sign and verify
+# every Mach-O file inside the package.
+while IFS= read -r LIBRARY; do
+    codesign --force --sign - "${LIBRARY}"
+    codesign --verify --strict "${LIBRARY}"
+done < <(find "${PACKAGE_DIR}/lib" -name '*.dylib' | sort)
+codesign --force --sign - "${PACKAGE_DIR}/bin/${APP_NAME}"
+codesign --verify --strict "${PACKAGE_DIR}/bin/${APP_NAME}"
 
 echo "[4/6] 检查 macOS 版本下限..."
 # The deployment target in CMakeLists.txt is the oldest macOS the executable

@@ -3340,6 +3340,7 @@ bool FastFAM::bin_grid_reml(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixed_
 
             #pragma omp parallel for
             for (int i = 0; i < n_trails; i++) {
+                const numeric_backend::ScopedSingleThreadBlas blas_guard;
                 double tao_value = start + i * step;
                 varcomps[i] = tao_value;
                 log_ls[i] = bin_log_l(tao_value, fam, weight_matrix, working_response, covar_);
@@ -3567,6 +3568,7 @@ void FastFAM::bin_grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& 
     if (options_.find("save_bin") != options_.end()) {
         #pragma omp parallel for schedule(dynamic)
         for (int i = 0; i < n_marker; i++) {
+            const numeric_backend::ScopedSingleThreadBlas blas_guard;
             int index_cur_marker = num_grammar_markers_ + i;
             item.valid_ = false;
             item.extracted_marker_index_ = marker_index[i];
@@ -3757,6 +3759,7 @@ void FastFAM::calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
     static thread_local GenoBufItem item;
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < marker_count; i++) {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         uint32_t cur_marker = marker_index[i];
         item.valid_ = false;
         item.extracted_marker_index_ = cur_marker;

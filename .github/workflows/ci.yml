@@ -246,12 +246,22 @@ jobs:
         # and the pinned style tools let style.audit register on macOS.
         run: |
           set -euo pipefail
-          brew install dylibbundler gsl libomp ninja
+          brew install ccache dylibbundler gsl libomp ninja zstd
           python3 -m venv "$RUNNER_TEMP/style-tools"
           "$RUNNER_TEMP/style-tools/bin/python" -m pip install --upgrade pip
           "$RUNNER_TEMP/style-tools/bin/python" -m pip install \
             "clang-format==${CLANG_FORMAT_VERSION}" "ruff==${RUFF_VERSION}"
           echo "$RUNNER_TEMP/style-tools/bin" >> "$GITHUB_PATH"
+      - name: Compile through ccache
+        run: |
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          echo "$(brew --prefix ccache)/libexec" >> "$GITHUB_PATH"
+      - name: Cache compiler output
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ matrix.image }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-${{ matrix.image }}-
       - name: Configure
         # The release preset takes MKL_DIR and GCTA_LEGACY_REFERENCE from the
         # environment; both are unset here, so macOS uses Accelerate and the
