@@ -53,6 +53,14 @@ if(GCTA_COVERAGE)
         message(FATAL_ERROR "GCTA_COVERAGE requires GCC, or Apple Clang on macOS")
     endif()
 endif()
+option(GCTA_ENABLE_LTO "Enable ThinLTO and dead-stripping on macOS Release builds" ON)
+if(APPLE AND GCTA_ENABLE_LTO AND CMAKE_BUILD_TYPE MATCHES "^[Rr][Ee][Ll][Ee][Aa][Ss][Ee]$"
+   AND NOT GCTA_SANITIZE AND NOT GCTA_COVERAGE)
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/lto-cache")
+    add_compile_options(-flto=thin)
+    add_link_options(-flto=thin -Wl,-dead_strip "-Wl,-cache_path_lto,${CMAKE_BINARY_DIR}/lto-cache")
+endif()
+
 # Opt-in SYRK for the typed GRM product: builds the lower triangle with
 # cblas_*syrk instead of GEMM. The default GEMM path stays bit-pinned to the
 # legacy artifacts; the SYRK path writes only the lower triangle and low-bit

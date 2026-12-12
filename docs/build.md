@@ -83,7 +83,7 @@ On Linux the install RPATH contains `$ORIGIN/../lib` and the configured external
 
 ## macOS
 
-The build uses Apple Clang and OpenMP. Install the toolchain and native dependencies with Homebrew:
+The build uses Apple Clang and OpenMP. Release builds enable ThinLTO and dead-stripping by default (`-DGCTA_ENABLE_LTO=OFF` disables them). Install the toolchain and native dependencies with Homebrew:
 
 ```sh
 brew install cmake ninja libomp
