@@ -89,6 +89,26 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K46: `sblup::estimate` scanned the full marker tail twice per column: once
+  serially to reserve the sparse LD matrix and once in the ordered OpenMP fill,
+  where `schedule(static)` left nearly all in-window work on the first thread.
+  Genome-ordered input now uses one monotone two-pointer pass to build an
+  exclusive `window_end` per marker and reserves/iterates only the in-window
+  prefix; unsorted positions and recurring chromosomes keep the original
+  full-tail predicate loops. On 100 samples, a 200000-marker fixture with
+  2000 chromosomes of 100 dense in-window markers and a 100-kb window,
+  medians of five interleaved runs after warmup with `OMP_DYNAMIC=FALSE` and
+  `MKL_NUM_THREADS=threads` fell from 20.21 s to 1.76 s at one thread and
+  9.88 s to 3.33 s at eight (peak RSS 1.47 GB both); on 50006 markers,
+  22 chromosomes and 101-kb spacing with no in-window partner, 1.41 s fell
+  to 0.18 s and 0.87 s to 0.33 s (peak RSS 90-91 MB both), with identical
+  `.sblup.cojo` SHA-256 at both thread counts. Small dense windows keep the
+  existing mutexed cache cost: five-run eight-thread medians were 1.80/1.49 s
+  and 1.81/1.55 s on a 4000-marker, 2000-sample, single-chromosome,
+  500-partner fixture and 2.05/2.11 s and 2.19/2.16 s on a 50006-marker,
+  500-sample, 22-chromosome, 100-partner fixture (baseline/candidate), so
+  wall stays within run-to-run variance while candidate CPU rises. `analysis.sblup`, `analysis.sblup.threads`,
+  `analysis.cojo_matrix.sblup` and `cli.typed_cojo.artifacts`/`errors` pin it.
 - K45: `project_loading::project` standardized one sample at a time and
   multiplied its genotype row by the loading matrix with an Eigen GEMV inside
   an OpenMP loop whose `ordered` clause had no ordered body. Projection now

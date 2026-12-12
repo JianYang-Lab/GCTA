@@ -279,6 +279,10 @@ gcta_add_unit_test(analysis.sblup sblup_test
     LIBRARIES gcta_analysis_cojo gcta_infra Eigen3::Eigen
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
+add_test(NAME analysis.sblup.threads COMMAND sblup_test)
+set_tests_properties(analysis.sblup.threads PROPERTIES
+
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
 
 gcta_add_unit_test(analysis.mbat mbat_test
     LIBRARIES gcta_analysis_fastbat gcta_infra
