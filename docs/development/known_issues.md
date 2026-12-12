@@ -89,6 +89,14 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K40: `bivariate_reml::invert_v` kept a CPU-only legacy Cholesky helper with a
+  double buffer and two OpenMP copies beside the backend-neutral
+  `gcta_linalg::cholesky_inverse` path used on CUDA. Both backends now use
+  `cholesky_inverse` (float promoted to double as on CUDA), with the original
+  matrix restored on Cholesky failure; the LU fallback is unchanged.
+  `analysis.bivariate_reml`, `analysis.bivariate_reml.threads`,
+  `analysis.reml_optimizer_edges` and the typed REML differentials anchor it
+  (`src/analysis/reml/BivariateREML.cpp`).
 - K39: `Geno::bgen2bed` combined ordered output with contiguous static chunks,
   so later chunks waited behind the first unfinished chunk and eight threads
   were slower than one. `schedule(static, 1)` now interleaves markers while

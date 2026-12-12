@@ -22,54 +22,6 @@
 namespace {
 
 template <typename Scalar>
-bool comput_inverse_logdet_ldlt(bivariate_reml::Matrix<Scalar>& matrix, double& logdet) {
-    uint64_t dimension = matrix.cols();
-    auto* matrix_mkl = new double[dimension * dimension];
-
-    #pragma omp parallel for
-    for (uint64_t j = 0; j < dimension; j++) {
-        for (uint64_t i = 0; i < dimension; i++) {
-            matrix_mkl[i * dimension + j] = matrix(i, j);
-        }
-    }
-
-    // MKL's Cholesky decomposition
-    int info = 0, int_n = (int)dimension;
-    char uplo = 'L';
-    numeric_backend::potrf(&uplo, &int_n, matrix_mkl, &int_n, &info);
-    if (info < 0) {
-        LOGGER.e(0, "Cholesky decomposition failed. Invalid values found in the matrix.\n");
-    } else if (info > 0) {
-        delete[] matrix_mkl;
-        return false;
-    } else {
-        logdet = 0.0;
-        for (uint64_t i = 0; i < dimension; i++) {
-            double diagonal_value = matrix_mkl[i * dimension + i];
-            logdet += log(diagonal_value * diagonal_value);
-        }
-
-        // Calculate V inverse
-        numeric_backend::potri(&uplo, &int_n, matrix_mkl, &int_n, &info);
-        if (info < 0) {
-            LOGGER.e(0, "invalid values found in the variance-covariance (V) matrix.\n");
-        } else if (info > 0) {
-            delete[] matrix_mkl;
-            return false;
-        } else {
-            #pragma omp parallel for
-            for (uint64_t j = 0; j < dimension; j++) {
-                for (uint64_t i = 0; i <= j; i++) matrix(i, j) = matrix(j, i) = matrix_mkl[i * dimension + j];
-            }
-        }
-    }
-
-    delete[] matrix_mkl;
-
-    return true;
-}
-
-template <typename Scalar>
 bool comput_inverse_logdet_lu(bivariate_reml::Matrix<Scalar>& matrix, double& logdet) {
     unsigned long dimension = matrix.cols();
     auto* matrix_mkl = new double[dimension * dimension];
@@ -385,19 +337,15 @@ bool bivariate_reml::invert_v(const Components<Scalar>& sparse_components,
     }
 
     if (method == 0) {
-        if (execution_context.backend == gcta_linalg::BackendKind::Cuda) {
-            bool ok = false;
-            if constexpr (std::is_same<Scalar, double>::value) {
-                ok = gcta_linalg::cholesky_inverse(execution_context, inverse, logdet);
-            } else {
-                Eigen::MatrixXd promoted = inverse.template cast<double>();
-                ok = gcta_linalg::cholesky_inverse(execution_context, promoted, logdet);
-                if (ok) inverse = promoted.template cast<Scalar>();
-            }
-            if (!ok) method = 1;
-        } else if (!comput_inverse_logdet_ldlt(inverse, logdet)) {
-            method = 1;
+        bool ok = false;
+        if constexpr (std::is_same<Scalar, double>::value) {
+            ok = gcta_linalg::cholesky_inverse(execution_context, inverse, logdet);
+        } else {
+            Eigen::MatrixXd promoted = inverse.template cast<double>();
+            ok = gcta_linalg::cholesky_inverse(execution_context, promoted, logdet);
+            if (ok) inverse = promoted.template cast<Scalar>();
         }
+        if (!ok) method = 1;
     }
     if (method == 1) {
         // Cholesky failed above or the method selected LU, which only the CPU implements.
