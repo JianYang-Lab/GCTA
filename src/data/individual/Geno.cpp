@@ -2262,24 +2262,28 @@ void Geno::recode_func(uintptr_t* genobuf, const std::vector<uint32_t>& marker_i
         item.extracted_marker_index_ = cur_marker;
 
         get_geno_double(genobuf, i, &item);
+        if (!item.valid_) continue;
+
+        // Formatting is independent per marker; ordered output only needs to
+        // serialize the counter and the completed line.
+        std::ostringstream line;
+        line << marker_->get_marker_str_extract(cur_marker) << "\t"
+             << item.af_ << "\t" << item.n_valid_allele_;
+        if (has_info_) line << "\t" << item.info_;
+        for (std::size_t j = 0; j < keep_sample_ct_; j++) {
+            line << "\t";
+            if (b_recode_save_miss_ && (item.missing_[j / 64] & (1UL << (j % 64)))) {
+                line << "NA";
+            } else {
+                line << item.geno_[j];
+            }
+        }
+        line << "\n";
 
         #pragma omp ordered
         {
-            if (item.valid_) {
-                num_marker_output_++;
-                os_out_ << marker_->get_marker_str_extract(cur_marker) << "\t"
-                        << item.af_ << "\t" << item.n_valid_allele_;
-                if (has_info_) os_out_ << "\t" << item.info_;
-                for (std::size_t j = 0; j < keep_sample_ct_; j++) {
-                    os_out_ << "\t";
-                    if (b_recode_save_miss_ && (item.missing_[j / 64] & (1UL << (j % 64)))) {
-                        os_out_ << "NA";
-                    } else {
-                        os_out_ << item.geno_[j];
-                    }
-                }
-                os_out_ << "\n";
-            }
+            num_marker_output_++;
+            os_out_ << line.str();
         }
     }
 }

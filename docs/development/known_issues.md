@@ -89,6 +89,10 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K42: `Geno::recode_func` formatted every sample value inside its ordered
+  output region, so other threads consumed CPU while waiting to write. Each
+  valid marker now builds its line independently, leaving only the output count
+  and completed-line write in the ordered region; `.xmat` stays byte-identical.
 - K41: the eager whole-row BED reader read and expanded one SNP at a time.
   `bed_file::read_snp_major` and `read_snp_major_indexed` now read a bounded
   4 MiB chunk of rows and expand the retained rows in parallel, keeping the
