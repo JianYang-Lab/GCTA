@@ -89,6 +89,27 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K47: `FastFAM::calculate_grammar` conditioned each marker with two nested MKL
+  GEMV calls inside its OpenMP loop. The covariate GRAMMAR-Gamma path now
+  decodes bounded batches (up to 64 columns and 8 MiB per buffer across
+  threads), projects each batch with one GEMM, and computes `gtg` and `gt_vi_y`
+  from the projected columns; `--save-bin` and no-covariate runs keep the
+  per-marker loop. The batch loop uses dynamic chunks because equal static
+  ranges made eight-thread runs slower than the per-marker loop (1.49 s vs
+  1.39 s baseline on the large fixture). With
+  `--est-vg HE` (the default REML grid search needs over ten minutes per run),
+  medians of eleven interleaved load-model runs on 3925 samples, 16 covariates
+  and 400000 markers (the 50000-marker fixture repeated eight times) fell from
+  7.52 s to 5.24 s at one thread and 1.57 s to 1.39 s at eight, with CPU at
+  eight threads falling from 10.96 s to 9.33 s and peak RSS rising from 122 MB
+  to 127 MB at one thread and 140 MB at eight. On the original 50000 markers
+  the association step fell from 0.94 s to 0.71 s at one thread and stayed
+  0.24/0.25 s at eight, and the full typed `fastgwa mlm --qcovar ...
+  --joint-covar` run was 74.5/73.7 s at one thread and 12.9/13.0 s at eight,
+  where gamma tuning dominates. `.fastGWA` SHA-256 and the `--save-bin`
+  `.bin`/`.snpinfo` bytes stayed identical. `workflow.fastgwa_mlm`,
+  `analysis.fastgwa_matrix.grammar_features`, `analysis.fastgwa_oracle.mlm`
+  and `cli.typed_fastgwa.artifacts`/`errors` pin it.
 - K46: `sblup::estimate` scanned the full marker tail twice per column: once
   serially to reserve the sparse LD matrix and once in the ordered OpenMP fill,
   where `schedule(static)` left nearly all in-window work on the first thread.
