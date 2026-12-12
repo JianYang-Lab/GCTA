@@ -245,6 +245,10 @@ void run_impl(const bivariate_reml_workflow::Options& options) {
             uni_id_map, keep_count, phenotypes.rows_.ids_, phenotypes.rows_.values_,
             options.selected_trait_, options.second_trait_,
             options.ignore_residual_covariance_);
+    if (bivariate.n1_ != static_cast<int>(bivariate.nms1_.size()) ||
+        bivariate.n2_ != static_cast<int>(bivariate.nms2_.size())) {
+        LOGGER.e(0, "bivariate REML cannot handle duplicate or conflicting phenotype records for the same FID:IID; each sample must have at most one record.");
+    }
     const int n1 = bivariate.n1_;
     const int n2 = bivariate.n2_;
     std::vector<int> nms1 = std::move(bivariate.nms1_);

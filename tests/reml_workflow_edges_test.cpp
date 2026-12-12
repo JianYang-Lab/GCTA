@@ -652,8 +652,26 @@ bool test_bivariate_duplicate_phenotypes(const Fixture& fixture) {
     options.output_prefix_ = (fixture.root_ / "bivar_duplicate").string();
     const DeathResult death =
         run_child([&]() { bivariate_reml_workflow::run(options); });
-    return expect_fatal(death, "Duplicate individual ID found",
-                        "duplicate bivariate");
+    bool ok = expect_fatal(death, "Duplicate individual ID found",
+                           "duplicate bivariate");
+
+    options.grm_file_ = fixture.grm_;
+    options.output_prefix_ = (fixture.root_ / "bivar_duplicate_grm").string();
+    const DeathResult single_death =
+        run_child([&]() { bivariate_reml_workflow::run(options); });
+    ok = expect_fatal(single_death, "duplicate or conflicting phenotype records",
+                      "duplicate bivariate with GRM") &&
+         ok;
+
+    options.grm_file_ = fixture.grm_list_;
+    options.multi_grm_ = true;
+    options.output_prefix_ = (fixture.root_ / "bivar_duplicate_mgrm").string();
+    const DeathResult multi_death =
+        run_child([&]() { bivariate_reml_workflow::run(options); });
+    ok = expect_fatal(multi_death, "duplicate or conflicting phenotype records",
+                      "duplicate bivariate with multiple GRMs") &&
+         ok;
+    return ok;
 }
 
 bool test_bivariate_mismatched_grm(const Fixture& fixture) {
