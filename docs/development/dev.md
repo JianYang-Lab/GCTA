@@ -148,10 +148,19 @@ exception until ported (ADR 0001); new direct calls belong in a Backend and new
 OpenMP in an Operator/Backend. Splitting a legacy loop into mutually exclusive
 specialized paths keeps the exception; making serial work parallel does not.
 
-Platform differences live in tests: `tests/baselines/<sys.platform>/` are
-optional overrides that fall back to shared baselines (`baseline_path` in
-`tests/regression/gcta_runner.py`), affected unit tests use narrow assertions,
-and tests pin BLAS threads with `MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS`.
+### Platform differences in tests
+
+`tests/baselines/<sys.platform>/` are optional overrides that fall back to
+shared baselines (`baseline_path` in `tests/regression/gcta_runner.py`),
+affected unit tests use narrow assertions, and tests pin BLAS threads with
+`MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS`.
+
+CTest labels describe what an entry covers. `platform-shared` marks a shared
+test entry that may still contain narrow platform assertions; `platform-unix`,
+`platform-linux` and `platform-macos` mark entries, or the mixed parts of an
+entry, that only apply there. `backend-*`, `gpu`, `reference` and `baseline`
+are orthogonal dimensions. The existing `unit` and `integration` labels keep
+their meaning.
 
 ## Regression requirements
 

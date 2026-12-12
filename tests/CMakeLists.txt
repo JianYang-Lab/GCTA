@@ -49,7 +49,7 @@ add_test(
     NAME data.integrity
     COMMAND ${Python3_EXECUTABLE} "${GCTA_TEST_DATA}/download.py" --check
 )
-set_tests_properties(data.integrity PROPERTIES LABELS "data" TIMEOUT 30)
+set_tests_properties(data.integrity PROPERTIES LABELS "data;platform-shared" TIMEOUT 30)
 
 # Typed differential tests compare the typed command tree against the pinned
 # legacy reference binary: the reference carries the retired raw-spelling side
@@ -57,6 +57,10 @@ set_tests_properties(data.integrity PROPERTIES LABELS "data" TIMEOUT 30)
 # comparison with an explicit SKIP notice; the project gate always configures
 # one.
 function(gcta_add_regression_test test_name script scenario label)
+    cmake_parse_arguments(PARSE_ARGV 4 arg "REFERENCE;BASELINE" "PLATFORM" "LABELS")
+    if(NOT arg_PLATFORM)
+        set(arg_PLATFORM shared)
+    endif()
     set(GCTA_TEST_REFERENCE_ARGS)
     set(GCTA_TEST_ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
     if(GCTA_LEGACY_REFERENCE)
@@ -78,8 +82,16 @@ function(gcta_add_regression_test test_name script scenario label)
             --scenario ${scenario}
             ${GCTA_TEST_REFERENCE_ARGS}
     )
+    set(test_labels "${label}" "platform-${arg_PLATFORM}")
+    if(arg_REFERENCE)
+        list(APPEND test_labels reference)
+    endif()
+    if(arg_BASELINE)
+        list(APPEND test_labels baseline)
+    endif()
+    list(APPEND test_labels ${arg_LABELS})
     set_tests_properties(${test_name} PROPERTIES
-        LABELS "${label}"
+        LABELS "${test_labels}"
         TIMEOUT 120
         ENVIRONMENT "${GCTA_TEST_ENVIRONMENT}"
     )
@@ -98,7 +110,10 @@ endfunction()
 # the executable, include directory and test registration in one place; the
 # keywords carry the per-test deviations.
 function(gcta_add_unit_test test_name target)
-    cmake_parse_arguments(PARSE_ARGV 2 arg "MATH" "" "LIBRARIES;ARGS;ENVIRONMENT")
+    cmake_parse_arguments(PARSE_ARGV 2 arg "MATH" "PLATFORM" "LIBRARIES;ARGS;ENVIRONMENT;LABELS")
+    if(NOT arg_PLATFORM)
+        set(arg_PLATFORM shared)
+    endif()
     add_executable(${target} ${target}.cpp)
     gcta_enable_project_warnings(${target})
     target_include_directories(${target} PRIVATE ${COMMON_INCLUDES})
@@ -109,7 +124,9 @@ function(gcta_add_unit_test test_name target)
         gcta_link_math(${target})
     endif()
     add_test(NAME ${test_name} COMMAND ${target} ${arg_ARGS})
-    set_tests_properties(${test_name} PROPERTIES LABELS "unit" TIMEOUT 120)
+    set(test_labels "unit" "platform-${arg_PLATFORM}")
+    list(APPEND test_labels ${arg_LABELS})
+    set_tests_properties(${test_name} PROPERTIES LABELS "${test_labels}" TIMEOUT 120)
     if(arg_ENVIRONMENT)
         set_tests_properties(${test_name} PROPERTIES ENVIRONMENT "${arg_ENVIRONMENT}")
     endif()

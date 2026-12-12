@@ -22,16 +22,19 @@ gcta_add_unit_test(infra.number_parsing number_parsing_test LIBRARIES gcta_infra
 gcta_add_unit_test(geno.lifecycle geno_lifecycle_test
     LIBRARIES geno Pgenlib sqlite3 libzstd Threads::Threads zlib OpenMP::OpenMP_CXX
         ${CMAKE_DL_LIBS}
-    ARGS "${GCTA_TEST_DATA}/gcta_legacy/toy")
+    ARGS "${GCTA_TEST_DATA}/gcta_legacy/toy"
+    LABELS platform-linux)
 
-gcta_add_unit_test(bgen.payload bgen_payload_test LIBRARIES gcta_data)
+gcta_add_unit_test(bgen.payload bgen_payload_test
+    LIBRARIES gcta_data
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.he he_test LIBRARIES gcta_analysis_he MATH)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME analysis.he.perturbed COMMAND he_test)
     set_tests_properties(analysis.he.perturbed PROPERTIES
 
-        LABELS "unit" TIMEOUT 120 ENVIRONMENT "MALLOC_PERTURB_=165")
+        LABELS "unit;platform-linux" TIMEOUT 120 ENVIRONMENT "MALLOC_PERTURB_=165")
 endif()
 
 gcta_add_unit_test(analysis.spa spa_test LIBRARIES gcta_analysis_fastbat MATH)
@@ -51,7 +54,8 @@ gcta_add_unit_test(analysis.snp_blup snp_blup_test
 gcta_add_unit_test(analysis.gwas_simulation gwas_simulation_test
     LIBRARIES gcta_analysis_simulation gcta_infra Eigen3::Eigen
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.ld_score ld_score_test
     LIBRARIES gcta_analysis_ld gcta_infra Eigen3::Eigen
@@ -61,7 +65,8 @@ gcta_add_unit_test(analysis.ld_score ld_score_test
 gcta_add_unit_test(analysis.ld_region ld_region_test
     LIBRARIES gcta_analysis_ld gcta_infra Eigen3::Eigen
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.ld_max ld_max_test
     LIBRARIES gcta_analysis_ld gcta_infra Eigen3::Eigen
@@ -103,24 +108,29 @@ gcta_add_unit_test(analysis.bivariate_reml bivariate_reml_test
 add_test(NAME analysis.bivariate_reml.threads COMMAND bivariate_reml_test)
 set_tests_properties(analysis.bivariate_reml.threads PROPERTIES
 
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+    LABELS "unit;platform-shared" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
 
 gcta_add_unit_test(analysis.reml_summary reml_summary_test LIBRARIES gcta_analysis_reml Eigen3::Eigen)
 
 gcta_add_unit_test(analysis.reml_report reml_report_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
-    MATH)
+    MATH
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.reml_design reml_design_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen)
 
 gcta_add_unit_test(analysis.reml_environment reml_environment_test
-    LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen)
+    LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
+    LABELS platform-unix)
 
-gcta_add_unit_test(analysis.reml_input reml_input_test LIBRARIES gcta_analysis_reml gcta_infra)
+gcta_add_unit_test(analysis.reml_input reml_input_test
+    LIBRARIES gcta_analysis_reml gcta_infra
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.reml_case_control reml_case_control_test
-    LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen)
+    LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.reml_sample_layout reml_sample_layout_test
     LIBRARIES gcta_analysis_reml Eigen3::Eigen)
@@ -136,7 +146,7 @@ gcta_add_unit_test(analysis.reml_diagonal reml_diagonal_test
 add_test(NAME analysis.reml_diagonal.threads COMMAND reml_diagonal_test)
 set_tests_properties(analysis.reml_diagonal.threads PROPERTIES
 
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+    LABELS "unit;platform-shared" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
 
 gcta_add_unit_test(analysis.reml_prediction reml_prediction_test
     LIBRARIES gcta_analysis_reml Eigen3::Eigen
@@ -161,7 +171,8 @@ gcta_add_unit_test(analysis.reml_analysis reml_analysis_test
 gcta_add_unit_test(analysis.reml_component_selection reml_component_selection_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.reml_fixed_correlation reml_fixed_correlation_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
@@ -199,12 +210,14 @@ gcta_add_unit_test(analysis.he_regression he_regression_test
 gcta_add_unit_test(analysis.he_bivariate_layout he_bivariate_layout_test
     LIBRARIES gcta_analysis_he gcta_infra Eigen3::Eigen
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.he_grm_input he_grm_input_test
     LIBRARIES gcta_analysis_he gcta_infra Eigen3::Eigen
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.mlma mlma_test
     LIBRARIES gcta_analysis_mlma gcta_analysis_grm gcta_infra Eigen3::Eigen
@@ -222,7 +235,7 @@ gcta_add_unit_test(analysis.mlma_genotype mlma_genotype_test
 add_test(NAME analysis.mlma_genotype.threads COMMAND mlma_genotype_test)
 set_tests_properties(analysis.mlma_genotype.threads PROPERTIES
 
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+    LABELS "unit;platform-shared" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
 
 gcta_add_unit_test(analysis.mlma_grm mlma_grm_test
     LIBRARIES gcta_analysis_mlma gcta_infra Eigen3::Eigen
@@ -231,7 +244,7 @@ gcta_add_unit_test(analysis.mlma_grm mlma_grm_test
 add_test(NAME analysis.mlma_grm.threads COMMAND mlma_grm_test)
 set_tests_properties(analysis.mlma_grm.threads PROPERTIES
 
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+    LABELS "unit;platform-shared" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
 
 gcta_add_unit_test(analysis.mlma_loco mlma_loco_test
     LIBRARIES gcta_analysis_mlma gcta_infra Eigen3::Eigen
@@ -244,7 +257,7 @@ gcta_add_unit_test(analysis.grm_alignment_matrix grm_alignment_matrix_test
 add_test(NAME analysis.grm_alignment_matrix.threads COMMAND grm_alignment_matrix_test)
 set_tests_properties(analysis.grm_alignment_matrix.threads PROPERTIES
 
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+    LABELS "unit;platform-shared" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
 
 gcta_add_unit_test(analysis.cojo cojo_test
     LIBRARIES gcta_analysis_cojo gcta_infra Eigen3::Eigen
@@ -258,7 +271,8 @@ gcta_add_unit_test(analysis.pc_adjust pc_adjust_test
 
 gcta_add_unit_test(analysis.pca_loading pca_loading_test
     LIBRARIES gcta_analysis_pca gcta_infra Eigen3::Eigen
-    MATH)
+    MATH
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.sblup sblup_test
     LIBRARIES gcta_analysis_cojo gcta_infra Eigen3::Eigen
@@ -268,16 +282,21 @@ gcta_add_unit_test(analysis.sblup sblup_test
 gcta_add_unit_test(analysis.mbat mbat_test
     LIBRARIES gcta_analysis_fastbat gcta_infra
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.sbat sbat_test
     LIBRARIES gcta_analysis_fastbat gcta_infra Eigen3::Eigen
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.population population_test LIBRARIES gcta_analysis_population)
 
-gcta_add_unit_test(analysis.dosage_map dosage_map_test LIBRARIES gcta_data gcta_infra MATH)
+gcta_add_unit_test(analysis.dosage_map dosage_map_test
+    LIBRARIES gcta_data gcta_infra
+    MATH
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.id_list id_list_test LIBRARIES gcta_data)
 
@@ -303,27 +322,42 @@ gcta_add_unit_test(analysis.genotype_matrix genotype_matrix_test
 
 gcta_add_unit_test(analysis.snp_filter snp_filter_test LIBRARIES gcta_data)
 
-gcta_add_unit_test(analysis.annotation_file annotation_file_test LIBRARIES gcta_data gcta_infra)
+gcta_add_unit_test(analysis.annotation_file annotation_file_test
+    LIBRARIES gcta_data gcta_infra
+    LABELS platform-unix)
 
-gcta_add_unit_test(analysis.multi_file_merge multi_file_merge_test LIBRARIES gcta_data)
+gcta_add_unit_test(analysis.multi_file_merge multi_file_merge_test
+    LIBRARIES gcta_data
+    LABELS platform-unix)
 
-gcta_add_unit_test(data.relationship_io relationship_io_test LIBRARIES gcta_data gcta_infra Eigen3::Eigen)
+gcta_add_unit_test(data.relationship_io relationship_io_test
+    LIBRARIES gcta_data gcta_infra Eigen3::Eigen
+    LABELS platform-unix)
 
-gcta_add_unit_test(analysis.summary_file summary_file_test LIBRARIES gcta_data gcta_infra MATH)
+gcta_add_unit_test(analysis.summary_file summary_file_test
+    LIBRARIES gcta_data gcta_infra
+    MATH
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.summary_data summary_data_test
     LIBRARIES gcta_data zlib Eigen3::Eigen
     MATH)
 
-gcta_add_unit_test(infra.system_info system_info_test LIBRARIES gcta_infra)
+gcta_add_unit_test(infra.system_info system_info_test
+    LIBRARIES gcta_infra
+    LABELS platform-unix)
 
-gcta_add_unit_test(infra.file_utils file_utils_test LIBRARIES gcta_infra)
+gcta_add_unit_test(infra.file_utils file_utils_test
+    LIBRARIES gcta_infra
+    LABELS platform-unix)
 
 gcta_add_unit_test(infra.string_utils string_utils_test LIBRARIES gcta_infra)
 
 gcta_add_unit_test(infra.vector_utils vector_utils_test LIBRARIES gcta_infra gcta_data)
 
-gcta_add_unit_test(infra.memory_info memory_info_test LIBRARIES gcta_infra)
+gcta_add_unit_test(infra.memory_info memory_info_test
+    LIBRARIES gcta_infra
+    LABELS platform-unix)
 
 gcta_add_unit_test(cli.cojo_cli cojo_cli_test LIBRARIES gcta_cli)
 
@@ -355,7 +389,9 @@ gcta_add_unit_test(cli.simulation_cli simulation_cli_test LIBRARIES gcta_cli)
 
 gcta_add_unit_test(cli.hapmap_distance_cli hapmap_distance_cli_test LIBRARIES gcta_cli)
 
-gcta_add_unit_test(cli.guard cli_guard_test LIBRARIES gcta_cli)
+gcta_add_unit_test(cli.guard cli_guard_test
+    LIBRARIES gcta_cli
+    LABELS platform-unix)
 
 gcta_add_unit_test(cli.next_cli next_cli_test LIBRARIES gcta_cli)
 if(LINUX)
@@ -364,13 +400,25 @@ if(LINUX)
     target_link_libraries(next_cli_test GSL::gsl)
 endif()
 
-gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES gcta_infra Eigen3::Eigen MATH)
+gcta_add_unit_test(matrix.inverse matrix_inverse_test
+    LIBRARIES gcta_infra Eigen3::Eigen
+    MATH
+    LABELS backend)
 
-gcta_add_unit_test(infra.symmetric_eigen symmetric_eigen_test LIBRARIES gcta_infra Eigen3::Eigen MATH)
+gcta_add_unit_test(infra.symmetric_eigen symmetric_eigen_test
+    LIBRARIES gcta_infra Eigen3::Eigen
+    MATH
+    LABELS backend)
 
-gcta_add_unit_test(infra.numeric_backend numeric_backend_test LIBRARIES gcta_infra MATH)
+gcta_add_unit_test(infra.numeric_backend numeric_backend_test
+    LIBRARIES gcta_infra
+    MATH
+    LABELS backend)
 
-gcta_add_unit_test(infra.sparse_solver sparse_solver_test LIBRARIES gcta_infra Eigen3::Eigen MATH)
+gcta_add_unit_test(infra.sparse_solver sparse_solver_test
+    LIBRARIES gcta_infra Eigen3::Eigen
+    MATH
+    LABELS backend)
 
 gcta_add_unit_test(infra.bit_ops bit_ops_test LIBRARIES gcta_infra)
 
@@ -383,7 +431,8 @@ gcta_add_unit_test(analysis.reml_optimizer_edges reml_optimizer_edges_test
     MATH
     # run_child() forks after earlier cases initialize OpenMP. The child cannot
     # reuse the parent's libgomp worker barrier; these death tests run serially.
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.reml_report_variants reml_report_variants_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
@@ -392,13 +441,18 @@ gcta_add_unit_test(analysis.reml_report_variants reml_report_variants_test
 gcta_add_unit_test(analysis.reml_workflow_edges reml_workflow_edges_test
     LIBRARIES gcta_workflows gcta_infra Eigen3::Eigen
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(infra.logger_edges logger_edges_test LIBRARIES gcta_infra)
 
-gcta_add_unit_test(cli.option_file_edges option_file_edges_test LIBRARIES gcta_infra)
+gcta_add_unit_test(cli.option_file_edges option_file_edges_test
+    LIBRARIES gcta_infra
+    LABELS platform-unix)
 
-gcta_add_unit_test(infra.gzip_stream gzip_stream_test LIBRARIES gcta_infra)
+gcta_add_unit_test(infra.gzip_stream gzip_stream_test
+    LIBRARIES gcta_infra
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.math_utils math_utils_test
     LIBRARIES gcta_infra dcdflib gcta_stat Eigen3::Eigen Boost::math
@@ -415,7 +469,8 @@ gcta_add_unit_test(analysis.grm_edges grm_edges_test
 
 gcta_add_unit_test(analysis.marker_edges marker_edges_test
     LIBRARIES gcta_data gcta_infra referencedata Eigen3::Eigen zlib libzstd
-    MATH)
+    MATH
+    LABELS platform-unix)
 
 gcta_add_unit_test(analysis.mlma_loco_edges mlma_loco_edges_test
     LIBRARIES gcta_analysis_mlma Eigen3::Eigen
@@ -430,12 +485,14 @@ gcta_add_unit_test(analysis.snp_filter_edges snp_filter_edges_test LIBRARIES gct
 gcta_add_unit_test(analysis.reml_branch_edges reml_branch_edges_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 gcta_add_unit_test(data.pheno_covar_internal pheno_covar_internal_test
     LIBRARIES gcta_data gcta_infra gcta_stat
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    LABELS platform-unix)
 
 # The linalg operator library: backend-independent solvers and the CPU folded
 # product. The folded kernel parallelizes over OpenMP panels with
@@ -456,7 +513,7 @@ gcta_add_unit_test(linalg.folded_product folded_product_test
     ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 add_test(NAME linalg.folded_product.threads COMMAND folded_product_test)
 set_tests_properties(linalg.folded_product.threads PROPERTIES
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
+    LABELS "unit;platform-shared" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
 
 gcta_add_unit_test(linalg.covariate_projector covariate_projector_test
     LIBRARIES gcta_linalg gcta_linalg_cpu
@@ -477,7 +534,7 @@ gcta_add_unit_test(linalg.gemm gemm_test
     ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 add_test(NAME linalg.gemm.threads COMMAND gemm_test)
 set_tests_properties(linalg.gemm.threads PROPERTIES
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
+    LABELS "unit;platform-shared" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
 
 # The SYRK backend: the same run-time backend dispatch as GEMM. The threads variant
 # runs the identical binary with four actual BLAS threads: every check,
@@ -489,14 +546,15 @@ gcta_add_unit_test(linalg.syrk syrk_test
     ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 add_test(NAME linalg.syrk.threads COMMAND syrk_test)
 set_tests_properties(linalg.syrk.threads PROPERTIES
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=4;VECLIB_MAXIMUM_THREADS=4")
+    LABELS "unit;platform-shared" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=4;VECLIB_MAXIMUM_THREADS=4")
 
 # Runtime backend dispatch: validates ExecutionContext error paths and ensures
 # CPU-only builds fail loudly on BackendKind::Cuda without silent fallback.
 gcta_add_unit_test(linalg.dispatch linalg_dispatch_test
     LIBRARIES gcta_linalg
     MATH
-    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+    LABELS backend)
 if(GCTA_ENABLE_CUDA)
     target_compile_definitions(linalg_dispatch_test PRIVATE GCTA_CUDA_ENABLED=1)
 
@@ -506,7 +564,8 @@ if(GCTA_ENABLE_CUDA)
     gcta_add_unit_test(linalg.cuda.operators linalg_cuda_test
         LIBRARIES gcta_linalg
         MATH
-        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+        LABELS gpu backend-cuda)
     # 77 is the test's own report of a CUDA-enabled build on a host without a
     # device (the compile-only CI image): a skip, not a failure.
     set_tests_properties(linalg.cuda.operators PROPERTIES SKIP_RETURN_CODE 77)
@@ -520,7 +579,9 @@ if(GCTA_ENABLE_METAL)
     gcta_add_unit_test(linalg.metal.operators linalg_metal_test
         LIBRARIES gcta_linalg
         MATH
-        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+        PLATFORM macos
+        LABELS gpu backend-metal)
     # 77 skips cleanly on headless hosts without a Metal GPU.
     set_tests_properties(linalg.metal.operators PROPERTIES SKIP_RETURN_CODE 77)
 endif()

@@ -8,7 +8,7 @@ add_test(
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_baselines.py" --source "${CMAKE_SOURCE_DIR}"
 )
 set_tests_properties(baselines.integrity PROPERTIES
-    LABELS "audit"
+    LABELS "audit;platform-shared"
     TIMEOUT 30
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
@@ -20,7 +20,7 @@ add_test(
         --build "${CMAKE_BINARY_DIR}"
 )
 set_tests_properties(cli.ledger.audit PROPERTIES
-    LABELS "audit"
+    LABELS "audit;platform-shared"
     TIMEOUT 30
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
@@ -32,7 +32,7 @@ add_test(
     --build "${CMAKE_BINARY_DIR}"
 )
 set_tests_properties(cli.capability_ledger.audit PROPERTIES
-    LABELS "audit"
+    LABELS "audit;platform-shared"
     TIMEOUT 30
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
@@ -42,7 +42,7 @@ add_test(
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_include_dependencies.py" --source "${CMAKE_SOURCE_DIR}"
 )
 set_tests_properties(build.include_dependencies.audit PROPERTIES
-    LABELS "audit"
+    LABELS "audit;platform-shared"
     TIMEOUT 30
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
@@ -54,7 +54,7 @@ add_test(
         --build "${CMAKE_BINARY_DIR}"
 )
 set_tests_properties(build.openmp.audit PROPERTIES
-    LABELS "audit"
+    LABELS "audit;platform-shared"
     TIMEOUT 30
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
@@ -71,7 +71,7 @@ if(CLANG_FORMAT_EXECUTABLE AND RUFF_EXECUTABLE)
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     )
     set_tests_properties(style.audit PROPERTIES
-        LABELS "audit"
+        LABELS "audit;platform-shared"
         TIMEOUT 900
         ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
     )
