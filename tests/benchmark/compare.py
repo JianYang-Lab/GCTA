@@ -30,8 +30,11 @@ DEFAULT_SCENARIOS = (
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Compare GCTA benchmark binaries")
-    parser.add_argument("--baseline", required=True)
-    parser.add_argument("--candidate", required=True)
+    # Both sides must be typed-CLI builds of this tree: prepare_scenario emits
+    # typed command words (grm build, reml univariate, fastgwa, ld matrix) and
+    # cannot drive the raw pinned reference binary.
+    parser.add_argument("--baseline", required=True, help="typed-CLI baseline build (not the raw pinned reference)")
+    parser.add_argument("--candidate", required=True, help="typed-CLI candidate build")
     parser.add_argument("--data", required=True)
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenarios", nargs="+", default=DEFAULT_SCENARIOS)
@@ -64,6 +67,9 @@ def run_once(binary, arguments, work_dir, name, threads, cpus=None):
 
 
 def compare_scenario(args, baseline, candidate, data, work, scenario):
+    # Baseline and candidate must both be typed-CLI builds: prepare_scenario
+    # returns typed command words, so the raw pinned reference is not usable
+    # on either side.
     scenario_work = work / scenario
     arguments, sample_count, marker_count = prepare_scenario(baseline, data, scenario_work, scenario)
     results = []

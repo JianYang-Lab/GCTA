@@ -123,9 +123,10 @@ def prepare_fastgwa_2df(gcta, work, sandwich=True, sample_count=4096, marker_cou
     repeat_plink(base, prefix, repeats)
     pheno, qcovar, envir = write_benchmark_phenotypes(prefix, sample_count)
     arguments = [
+        "fastgwa",
+        "lr",
         "--bfile",
         prefix,
-        "--fastGWA-lr",
         "--pheno",
         pheno,
         "--qcovar",
@@ -136,7 +137,7 @@ def prepare_fastgwa_2df(gcta, work, sandwich=True, sample_count=4096, marker_cou
         12345,
     ]
     if not sandwich:
-        arguments.append("--noSandwich")
+        arguments.append("--no-sandwich")
     return arguments, sample_count, marker_count * repeats
 
 
@@ -151,14 +152,15 @@ def prepare_fastgwa_family(gcta, work, option, envir, sample_count=1024, marker_
         gcta,
         work / "setup",
         "sparse",
-        ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
+        ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05],
     )
     arguments = [
+        "fastgwa",
+        option,
         "--bfile",
         prefix,
         "--grm-sparse",
         sparse,
-        option,
         "--pheno",
         pheno,
         "--qcovar",
@@ -182,7 +184,7 @@ def prepare_ld_matrix(work, sample_count=1024, marker_count=8193, spacing=1000, 
         fields[3] = str(1000 + index * spacing)
         spaced.append(" ".join(fields))
     prefix.with_suffix(".bim").write_text("\n".join(spaced) + "\n", encoding="utf-8")
-    return ["--bfile", prefix, "--ld-matrix", "--ld-wind", str(window)], sample_count, marker_count
+    return ["ld", "matrix", "--bfile", prefix, "--window-kb", str(window)], sample_count, marker_count
 
 
 def prepare_greml(gcta, data, work):
@@ -195,21 +197,25 @@ def prepare_greml(gcta, data, work):
         gcta,
         work / "setup",
         "grm",
-        ["--bfile", legacy, "--keep", keep, "--make-grm"],
+        ["grm", "build", "--bfile", legacy, "--keep", keep, "--part", "1", "1"],
     )
+    # The partition suffix is appended to the output prefix, so the v2 builder
+    # writes <out>.part_1_1.grm.bin while the setup console keeps <out>.
+    grm = Path(f"{grm}.part_1_1")
     return (
         [
+            "reml",
+            "univariate",
             "--grm",
             grm,
             "--pheno",
             legacy.with_suffix(".phen"),
-            "--reml",
-            "--reml-priors",
+            "--priors",
             0.5,
-            "--reml-maxit",
+            "--maxit",
             100,
-            "--reml-no-lrt",
-            "--reml-est-fix",
+            "--no-lrt",
+            "--est-fix",
         ],
         1024,
         1000,
@@ -224,25 +230,25 @@ def prepare_fastgwa(gcta, work, scenario):
     prefix = work / "input" / "family"
     write_plink_binary(prefix, markers, chromosomes)
     pheno, qcovar = write_family_phenotypes(prefix, markers, case_fraction=case_fraction)
-    arguments = ["--bfile", prefix]
-    if scenario not in ("fastgwa_lr", "fastgwa_lr_large"):
+    action = {
+        "fastgwa_lr": "lr",
+        "fastgwa_mlm": "mlm",
+        "fastgwa_exact": "exact",
+        "fastgwa_glmm": "binary",
+        "fastgwa_lr_large": "lr",
+        "fastgwa_mlm_large": "mlm",
+        "fastgwa_glmm_imbalanced": "binary",
+    }[scenario]
+    arguments = ["fastgwa", action, "--bfile", prefix]
+    if action != "lr":
         sparse = run_gcta(
             gcta,
             work / "setup",
             "sparse",
-            ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
+            ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05],
         )
         arguments.extend(("--grm-sparse", sparse))
-    option = {
-        "fastgwa_lr": "--fastGWA-lr",
-        "fastgwa_mlm": "--fastGWA-mlm",
-        "fastgwa_exact": "--fastGWA-mlm-exact",
-        "fastgwa_glmm": "--fastGWA-mlm-binary",
-        "fastgwa_lr_large": "--fastGWA-lr",
-        "fastgwa_mlm_large": "--fastGWA-mlm",
-        "fastgwa_glmm_imbalanced": "--fastGWA-mlm-binary",
-    }[scenario]
-    arguments.extend((option, "--pheno", pheno, "--qcovar", qcovar, "--seed", 12345))
+    arguments.extend(("--pheno", pheno, "--qcovar", qcovar, "--seed", 12345))
     if scenario in ("fastgwa_glmm", "fastgwa_glmm_imbalanced"):
         arguments.extend(("--mpheno", 2))
     return arguments, sample_count, marker_count
@@ -251,19 +257,19 @@ def prepare_fastgwa(gcta, work, scenario):
 def prepare_scenario(gcta, data, work, scenario):
     if scenario == "grm_legacy":
         prefix = data / "gcta_legacy" / "test"
-        return ["--bfile", prefix, "--make-grm"], 3925, 1000
+        return ["grm", "build", "--bfile", prefix, "--part", "1", "1"], 3925, 1000
     if scenario == "grm_synthetic":
         prefix = work / "input" / "synthetic"
         write_synthetic_plink(prefix)
-        return ["--bfile", prefix, "--make-grm"], 2048, 8193
+        return ["grm", "build", "--bfile", prefix, "--part", "1", "1"], 2048, 8193
     if scenario == "grm_large":
         prefix = work / "input" / "synthetic"
         write_synthetic_plink(prefix, sample_count=4096, marker_count=16385)
-        return ["--bfile", prefix, "--make-grm"], 4096, 16385
+        return ["grm", "build", "--bfile", prefix, "--part", "1", "1"], 4096, 16385
     if scenario == "grm_missing":
         prefix = work / "input" / "synthetic"
         write_synthetic_plink(prefix, profile="missing")
-        return ["--bfile", prefix, "--make-grm"], 2048, 8193
+        return ["grm", "build", "--bfile", prefix, "--part", "1", "1"], 2048, 8193
     if scenario == "grm_typed":
         prefix = work / "input" / "synthetic"
         write_synthetic_plink(prefix)
@@ -282,10 +288,10 @@ def prepare_scenario(gcta, data, work, scenario):
     if scenario in ("fastgwa_2df", "fastgwa_2df_nosandwich"):
         return prepare_fastgwa_2df(gcta, work, sandwich=scenario == "fastgwa_2df")
     if scenario in ("fastgwa_2df_mixed", "fastgwa_2df_mixed_nosandwich"):
-        extra = () if scenario == "fastgwa_2df_mixed" else ("--noSandwich",)
-        return prepare_fastgwa_family(gcta, work, "--fastGWA-mlm", True, extra=extra)
+        extra = () if scenario == "fastgwa_2df_mixed" else ("--no-sandwich",)
+        return prepare_fastgwa_family(gcta, work, "mlm", True, extra=extra)
     if scenario == "fastgwa_glmm_large":
-        return prepare_fastgwa_family(gcta, work, "--fastGWA-mlm-binary", False, extra=("--mpheno", "2"))
+        return prepare_fastgwa_family(gcta, work, "binary", False, extra=("--mpheno", "2"))
     if scenario == "ld_matrix":
         return prepare_ld_matrix(work)
     if scenario == "ld_matrix_dense":
@@ -296,9 +302,10 @@ def prepare_scenario(gcta, data, work, scenario):
 
 
 def thread_option(arguments):
-    # The typed grm build grammar spells the thread count --threads; the
-    # legacy raw spellings keep their historical --thread-num.
-    return "--threads" if arguments[:2] == ["grm", "build"] else "--thread-num"
+    # Every benchmark scenario drives the typed CLI tree now, whose shared
+    # spelling is --threads; the argument list stays in the signature because
+    # run.py and compare.py share this one call shape.
+    return "--threads"
 
 
 def sha256(path):
