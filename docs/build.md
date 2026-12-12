@@ -8,7 +8,7 @@ Prerequisites:
 - Ninja.
 - A C++17 compiler: GCC later than 7.0, or Clang later than 8.0 (`cmake/GCTAOptions.cmake` rejects anything else with `VERSION_GREATER`).
 - Intel MKL on Linux and Windows (`cmake/GCTAPlatform.cmake` calls `find_package(MKL REQUIRED)` on both).
-- GSL on every non-Windows platform (`cmake/GCTADependencies.cmake` calls `find_package(GSL REQUIRED)`).
+- GSL on Linux (`cmake/GCTADependencies.cmake` calls `find_package(GSL REQUIRED)` on Linux; macOS and Windows use C99 `tgamma`).
 - Python 3.10 or later when the tests are built (the default; `find_package(Python3 REQUIRED COMPONENTS Interpreter)` runs when `GCTA_BUILD_TESTING` is on; the style audit and the regression drivers use syntax that older interpreters reject).
 
 Initialize the plink-ng submodule before configuring:
@@ -86,7 +86,7 @@ On Linux the install RPATH contains `$ORIGIN/../lib` and the configured external
 The build uses Apple Clang and OpenMP. Install the toolchain and native dependencies with Homebrew:
 
 ```sh
-brew install cmake ninja libomp gsl
+brew install cmake ninja libomp
 ```
 
 The configuration searches Homebrew `libomp` under `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp`; set `GCTA_LIBOMP_ROOT` to the prefix of another installation.

@@ -246,7 +246,7 @@ jobs:
         # and the pinned style tools let style.audit register on macOS.
         run: |
           set -euo pipefail
-          brew install ccache dylibbundler gsl libomp ninja zstd
+          brew install ccache dylibbundler libomp ninja zstd
           python3 -m venv "$RUNNER_TEMP/style-tools"
           "$RUNNER_TEMP/style-tools/bin/python" -m pip install --upgrade pip
           "$RUNNER_TEMP/style-tools/bin/python" -m pip install \

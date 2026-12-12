@@ -44,7 +44,7 @@ target_link_libraries(gcta64
 # The math backend of the combination table travels with gcta64 on every OS.
 target_link_libraries(gcta64 gcta::math_abi)
 
-if(NOT WIN32)
+if(LINUX)
     target_link_libraries(gcta64 GSL::gsl)
 endif()
 
@@ -58,7 +58,7 @@ targets_includes(GCTA_TARGETS ${zstd_SOURCE_DIR}/lib)
 targets_includes(GCTA_TARGETS ${zlib_SOURCE_DIR})
 targets_includes(GCTA_TARGETS ${zlib_BINARY_DIR})
 
-if(NOT WIN32)
+if(LINUX)
     targets_includes(GCTA_TARGETS ${GSL_INCLUDE_DIRS})
 endif()
 

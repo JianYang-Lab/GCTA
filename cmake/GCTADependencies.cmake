@@ -114,7 +114,8 @@ target_include_directories(sqlite3 PUBLIC ${sqlite_SOURCE_DIR})
 
 find_package(Threads REQUIRED)
 
-if(NOT WIN32)
-    # NOTE: Install gsl with your system package manager
+if(LINUX)
+    # NOTE: Install gsl with your system package manager. Windows and macOS
+    # evaluate acat's gamma weights with C99 tgamma directly.
     find_package(GSL REQUIRED)
 endif()

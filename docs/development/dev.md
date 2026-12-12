@@ -116,7 +116,7 @@ OS-only code lives in `src/infra/os/<os>/`, backend-only code in
 `src/infra/backends/<backend>/` with private headers in
 `include/infra/backends/<backend>/`, code needing both is selected by its
 combination-table row, and shared code stays under `src/infra`, `include/infra`,
-`src/linalg` and `include/linalg`. GSL is required on non-Windows platforms.
+`src/linalg` and `include/linalg`. GSL is required on Linux.
 
 - Shared infra/linalg code carries no OS/architecture/math `#if`: `style.audit`
   ([tests/audit_style.py](../../tests/audit_style.py)) enforces this in those
