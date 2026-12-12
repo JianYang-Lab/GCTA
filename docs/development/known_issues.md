@@ -81,18 +81,11 @@ These are intentional for compatibility with the pinned reference binary.
   only a missing file at configure time, not a stale identifier inside one.
   Stale names in these branches were found by review after a rename; commit
   `44984f9` fixed one such regression.
-- The macOS build uses Accelerate's LP64 C interface, which the SDK marks
-  deprecated since macOS 13.3: the `cblas_*` calls of the linalg backend ("an
-  updated CBLAS interface supporting ILP64 is available"), the Fortran-style
-  `dsyrk_`/`dgemm_` binding and the CLAPACK `dpotrf_`/`dpotri_` ("the CLAPACK
-  interface is deprecated"). The SDK points to `-DACCELERATE_NEW_LAPACK` for
-  the replacement headers. The project stays on the LP64 interface because
-  the MKL pairs pass the same 32-bit indexes (`numeric_backend::BlasIndex`)
-  and the legacy callers under `src/analysis` use these names. The
-  deprecation warning is suppressed only around the inline wrappers of
-  `include/infra/backends/accelerate/blas.h` (`numeric_backend::potrf`,
-  `potri`, `getrf`, `getri`, `geqrf`, `ormqr` and `syevd`); the linalg
-  backend and the legacy callers still emit it.
+- The macOS build previously used Accelerate's deprecated pre-13.3 CLAPACK
+  and legacy CBLAS interface. It now compiles with `-DACCELERATE_NEW_LAPACK`
+  (without `ACCELERATE_LAPACK_ILP64`), keeping LP64 `int` indexes
+  (`numeric_backend::BlasIndex`) while targeting Apple's `$NEWLAPACK`
+  CBLAS/LAPACK entry points with zero deprecation warnings.
 
 ## Recently fixed
 

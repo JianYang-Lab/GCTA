@@ -2,32 +2,34 @@
 
 // The private declarations of the Accelerate backend, reached through the
 // generated infra/backend_selection.h. Accelerate is used through its LP64
-// interface, where every index is an int.
+// $NEWLAPACK interface (ACCELERATE_NEW_LAPACK without ACCELERATE_LAPACK_ILP64),
+// where every index is an int.
 
-#include <cblas.h>
-#include <clapack.h>
+#include <cblas_new.h>
+#include <lapack.h>
 
-extern "C" {
-// Accelerate's clapack.h declares no Fortran-style BLAS entry points, and both
-// OpenBLAS's f77blas.h and Accelerate's own fortran_blas.h conflict with
-// clapack.h or with Eigen's declarations. Declare only the routines the
-// project calls, with Eigen's prototypes (Eigen/src/misc/blas.h) so both can
-// be visible in one translation unit.
-int dgemv_(const char*, const int*, const int*, const double*, const double*, const int*, const double*, const int*, const double*, double*, const int*);
-int dsyrk_(const char*, const char*, const int*, const int*, const double*, const double*, const int*, const double*, double*, const int*);
-int dgemm_(const char*, const char*, const int*, const int*, const int*, const double*, const double*, const int*, const double*, const int*, const double*, double*, const int*);
-}
+#include <type_traits>
 
 namespace numeric_backend {
 
-// Accelerate's LP64 interface indexes with int.
-using BlasIndex = int;
+// Accelerate's LP64 $NEWLAPACK interface indexes with int.
+using BlasIndex = __LAPACK_int;
+static_assert(std::is_same<BlasIndex, int>::value,
+              "the numeric_backend interface passes int indexes, which is Accelerate's LP64 interface");
+
+namespace detail {
+
+inline CBLAS_TRANSPOSE to_cblas_transpose(char trans) {
+    return (trans == 'T' || trans == 't' || trans == 'C' || trans == 'c') ? CblasTrans : CblasNoTrans;
+}
+
+inline CBLAS_UPLO to_cblas_uplo(char uplo) {
+    return (uplo == 'U' || uplo == 'u') ? CblasUpper : CblasLower;
+}
+
+} // namespace detail
 
 // LAPACK and Fortran-style BLAS routines under their backend-neutral names.
-// CLAPACK has been deprecated since macOS 13.3; the project keeps it as its
-// LAPACK interface, so the wrappers suppress the deprecation warning locally.
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 inline void potrf(char* uplo, BlasIndex* order, double* matrix, BlasIndex* lda, BlasIndex* info) {
     ::dpotrf_(uplo, order, matrix, lda, info);
 }
@@ -61,25 +63,27 @@ inline void syevd(char* jobz, char* uplo, BlasIndex* order, double* matrix, Blas
                   double* work, BlasIndex* lwork, BlasIndex* iwork, BlasIndex* liwork, BlasIndex* info) {
     ::dsyevd_(jobz, uplo, order, matrix, lda, eigenvalues, work, lwork, iwork, liwork, info);
 }
-#pragma clang diagnostic pop
 
 inline void gemv(const char* trans, const BlasIndex* rows, const BlasIndex* cols, const double* alpha,
                  const double* matrix, const BlasIndex* lda, const double* vec_in, const BlasIndex* incx,
                  const double* beta, double* vec_out, const BlasIndex* incy) {
-    ::dgemv_(trans, rows, cols, alpha, matrix, lda, vec_in, incx, beta, vec_out, incy);
+    cblas_dgemv(CblasColMajor, detail::to_cblas_transpose(*trans), *rows, *cols, *alpha, matrix, *lda, vec_in, *incx,
+                *beta, vec_out, *incy);
 }
 
 inline void gemm_call(const char* transa, const char* transb, const BlasIndex* rows, const BlasIndex* cols,
                       const BlasIndex* inner, const double* alpha, const double* lhs, const BlasIndex* lda,
                       const double* rhs, const BlasIndex* ldb, const double* beta, double* output,
                       const BlasIndex* ldc) {
-    ::dgemm_(transa, transb, rows, cols, inner, alpha, lhs, lda, rhs, ldb, beta, output, ldc);
+    cblas_dgemm(CblasColMajor, detail::to_cblas_transpose(*transa), detail::to_cblas_transpose(*transb), *rows, *cols,
+                *inner, *alpha, lhs, *lda, rhs, *ldb, *beta, output, *ldc);
 }
 
 inline void syrk_call(const char* uplo, const char* trans, const BlasIndex* order, const BlasIndex* inner,
                       const double* alpha, const double* input, const BlasIndex* lda, const double* beta,
                       double* output, const BlasIndex* ldc) {
-    ::dsyrk_(uplo, trans, order, inner, alpha, input, lda, beta, output, ldc);
+    cblas_dsyrk(CblasColMajor, detail::to_cblas_uplo(*uplo), detail::to_cblas_transpose(*trans), *order, *inner, *alpha,
+                input, *lda, *beta, output, *ldc);
 }
 
 } // namespace numeric_backend

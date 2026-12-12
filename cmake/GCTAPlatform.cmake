@@ -145,8 +145,9 @@ if(GCTA_MATH_BACKEND STREQUAL "accelerate")
         COMMAND xcrun --sdk macosx --show-sdk-path
         OUTPUT_VARIABLE MACOSX_SDK_PATH
         OUTPUT_STRIP_TRAILING_WHITESPACE)
-    # The backend includes only <cblas.h> and <clapack.h> from these headers
-    # (include/infra/backends/accelerate/blas.h). The Homebrew OpenBLAS
+    # The backend includes <cblas_new.h> and <lapack.h> from these headers
+    # (include/infra/backends/accelerate/blas.h) under ACCELERATE_NEW_LAPACK
+    # (LP64 int indexes, without ACCELERATE_LAPACK_ILP64). The Homebrew OpenBLAS
     # headers stay off the include path: nothing includes them, and their
     # own <cblas.h> would take vecLib's place whenever they come first.
     set(VECLIB_INCLUDE_DIR "${MACOSX_SDK_PATH}/System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/Headers")
@@ -222,7 +223,10 @@ elseif(GCTA_COMBINATION STREQUAL "windows+mkl")
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
     set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/no_override.cpp)
 elseif(GCTA_COMBINATION STREQUAL "macos+accelerate")
-    set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_BLAS)
+    # ACCELERATE_NEW_LAPACK without ACCELERATE_LAPACK_ILP64 selects Apple's
+    # LAPACK 3.9+ / CBLAS $NEWLAPACK entry points while keeping LP64 int
+    # indexes matching numeric_backend::BlasIndex.
+    set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_BLAS ACCELERATE_NEW_LAPACK)
     set(GCTA_MATH_LINK_LIBRARIES ${ACCELERATE_LIBRARY})
     set(GCTA_MATH_INCLUDE_DIRS ${VECLIB_INCLUDE_DIR})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/accelerate/numeric_backend.cpp)
@@ -285,5 +289,5 @@ endfunction()
 add_library(gcta_math_abi INTERFACE)
 add_library(gcta::math_abi ALIAS gcta_math_abi)
 target_compile_definitions(gcta_math_abi INTERFACE ${GCTA_MATH_EIGEN_DEFINITIONS})
-target_include_directories(gcta_math_abi INTERFACE ${GCTA_MATH_INCLUDE_DIRS})
+target_include_directories(gcta_math_abi SYSTEM INTERFACE ${GCTA_MATH_INCLUDE_DIRS})
 target_link_libraries(gcta_math_abi INTERFACE ${GCTA_MATH_LINK_LIBRARIES})
