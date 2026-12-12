@@ -44,9 +44,7 @@ std::vector<int> ld_pruning::correlated_markers(int size, int start, const float
         const auto first_count = counts.find(first[i]);
         const auto second_count = counts.find(second[i]);
         if (first_count->second < second_count->second) {
-            scratch_value = first[i];
-            first[i] = second[i];
-            second[i] = scratch_value;
+            std::swap(first[i], second[i]);
         }
     }
     std::stable_sort(first.begin(), first.end());

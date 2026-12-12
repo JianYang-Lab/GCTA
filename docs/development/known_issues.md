@@ -89,6 +89,10 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K38: `ld_pruning::correlated_markers` shared one swap temporary between
+  OpenMP workers. The loop now uses `std::swap`, preserving the output order;
+  `analysis.ld_pruning_legacy` and a focused ThreadSanitizer reproduction
+  verify the original path.
 - K37: OpenMP flags reached only the targets that named them, so 31 project
   translation units with legacy `#pragma omp` loops in the `analysis` and
   `data` modules compiled them serially. `gcta_add_module` now links
