@@ -18,18 +18,15 @@ namespace {
 
 Eigen::MatrixXf compute_gram(const gcta_linalg::ExecutionContext& context, const Eigen::MatrixXf& genotypes,
                              int start_col, int sub_size) {
-    if (context.backend == gcta_linalg::BackendKind::Cuda || context.backend == gcta_linalg::BackendKind::Metal) {
-        Eigen::MatrixXf product(sub_size, genotypes.cols());
-        const gcta_linalg::ConstMatrixView<float> left_view(
-            genotypes.data() + static_cast<Eigen::Index>(start_col) * genotypes.outerStride(), genotypes.rows(),
-            sub_size, genotypes.outerStride());
-        const gcta_linalg::ConstMatrixView<float> right_view(genotypes);
-        gcta_linalg::MatrixView<float> out_view(product);
-        gcta_linalg::gemm(context, left_view, right_view, out_view, gcta_linalg::Transpose::Yes,
-                          gcta_linalg::Transpose::No);
-        return product;
-    }
-    return genotypes.block(0, start_col, genotypes.rows(), sub_size).transpose() * genotypes;
+    Eigen::MatrixXf product(sub_size, genotypes.cols());
+    const gcta_linalg::ConstMatrixView<float> left_view(
+        genotypes.data() + static_cast<Eigen::Index>(start_col) * genotypes.outerStride(), genotypes.rows(),
+        sub_size, genotypes.outerStride());
+    const gcta_linalg::ConstMatrixView<float> right_view(genotypes);
+    gcta_linalg::MatrixView<float> out_view(product);
+    gcta_linalg::gemm(context, left_view, right_view, out_view, gcta_linalg::Transpose::Yes,
+                      gcta_linalg::Transpose::No);
+    return product;
 }
 
 template <typename Scalar>
