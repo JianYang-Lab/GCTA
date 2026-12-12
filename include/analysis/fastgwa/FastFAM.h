@@ -172,7 +172,7 @@ class FastFAM {
     Eigen::ConjugateGradient<SpMat, Eigen::Lower | Eigen::Upper> solver_;
     void grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index, const SpMat& fam);
     void decode_geno_block(uintptr_t* geno, const std::vector<uint32_t>& marker_index, int start, int count,
-                           Eigen::MatrixXd& genotype_matrix, std::vector<uint8_t>& is_valids);
+                           Eigen::MatrixXd& genotype_matrix, std::vector<uint8_t>& is_valids, bool parallel = true);
     std::vector<double> v_chisq_;
     std::vector<double> grammar_gamma_estimates_;
     std::vector<uint8_t> b_valids_;

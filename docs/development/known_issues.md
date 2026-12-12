@@ -89,6 +89,18 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K44: `FastFAM::calculate_gwa` conditioned each marker with two nested MKL
+  GEMV calls inside its OpenMP loop. The covariate LR path now decodes bounded
+  batches (up to 64 columns and 8 MiB per buffer across threads), performs one
+  GEMM projection per batch, and computes the statistics from the projected
+  columns; `--save-bin` keeps the per-marker path because the GEMM rounds the
+  raw double statistics differently. On 3925 samples, 50000 markers and 16
+  covariates the typed `fastgwa lr --qcovar ... --joint-covar` run fell from
+  0.78 s to 0.56 s at one thread and 0.25 s to 0.22 s at eight threads with an
+  identical `.fastGWA` hash and peak RSS rising from 70 MB to 86 MB at eight
+  threads; `workflow.fastgwa_lr`, `workflow.fastgwa_lr_nofilter`,
+  `workflow.fastgwa_save_pheno`, `analysis.fastgwa_oracle.lr` and
+  `cli.typed_fastgwa.artifacts` pin it.
 - K43: `ld_score::compute_gram` used `gemm` only on CUDA and a separate Eigen
   block product on CPU. Both backends now use the same MatrixView and `gemm`
   Operator; `analysis.ld_score`, `analysis.ld_max`, `analysis.ld_max_edges`,
