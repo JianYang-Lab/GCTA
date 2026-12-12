@@ -2,20 +2,19 @@
 
 """Differential tests for the typed `simu qt|cc` commands.
 
-The typed `gcta64 simu qt|cc ...` commands are the only in-tree entry. Every
-artifacts scenario runs its retired raw --simu-* spelling on the pinned
-legacy reference binary (--reference or GCTA_LEGACY_REFERENCE; without one
-the old side is skipped with an explicit notice) and the typed command on
-the current gcta64, with the seed pinned to 12345 so both processes draw the
-same random stream, and compares the .phen and .par artifacts byte for
-byte. The environmental noise stream comes from std::random_device, so the
-differential additionally requires both processes to run with the pinned
-deterministic random device preloaded (ctest sets LD_PRELOAD to
-gcta_test_random_device for this scenario, mirroring workflow.simu_emb).
+The typed `gcta64 simu qt|cc ...` commands are the only in-tree entry. Rows
+with a compatible random stream also run their retired raw --simu-* spelling
+on the pinned legacy reference (--reference or GCTA_LEGACY_REFERENCE; without
+one the old side is skipped with an explicit notice) and compare .par byte for
+byte. The reference predates the current .phen and some effect RNG streams, so
+those artifacts and typed-only rows instead compare two typed runs with the
+same seed. Legacy differentials preload gcta_test_random_device through
+LD_PRELOAD so both processes draw the same environmental noise stream.
 The dosage row proves the typed simulator reads the same MACH dosage
-genotypes through read_next_genotypes. emBayesB runs compare .emb and .par: neither
-path writes a .phen file while --em-bayes-b is active. Logs and console output
-are not compared: the new entry point does not reproduce the legacy banner.
+genotypes through read_next_genotypes. emBayesB runs compare .emb and .par:
+neither path writes a .phen file while --em-bayes-b is active. Logs and console
+output are not compared: the new entry point does not reproduce the legacy
+banner.
 The errors scenario pins the parse contract: help exits 0, usage errors exit 2
 without creating a log file, and runtime analysis failures keep exit 1 with a
 log.
@@ -63,9 +62,9 @@ def check_pair(
     runs with the same seed) instead of against the reference.
     """
     old_prefix = None
-    if reference:
+    if reference and not typed_only:
         old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads)
-    else:
+    elif not typed_only:
         print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
@@ -75,7 +74,7 @@ def check_pair(
         threads=threads,
         thread_flag="--threads",
     )
-    if old_prefix and not typed_only:
+    if old_prefix:
         for suffix in suffixes:
             if suffix == ".phen":
                 continue  # noise stream: typed-vs-typed below, the reference predates it
@@ -87,11 +86,6 @@ def check_pair(
     # pin the seeded typed outputs typed-vs-typed instead of against the
     # reference (the no-rep .par rows keep the reference byte oracle).
     if ".phen" in suffixes or typed_only:
-        for _name_suffix, _repeat_arguments in (
-            ("", ["simu", *new_arguments]),
-            ("_rep1", ["simu", *new_arguments, "--rep", 1]),
-        ):
-            pass
         repeat = run_gcta(
             gcta,
             work,
@@ -215,7 +209,7 @@ def check_artifacts(gcta, work, reference=None):
         threads=4,
         typed_only=True,
     )
-    old_prefix, new_prefix = pair(
+    _, new_prefix = pair(
         "embayesb_default",
         [*legacy_base, "--simu-qt", "--simu-hsq", 0.5, "--simu-embayesb"],
         [*next_base, "--hsq", 0.5, "--em-bayes-b"],
@@ -223,9 +217,8 @@ def check_artifacts(gcta, work, reference=None):
         threads=1,
         typed_only=True,
     )
-    assert not Path(f"{old_prefix}.phen").exists()
     assert not Path(f"{new_prefix}.phen").exists()
-    old_prefix, new_prefix = pair(
+    _, new_prefix = pair(
         "embayesb_output_causal",
         [*legacy_base, "--simu-qt", "--simu-hsq", 0.5, "--simu-embayesb", "--simu-ouput-causal"],
         [*next_base, "--hsq", 0.5, "--em-bayes-b", "--output-causal"],
@@ -233,7 +226,6 @@ def check_artifacts(gcta, work, reference=None):
         threads=4,
         typed_only=True,
     )
-    assert not Path(f"{old_prefix}.phen").exists()
     assert not Path(f"{new_prefix}.phen").exists()
     pair(
         "mbfile",
