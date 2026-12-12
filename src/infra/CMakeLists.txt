@@ -23,6 +23,7 @@ gcta_axis_sources(gcta_backend_sources "${CMAKE_CURRENT_SOURCE_DIR}"
     ${GCTA_NUMERIC_BACKEND_SOURCE}
     ${GCTA_SYMMETRIC_EIGEN_SOURCE}
     ${GCTA_DENSE_INVERT_SOURCE}
+    ${GCTA_SPARSE_SOLVER_SOURCE}
     ${GCTA_RUNTIME_OVERRIDE_SOURCE})
 
 gcta_add_module(gcta_infra SOURCES

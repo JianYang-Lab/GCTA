@@ -3,9 +3,10 @@
 #include "analysis/cojo/SBLUP.h"
 
 #include "infra/Logger.h"
+#include "infra/sparse_solver.h"
 
 #include <Eigen/Dense>
-#include <Eigen/SparseCholesky>
+#include <Eigen/SparseCore>
 
 #include <algorithm>
 #include <cmath>
@@ -64,14 +65,9 @@ sblup::Vector<Scalar> sblup::estimate(const Input<Scalar>& input) {
     }
 
     LOGGER << "Estimating the joint effects of all SNPs ..." << std::endl;
-    Eigen::SimplicialLDLT<Sparse> solver;
-    solver.compute(ld_matrix);
-    if (solver.info() != Eigen::Success) {
+    Vector<Scalar> joint;
+    if (!infra::sparse_spd_solve(ld_matrix, genotype_score, joint)) {
         LOGGER.e(0, "decomposition failed. The SNP correlation matrix is not positive definite.");
-    }
-    const Vector<Scalar> joint = solver.solve(genotype_score);
-    if (solver.info() != Eigen::Success) {
-        LOGGER.e(0, "solving failed. Unable to solve the BLUP equation.");
     }
     return joint;
 }

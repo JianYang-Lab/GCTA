@@ -32,6 +32,7 @@
 #include "infra/file_utils.h"
 #include "infra/Logger.h"
 #include "infra/matrix_inverse.h"
+#include "infra/sparse_solver.h"
 #include "infra/vector_utils.h"
 
 #include <Eigen/Core>
@@ -1248,9 +1249,8 @@ double FastFAM::fit_reml(double logdet, const SpMat& fam, const Eigen::VectorXd&
 
     // solve the covariance matrix
     SpMat covariance_matrix = fam + det * eye;
-    Eigen::SimplicialLDLT<SpMat> ldlt_solver;
-    ldlt_solver.compute(covariance_matrix);
-    if (ldlt_solver.info() != Eigen::Success) {
+    infra::SparseSpdSolver ldlt_solver;
+    if (!ldlt_solver.compute(covariance_matrix)) {
         LOGGER.e(0, "the V matrix is not invertible.");
     }
 
@@ -1270,12 +1270,18 @@ double FastFAM::fit_reml(double logdet, const SpMat& fam, const Eigen::VectorXd&
     #pragma omp parallel for
     for (int i = 0; i < mc_trails_; i++) {
         rand_y_.col(i) = rand_y_.col(i) + sqrt_det * rand_e_.col(i);
-        random_inverse_variance_phenotype_.col(i) = ldlt_solver.solve(rand_y_.col(i));
+    }
+    if (!ldlt_solver.solve(rand_y_, random_inverse_variance_phenotype_)) {
+        LOGGER.e(0, "the V matrix is not invertible.");
+    }
+    for (int i = 0; i < mc_trails_; i++) {
         sum_e2_rand(i) = det2 * (random_inverse_variance_phenotype_.col(i).squaredNorm());
     }
 
     LOGGER << "solve VinvY" << std::endl;
-    reml_inverse_variance_phenotype_ = ldlt_solver.solve(pheno_values);
+    if (!ldlt_solver.solve(pheno_values, reml_inverse_variance_phenotype_)) {
+        LOGGER.e(0, "the V matrix is not invertible.");
+    }
     double sum_e2 = det2 * (reml_inverse_variance_phenotype_.squaredNorm());
 
     finished_rand_marker_ = 0;
