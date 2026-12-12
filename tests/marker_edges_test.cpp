@@ -1,8 +1,10 @@
+#ifndef _WIN32
 #include "data/individual/formats/BgenPayload.h"
 
-#include "data/individual/ReferenceData.h"
-
 #include <zstd.h>
+#endif
+
+#include "data/individual/ReferenceData.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -15,9 +17,11 @@
 #include <string>
 #include <vector>
 
+#ifndef _WIN32
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 
 namespace {
 
@@ -27,6 +31,7 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
+#ifndef _WIN32
 template <typename T>
 void append(std::vector<uint8_t>& output, const T& value) {
     const size_t offset = output.size();
@@ -107,6 +112,7 @@ bool test_zstd_errors() {
     return expect_fatal([&] { BgenPayload decoded(2, corrupted_record.data(), corrupted_record.size(), "edge SNP"); },
                         "decompressing genotype error");
 }
+#endif
 
 class DummyReferenceData : public ReferenceData {
   public:
@@ -132,7 +138,10 @@ bool test_virtual_destructor() {
 } // namespace
 
 int main() {
-    const bool passed = test_zstd_errors() && test_virtual_destructor();
+    bool passed = test_virtual_destructor();
+#ifndef _WIN32
+    passed = test_zstd_errors() && passed;
+#endif
     if (!passed) return 1;
     std::cout << "marker edge tests passed" << std::endl;
     return 0;

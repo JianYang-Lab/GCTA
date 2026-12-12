@@ -12,9 +12,12 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+
+#ifndef _WIN32
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 
 namespace {
 
@@ -24,6 +27,7 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
+#ifndef _WIN32
 bool expect_fatal(const std::function<void()>& action, const std::string& diagnostic) {
     static int case_index = 0;
     const auto path = std::filesystem::temp_directory_path() /
@@ -45,15 +49,18 @@ bool expect_fatal(const std::function<void()>& action, const std::string& diagno
                  "guarded exception did not exit with the failure code") &&
            check(contents.find(diagnostic) != std::string::npos, "guard diagnostic differs: " + contents);
 }
+#endif
 
 } // namespace
 
 int main() {
     if (!check(cli::run_guarded([] { return 7; }) == 7, "guarded action result differs")) return 1;
+#ifndef _WIN32
     if (!expect_fatal([] { cli::run_guarded([]() -> int { throw std::runtime_error("guard probe"); }); },
                       "guard probe")) {
         return 1;
     }
     if (!expect_fatal([] { cli::run_guarded([]() -> int { throw 7; }); }, "unhandled unknown error.")) return 1;
+#endif
     return 0;
 }

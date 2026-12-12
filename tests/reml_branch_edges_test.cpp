@@ -20,7 +20,9 @@
 #include <string>
 #include <vector>
 
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 namespace {
 
@@ -39,10 +41,18 @@ bool expect_close(double actual, double expected, double tolerance,
     return false;
 }
 
+long long process_id() {
+#ifdef _WIN32
+    return 0;
+#else
+    return static_cast<long long>(::getpid());
+#endif
+}
+
 std::filesystem::path temp_directory() {
     const std::filesystem::path directory =
         std::filesystem::temp_directory_path() /
-        ("gcta_reml_branch_edges_" + std::to_string(static_cast<long long>(::getpid())));
+        ("gcta_reml_branch_edges_" + std::to_string(process_id()));
     std::filesystem::create_directories(directory);
     return directory;
 }
