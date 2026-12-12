@@ -33,6 +33,8 @@ std::string get_ss_evar() {
     return "sse4";
     #elif __SSE2__
     return "sse2";
+    #elif defined(__ARM_NEON) || defined(__ARM_NEON__)
+    return "neon";
     #else
     return "unknown";
     #endif

@@ -22,9 +22,10 @@ int main() {
         return fail("process memory counters failed");
     }
 #elif defined(__APPLE__)
-    // macOS has no /proc/self/status: only the peak resident size has a source
-    // (getrusage); the other counters report themselves as unavailable.
-    if (get_v_mem_kb() != -1 || get_mem_kb() != -1 || get_vm_peak_kb() != -1 || get_mem_peak_kb() <= 0) {
+    // macOS has no /proc/self/status: task_info(TASK_VM_INFO) reports current
+    // virtual/resident sizes and getrusage reports peak resident size; only
+    // peak virtual size has no kernel counter.
+    if (get_v_mem_kb() <= 0 || get_mem_kb() <= 0 || get_vm_peak_kb() != -1 || get_mem_peak_kb() <= 0) {
         return fail("macOS memory counters failed");
     }
 #endif

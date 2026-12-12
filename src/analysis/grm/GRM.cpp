@@ -24,6 +24,7 @@
 
 #include "infra/Logger.h"
 #include "infra/aligned_memory.h"
+#include "infra/bit_ops.hpp"
 #include "infra/file_utils.h"
 #include "infra/popcount.hpp"
 #include "infra/vector_utils.h"
@@ -785,7 +786,7 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker, gcta_linalg::ExecutionCon
         fill_grm = (uint64_t)num_individual_ * (part_keep_indices_.second + 1);
     }
 
-    int ret_grm = infra::aligned_alloc((void**)&grm_, 32, fill_grm * sizeof(double));
+    int ret_grm = infra::aligned_alloc((void**)&grm_, infra::cache_line_size(), fill_grm * sizeof(double));
     if (ret_grm) {
         LOGGER.e(0, "can't allocate enough memory to store the (parted) GRM: " + std::to_string(fill_grm * sizeof(double) / 1024.0 / 1024 / 1024) + "GB required.");
     }
@@ -866,17 +867,7 @@ void flip64(uintptr_t masks[64]) {
 }
 
 uint64_t revbits(uint64_t value) {
-    uint64_t xor_diff;
-    value = (value << 32) | (value >> 32);         // Swap register halves.
-    value = (value & 0x0001FFFF0001FFFFLL) << 15 | // Rotate left
-            (value & 0xFFFE0000FFFE0000LL) >> 17;  // 15.
-    xor_diff = (value ^ (value >> 10)) & 0x003F801F003F801FLL;
-    value = (xor_diff | (xor_diff << 10)) ^ value;
-    xor_diff = (value ^ (value >> 4)) & 0x0E0384210E038421LL;
-    value = (xor_diff | (xor_diff << 4)) ^ value;
-    xor_diff = (value ^ (value >> 2)) & 0x2248884222488842LL;
-    value = (xor_diff | (xor_diff << 2)) ^ value;
-    return value;
+    return infra::reverse_bits64(value);
 }
 
 #if defined(__linux__) && GCTA_CPU_x86
@@ -1119,7 +1110,7 @@ void GRM::allocate_n() {
     if (pair_snp_counts_) {
         return;
     }
-    int ret = infra::aligned_alloc((void**)&pair_snp_counts_, 32, num_pair_entries_ * sizeof(uint32_t));
+    int ret = infra::aligned_alloc((void**)&pair_snp_counts_, infra::cache_line_size(), num_pair_entries_ * sizeof(uint32_t));
     if (ret) {
         LOGGER.e(0, "can't allocate enough memory to store (parted) N: " + std::to_string(num_pair_entries_ * sizeof(uint32_t) / 1024.0 / 1024 / 1024) + "GB required.");
     }
@@ -1367,7 +1358,7 @@ void GRM::process_make_grm() {
     n_marker_block_ = execution_context_.backend == gcta_linalg::BackendKind::Cuda ? 1024 : 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
-    int ret = infra::aligned_alloc((void**)&std_geno_, 32, num_byte_geno_);
+    int ret = infra::aligned_alloc((void**)&std_geno_, infra::cache_line_size(), num_byte_geno_);
     if (ret != 0) {
         delete[] gbufitems_;
         gbufitems_ = nullptr;
@@ -1413,7 +1404,7 @@ void GRM::process_make_grmx() {
     n_marker_block_ = execution_context_.backend == gcta_linalg::BackendKind::Cuda ? 1024 : 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
-    int ret = infra::aligned_alloc((void**)&std_geno_, 32, num_byte_geno_);
+    int ret = infra::aligned_alloc((void**)&std_geno_, infra::cache_line_size(), num_byte_geno_);
     if (ret != 0) {
         delete[] gbufitems_;
         gbufitems_ = nullptr;

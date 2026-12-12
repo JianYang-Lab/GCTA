@@ -24,6 +24,7 @@
 #include "data/individual/formats/BgenVariant.h"
 
 #include "infra/AsyncBuffer.hpp"
+#include "infra/bit_ops.hpp"
 #include "infra/file_utils.h"
 #include "infra/Logger.h"
 #include "infra/numeric_backend.h"
@@ -92,18 +93,7 @@ uint32_t ctz64u(uint64_t value) {
 __attribute__((target("default")))
 #endif
 uint64_t fill_inter_zero(uint64_t value) {
-    uint64_t mask;
-    mask = (value ^ (value >> 16)) & 0x00000000FFFF0000;
-    value = value ^ mask ^ (mask << 16);
-    mask = (value ^ (value >> 8)) & 0x0000FF000000FF00;
-    value = value ^ mask ^ (mask << 8);
-    mask = (value ^ (value >> 4)) & 0x00F000F000F000F0;
-    value = value ^ mask ^ (mask << 4);
-    mask = (value ^ (value >> 2)) & 0x0C0C0C0C0C0C0C0C;
-    value = value ^ mask ^ (mask << 2);
-    mask = (value ^ (value >> 1)) & 0x2222222222222222;
-    value = value ^ mask ^ (mask << 1);
-    return value;
+    return infra::interleave_zeros32(static_cast<uint32_t>(value));
 }
 #if defined(__linux__) && GCTA_CPU_x86
 #include <x86intrin.h>

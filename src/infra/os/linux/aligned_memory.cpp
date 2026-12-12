@@ -28,4 +28,8 @@ void aligned_free(void* block) {
     free(block);
 }
 
+std::size_t cache_line_size() {
+    return 64;
+}
+
 } // namespace infra

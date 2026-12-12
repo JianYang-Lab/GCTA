@@ -28,4 +28,11 @@ void aligned_free(void* block) {
     free(block);
 }
 
+std::size_t cache_line_size() {
+    // Apple Silicon uses 128-byte cache lines; aligning hot buffers and
+    // per-thread regions to 128 bytes avoids split cache lines and false
+    // sharing across cores.
+    return 128;
+}
+
 } // namespace infra

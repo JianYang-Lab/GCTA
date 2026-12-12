@@ -372,6 +372,8 @@ gcta_add_unit_test(infra.numeric_backend numeric_backend_test LIBRARIES gcta_inf
 
 gcta_add_unit_test(infra.sparse_solver sparse_solver_test LIBRARIES gcta_infra Eigen3::Eigen MATH)
 
+gcta_add_unit_test(infra.bit_ops bit_ops_test LIBRARIES gcta_infra)
+
 gcta_add_unit_test(infra.logger logger_test LIBRARIES gcta_infra)
 
 gcta_add_unit_test(infra.random_normal random_normal_test LIBRARIES gcta_infra)

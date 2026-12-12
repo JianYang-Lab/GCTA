@@ -16,18 +16,37 @@
 
 #include "infra/memory_info.h"
 
+#include <cstdint>
 #include <limits>
+#include <mach/mach.h>
 #include <sys/resource.h>
 
-// macOS has no /proc/self/status: getrusage carries the peak resident size
-// in bytes, where Linux's VmHWM is in KiB. The other counters have no source
-// and read as unavailable.
+namespace {
+
+int query_task_vm_kb(bool virtual_size) {
+    task_vm_info_data_t vm_info{};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&vm_info), &count) != KERN_SUCCESS) {
+        return -1;
+    }
+    const std::uint64_t bytes = virtual_size ? vm_info.virtual_size : vm_info.resident_size;
+    const std::uint64_t kib = bytes / 1024;
+    if (kib > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) return -1;
+    return static_cast<int>(kib);
+}
+
+} // namespace
+
+// macOS has no /proc/self/status: task_info(TASK_VM_INFO) provides current
+// virtual and resident sizes in bytes, and getrusage carries the peak resident
+// size in bytes. macOS does not track peak virtual size, so get_vm_peak_kb()
+// reports unavailable.
 int get_v_mem_kb() {
-    return -1;
+    return query_task_vm_kb(true);
 }
 
 int get_mem_kb() {
-    return -1;
+    return query_task_vm_kb(false);
 }
 
 int get_vm_peak_kb() {

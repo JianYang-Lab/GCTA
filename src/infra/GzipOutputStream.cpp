@@ -39,8 +39,12 @@ void GzipOutputStream::open(const char* name,
         return;
     }
 
+    // macOS defines BUFSIZ as 1024 whereas Linux glibc uses 8192. Using a fixed
+    // 8192-byte buffer matches Linux's deflate chunking identically while
+    // eliminating 8x excess write/deflate calls on macOS.
+    constexpr std::size_t GZIP_BUFFER_SIZE = 8192;
     compressed_ = std::make_unique<zstr::ostreambuf>(
-        file_->rdbuf(), BUFSIZ, Z_DEFAULT_COMPRESSION, 31);
+        file_->rdbuf(), GZIP_BUFFER_SIZE, Z_DEFAULT_COMPRESSION, 31);
     this->set_rdbuf(compressed_.get());
     this->clear();
 }

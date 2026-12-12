@@ -53,8 +53,8 @@ CXX_C_HEADERS = {
     "cinttypes": "inttypes.h",
 }
 SYSTEM_HEADER_RE = re.compile(
-    r"^(sys/[^/]+\.h|unistd\.h|fcntl\.h|dlfcn\.h|malloc\.h|cpuid\.h|io\.h|intrin\.h|"
-    r"x86intrin\.h|corecrt_math_defines\.h|windows\.h|pthread\.h|sched\.h)$"
+    r"^(sys/[^/]+\.h|mach/[^/]+\.h|unistd\.h|fcntl\.h|dlfcn\.h|malloc\.h|cpuid\.h|io\.h|intrin\.h|"
+    r"x86intrin\.h|arm_neon\.h|corecrt_math_defines\.h|windows\.h|pthread\.h|sched\.h)$"
 )
 INCLUDE_RE = re.compile(r'^(\s*)#\s*include\s*([<"])([^>"]+)([>"])(\s*//.*)?$')
 THIRD_PARTY_PREFIXES = (

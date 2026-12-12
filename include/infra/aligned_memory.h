@@ -29,4 +29,8 @@ int aligned_alloc(void** block, std::size_t alignment, std::size_t size);
 // Releases a block from aligned_alloc; a null pointer is ignored.
 void aligned_free(void* block);
 
+// Preferred allocation alignment for hot buffers (128 bytes on Apple Silicon
+// macOS where hw.cachelinesize is 128, 64 bytes on Linux and Windows).
+std::size_t cache_line_size();
+
 } // namespace infra
