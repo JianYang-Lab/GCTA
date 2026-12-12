@@ -47,6 +47,18 @@ set_tests_properties(build.include_dependencies.audit PROPERTIES
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
 
+add_test(
+    NAME build.openmp.audit
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_openmp.py"
+        --source "${CMAKE_SOURCE_DIR}"
+        --build "${CMAKE_BINARY_DIR}"
+)
+set_tests_properties(build.openmp.audit PROPERTIES
+    LABELS "audit"
+    TIMEOUT 30
+    ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
+)
+
 find_program(CLANG_FORMAT_EXECUTABLE clang-format)
 find_program(RUFF_EXECUTABLE ruff)
 if(CLANG_FORMAT_EXECUTABLE AND RUFF_EXECUTABLE)

@@ -48,9 +48,9 @@ if(NOT WIN32)
     target_link_libraries(gcta64 GSL::gsl)
 endif()
 
-# Post-target composition over every project module, mirroring the former
-# per-source loop: the CPM include directories and the Apple OpenMP behavior
-# apply to gcta64 and all module targets.
+# Post-target include composition over every project module, mirroring the
+# former per-source loop: the CPM include directories apply to gcta64 and all
+# module targets.
 get_property(GCTA_TARGETS GLOBAL PROPERTY GCTA_MODULE_TARGETS)
 list(APPEND GCTA_TARGETS gcta64)
 
@@ -60,10 +60,6 @@ targets_includes(GCTA_TARGETS ${zlib_BINARY_DIR})
 
 if(NOT WIN32)
     targets_includes(GCTA_TARGETS ${GSL_INCLUDE_DIRS})
-endif()
-
-if(APPLE)
-    gcta_platform_apple_post_targets(GCTA_TARGETS)
 endif()
 
 target_include_directories(Pgenlib PRIVATE ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})

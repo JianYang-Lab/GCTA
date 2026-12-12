@@ -23,9 +23,11 @@
 # Shared headers reach the selected backend's private header through the
 # generated infra/backend_selection.h under GCTA_GENERATED_INCLUDE_DIR.
 #
-# OpenMP, zlib, GSL and the install rules depend on the operating system alone
-# and stay keyed on APPLE/WIN32/LINUX where they live; nothing outside the
-# table may derive a math-library decision from an OS test.
+# OpenMP discovery (flags, includes and runtime), zlib, GSL and the install
+# rules depend on the operating system alone and stay keyed on
+# APPLE/WIN32/LINUX where they live; the module helper and the linalg backend
+# targets attach OpenMP::OpenMP_CXX. Nothing outside the table may derive a
+# math-library decision from an OS test.
 
 if(APPLE)
     set(GCTA_OS "macos")
@@ -285,13 +287,3 @@ add_library(gcta::math_abi ALIAS gcta_math_abi)
 target_compile_definitions(gcta_math_abi INTERFACE ${GCTA_MATH_EIGEN_DEFINITIONS})
 target_include_directories(gcta_math_abi INTERFACE ${GCTA_MATH_INCLUDE_DIRS})
 target_link_libraries(gcta_math_abi INTERFACE ${GCTA_MATH_LINK_LIBRARIES})
-
-# Applied from the root CMakeLists.txt once every project target exists.
-# Apple Clang needs every target to link the Homebrew OpenMP runtime; the math
-# backend itself travels through gcta::math_abi on every OS. ${targets} is
-# passed by name, like targets_includes.
-function(gcta_platform_apple_post_targets targets)
-    foreach(target IN LISTS ${targets})
-        target_link_libraries(${target} OpenMP::OpenMP_CXX)
-    endforeach()
-endfunction()

@@ -2,11 +2,11 @@
 # the six legacy per-source targets. Included from the root CMakeLists.txt
 # before any module is defined; the functions run in whatever scope calls
 # them. Every project module is created through gcta_add_module so warning
-# policy and the common include directories are applied consistently, and
-# each target registers itself in the GCTA_MODULE_TARGETS global property for
-# the root post-target composition (zstd/zlib/GSL includes, Apple OpenMP,
-# install). External dependencies that only one module uses are linked by
-# that module's own CMakeLists.txt.
+# policy, the common include directories and OpenMP are applied consistently,
+# and each target registers itself in the GCTA_MODULE_TARGETS global property
+# for the root post-target composition (zstd/zlib/GSL includes). External
+# dependencies that only one module uses are linked by that module's own
+# CMakeLists.txt.
 
 # The common include directories: the project headers and the headers CMake
 # generates, such as the backend forwarding header infra/backend_selection.h.
@@ -16,7 +16,8 @@ set(COMMON_INCLUDES ${CMAKE_SOURCE_DIR}/include ${GCTA_GENERATED_INCLUDE_DIR})
 # Intra-project dependencies are NOT passed here: each module file states its
 # own target_link_libraries calls so the link graph stays explicit and
 # greppable in the file that owns the module. The math backend's definitions,
-# headers and library arrive through gcta::math_abi.
+# headers and library arrive through gcta::math_abi; OpenMP's flags and
+# runtime arrive through OpenMP::OpenMP_CXX.
 function(gcta_add_module target)
     cmake_parse_arguments(ARG "" "" "SOURCES" ${ARGN})
     add_library(${target} STATIC ${ARG_SOURCES})
@@ -27,7 +28,8 @@ function(gcta_add_module target)
     target_link_libraries(${target}
         Boost::algorithm Boost::math
         Eigen3::Eigen
-        gcta::math_abi)
+        gcta::math_abi
+        OpenMP::OpenMP_CXX)
 
     set_property(GLOBAL APPEND PROPERTY GCTA_MODULE_TARGETS ${target})
 endfunction()

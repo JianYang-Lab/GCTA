@@ -65,8 +65,11 @@ allele-frequency scaling, matching the legacy GSMR convention.
 Module targets are architecture-owned. Each `src/**/CMakeLists.txt` lists its
 sources and intra-project links explicitly; `gcta_add_module`
 ([cmake/GCTAModule.cmake](../../cmake/GCTAModule.cmake)) applies common includes,
-external requirements (`Boost`, `Eigen`, `gcta::math_abi`) and warnings. No globs
-or bypasses; a single-module dependency is linked in that module's file.
+external requirements (`Boost`, `Eigen`, `gcta::math_abi`, `OpenMP`) and
+warnings. No globs or bypasses; a single-module dependency is linked in that
+module's file. `gcta_linalg_cpu` and the real `gcta_linalg_cuda` target link
+`OpenMP::OpenMP_CXX` themselves; `build.openmp.audit` fails when a compiled
+project translation unit contains `#pragma omp` without `-fopenmp`.
 
 The six legacy per-source targets `genotypedata`, `genotypegrm`, `genotypemkl`,
 `genotypesummary`, `geno` and `referencedata` stay outside `gcta_data`: their
@@ -124,8 +127,9 @@ combination-table row, and shared code stays under `src/infra`, `include/infra`,
   missing. `include/infra/numeric_backend.h` reaches the selected backend via the
   generated `infra/backend_selection.h`, never include-directory ordering; the
   generated directory is in `COMMON_INCLUDES`.
-- OS-only build logic (OpenMP, zlib, GSL, install) stays keyed on the OS; outside
-  the combination table, a math decision does not read an OS test.
+- OS-only build logic (OpenMP discovery and flags, zlib, GSL, install) stays
+  keyed on the OS; outside the combination table, a math decision does not read
+  an OS test.
 
 Canonical interfaces and selected files:
 [include/infra/numeric_backend.h](../../include/infra/numeric_backend.h),

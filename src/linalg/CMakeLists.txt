@@ -3,8 +3,8 @@
 # between gcta_linalg_cpu (always linked, default) and gcta_linalg_cuda (real
 # CUDA kernels when GCTA_ENABLE_CUDA=ON, or CudaStub.cpp which fails loudly
 # with zero CUDA dependency when OFF). Eigen sees the same CPU math selection
-# as every other translation unit through gcta::math_abi; OpenMP belongs only
-# to the CPU backend source.
+# as every other translation unit through gcta::math_abi; OpenMP is linked by
+# the CPU backend and by the real CUDA backend's host translation units.
 
 add_library(gcta_linalg STATIC
     BackendDispatch.cpp
@@ -26,7 +26,9 @@ add_library(gcta_linalg_cpu STATIC
     backends/cpu/SyrkCpu.cpp)
 
 # CUDA backend target: real cuBLAS/CUDA kernels when GCTA_ENABLE_CUDA=ON,
-# or the zero-dependency loud-failure stub when OFF.
+# or the zero-dependency loud-failure stub when OFF. LdWindowCuda.cpp keeps its
+# host-side window loop under #pragma omp, so the real target links OpenMP for
+# its host translation units.
 if(GCTA_ENABLE_CUDA)
     add_library(gcta_linalg_cuda STATIC
         backends/cuda/CudaRuntime.cpp
@@ -38,7 +40,9 @@ if(GCTA_ENABLE_CUDA)
         backends/cuda/PartitionedGrmCuda.cpp
         backends/cuda/SyrkCuda.cpp)
     target_include_directories(gcta_linalg_cuda PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cuda")
-    target_link_libraries(gcta_linalg_cuda PRIVATE CUDA::cudart CUDA::cublas CUDA::cusolver)
+    target_link_libraries(gcta_linalg_cuda PRIVATE
+        CUDA::cudart CUDA::cublas CUDA::cusolver
+        OpenMP::OpenMP_CXX)
 else()
     add_library(gcta_linalg_cuda STATIC
         backends/cuda/CudaStub.cpp)

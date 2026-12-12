@@ -96,6 +96,12 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K37: OpenMP flags reached only the targets that named them, so 31 project
+  translation units with legacy `#pragma omp` loops in the `analysis` and
+  `data` modules compiled them serially. `gcta_add_module` now links
+  `OpenMP::OpenMP_CXX` for every module, the real `gcta_linalg_cuda` target
+  links it for `LdWindowCuda.cpp`, and `build.openmp.audit` checks the compile
+  database for OpenMP pragmas compiled without `-fopenmp`.
 - K36: the fastGWA model container carried indeterminate bytes: the LR and
   `--load-inv` paths saved `variance_genetic`/`variance_residual`,
   `variance_residual_saved_` and `grammar_gamma_` without ever assigning

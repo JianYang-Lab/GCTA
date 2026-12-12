@@ -374,7 +374,10 @@ gcta_add_unit_test(infra.random_normal random_normal_test LIBRARIES gcta_infra)
 
 gcta_add_unit_test(analysis.reml_optimizer_edges reml_optimizer_edges_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
-    MATH)
+    MATH
+    # run_child() forks after earlier cases initialize OpenMP. The child cannot
+    # reuse the parent's libgomp worker barrier; these death tests run serially.
+    ENVIRONMENT "OMP_NUM_THREADS=1")
 
 gcta_add_unit_test(analysis.reml_report_variants reml_report_variants_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
