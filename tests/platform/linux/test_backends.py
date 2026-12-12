@@ -13,8 +13,10 @@ import argparse
 import ctypes.util
 import os
 import platform
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "regression"))
 from gcta_runner import assert_floats_close, read_floats, run_gcta
 from plink import expected_grm, synthetic_markers, write_plink
 from test_errors import expect_error

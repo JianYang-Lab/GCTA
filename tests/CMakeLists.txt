@@ -39,9 +39,9 @@ if(LINUX OR APPLE)
     gcta_enable_project_warnings(gcta_test_system_clock)
 endif()
 if(LINUX)
-    add_library(gcta_test_random_device SHARED random_device_determinism.cpp)
+    add_library(gcta_test_random_device SHARED platform/linux/random_device_determinism.cpp)
     gcta_enable_project_warnings(gcta_test_random_device)
-    add_library(gcta_test_dlopen_openblas_unavailable SHARED dlopen_openblas_unavailable.cpp)
+    add_library(gcta_test_dlopen_openblas_unavailable SHARED platform/linux/dlopen_openblas_unavailable.cpp)
     gcta_enable_project_warnings(gcta_test_dlopen_openblas_unavailable)
 endif()
 
@@ -61,6 +61,13 @@ function(gcta_add_regression_test test_name script scenario label)
     if(NOT arg_PLATFORM)
         set(arg_PLATFORM shared)
     endif()
+    # Scripts resolve under tests/regression/ unless the caller passes an
+    # absolute path for a platform-specific test.
+    if(IS_ABSOLUTE "${script}")
+        set(test_script "${script}")
+    else()
+        set(test_script "${GCTA_TEST_REGRESSION}/${script}")
+    endif()
     set(GCTA_TEST_REFERENCE_ARGS)
     set(GCTA_TEST_ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
     if(GCTA_LEGACY_REFERENCE)
@@ -75,7 +82,7 @@ function(gcta_add_regression_test test_name script scenario label)
     endif()
     add_test(
         NAME ${test_name}
-        COMMAND ${Python3_EXECUTABLE} "${GCTA_TEST_REGRESSION}/${script}"
+        COMMAND ${Python3_EXECUTABLE} "${test_script}"
             --gcta $<TARGET_FILE:gcta64>
             --data "${GCTA_TEST_DATA}"
             --work "${CMAKE_CURRENT_BINARY_DIR}/output/${test_name}"
@@ -106,15 +113,19 @@ function(gcta_link_math target)
     target_link_libraries(${target} gcta::math_abi)
 endfunction()
 
-# Every unit test target is a single .cpp of the same name. The helper keeps
-# the executable, include directory and test registration in one place; the
-# keywords carry the per-test deviations.
+# Every unit test target builds one .cpp of the same name by default. The
+# helper keeps the executable, include directory and test registration in one
+# place; the keywords carry the per-test deviations, and SOURCE names the file
+# of a test that lives outside tests/ itself.
 function(gcta_add_unit_test test_name target)
-    cmake_parse_arguments(PARSE_ARGV 2 arg "MATH" "PLATFORM" "LIBRARIES;ARGS;ENVIRONMENT;LABELS")
+    cmake_parse_arguments(PARSE_ARGV 2 arg "MATH" "PLATFORM;SOURCE" "LIBRARIES;ARGS;ENVIRONMENT;LABELS")
     if(NOT arg_PLATFORM)
         set(arg_PLATFORM shared)
     endif()
-    add_executable(${target} ${target}.cpp)
+    if(NOT arg_SOURCE)
+        set(arg_SOURCE "${target}.cpp")
+    endif()
+    add_executable(${target} ${arg_SOURCE})
     gcta_enable_project_warnings(${target})
     target_include_directories(${target} PRIVATE ${COMMON_INCLUDES})
     if(arg_LIBRARIES)

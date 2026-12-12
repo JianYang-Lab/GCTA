@@ -87,9 +87,9 @@ this list.
   parameters, data-member case and the trailing underscore. It excludes
   third-party headers and preserves the legacy `Logger::Log`/`Logger::GetLogger`
   API, the architecture-detecting `GCTA_ARCH_*`/`GCTA_CPU_*` macros and the ABI
-  interposition symbol in `tests/random_device_determinism.cpp`. Verify a
-  translation unit with `clang-tidy -p build/Release <file.cpp>`; it must report
-  no naming findings. It does not check file names or include order, so the
-  two checks are complementary rather than identical.
+  interposition symbol in `tests/platform/linux/random_device_determinism.cpp`.
+  Verify a translation unit with `clang-tidy -p build/Release <file.cpp>`; it
+  must report no naming findings. It does not check file names or include
+  order, so the two checks are complementary rather than identical.
 - Python files follow the same snake_case convention, formatted and linted by
   `ruff` with the root `ruff.toml`.

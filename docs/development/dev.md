@@ -155,6 +155,10 @@ shared baselines (`baseline_path` in `tests/regression/gcta_runner.py`),
 affected unit tests use narrow assertions, and tests pin BLAS threads with
 `MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS`.
 
+Platform-specific sources live in `tests/platform/<os>/` (C++ shims and Python
+drivers), CUDA/Metal unit tests in `tests/backend/<backend>/`, and shared tests
+stay in `tests/` and `tests/regression/`.
+
 CTest labels describe what an entry covers. `platform-shared` marks a shared
 test entry that may still contain narrow platform assertions; `platform-unix`,
 `platform-linux` and `platform-macos` mark entries, or the mixed parts of an

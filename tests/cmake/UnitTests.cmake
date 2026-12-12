@@ -1,5 +1,6 @@
 # Unit tests: single-source executables registered through gcta_add_unit_test
-# plus the thread-count and edge variants. Included from tests/CMakeLists.txt;
+# (SOURCE selects a tests/backend/<backend>/ file for the GPU suites) plus the
+# thread-count and edge variants. Included from tests/CMakeLists.txt;
 # unit registration order relative to the regression groups carries no
 # behavior, so the groups are kept whole. Former per-source library names are
 # folded to their module targets (gcta_infra, gcta_data, gcta_stat,
@@ -564,6 +565,7 @@ if(GCTA_ENABLE_CUDA)
     gcta_add_unit_test(linalg.cuda.operators linalg_cuda_test
         LIBRARIES gcta_linalg
         MATH
+        SOURCE backend/cuda/linalg_cuda_test.cpp
         ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
         LABELS gpu backend-cuda)
     # 77 is the test's own report of a CUDA-enabled build on a host without a
@@ -579,6 +581,7 @@ if(GCTA_ENABLE_METAL)
     gcta_add_unit_test(linalg.metal.operators linalg_metal_test
         LIBRARIES gcta_linalg
         MATH
+        SOURCE backend/metal/linalg_metal_test.cpp
         ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
         PLATFORM macos
         LABELS gpu backend-metal)
