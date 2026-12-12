@@ -1493,8 +1493,8 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
 
     // Each thread reads through its own handle, and the marker header starts
     // with a seek to this iteration's offset, so the reads need no directive at
-    // all. The loop keeps a single ordered region, the one that saves the
-    // output in iteration order.
+    // all. Interleave markers because ordered output otherwise holds every
+    // later static chunk behind the first unfinished chunk.
     std::vector<FILE*> bgen_handles(omp_get_max_threads(), nullptr);
     for (FILE*& handle : bgen_handles) {
         handle = fopen(opts_.bgen_file_.c_str(), "rb");
@@ -1502,7 +1502,7 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
             LOGGER.e(0, "can't open [" + opts_.bgen_file_ + "] to read.");
         }
     }
-    #pragma omp parallel for schedule(static) ordered
+    #pragma omp parallel for schedule(static, 1) ordered
     for (std::size_t index = 0; index < num_markers; index++) {
         auto raw_index = raw_marker_index[index];
         auto* packed_genotypes = new uint64_t[buf_size]();

@@ -89,6 +89,10 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K39: `Geno::bgen2bed` combined ordered output with contiguous static chunks,
+  so later chunks waited behind the first unfinished chunk and eight threads
+  were slower than one. `schedule(static, 1)` now interleaves markers while
+  preserving output order; the BGEN conversion artifacts stay byte-identical.
 - K38: `ld_pruning::correlated_markers` shared one swap temporary between
   OpenMP workers. The loop now uses `std::swap`, preserving the output order;
   `analysis.ld_pruning_legacy` and a focused ThreadSanitizer reproduction
