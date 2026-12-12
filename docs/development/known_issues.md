@@ -89,6 +89,23 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K45: `project_loading::project` standardized one sample at a time and
+  multiplied its genotype row by the loading matrix with an Eigen GEMV inside
+  an OpenMP loop whose `ordered` clause had no ordered body. Projection now
+  fills bounded sample blocks (at most 64 samples and 8 MiB per thread),
+  performs one `gcta_linalg::gemm` per block into the preallocated `pcs`, and
+  hoists the loop-invariant per-marker normalization divisor without changing
+  the division. The block loop follows the global `--threads` OpenMP setting;
+  each thread calls vendor BLAS, whose own threading stays configured by
+  `MKL_NUM_THREADS` and can oversubscribe the fill. On 4096 samples, 65536
+  markers and 20 PCs, medians of three runs after warmup with
+  `MKL_NUM_THREADS=1` fell from 5.89 s to 4.53 s at one thread and 1.43 s to
+  1.15 s at eight threads, and with the default MKL setting from 7.37 s to
+  4.46 s and 1.31 s to 1.13 s; the `.proj.eigenvec` hash stayed identical and
+  peak RSS moved from 212 MB to 212 MB at one thread and 212 MB to 223 MB at
+  eight. `workflow.pca_loading_ref_allele`,
+  `workflow.project_loading_allele_swap`, `error.project_loading_too_many`,
+  `cli.typed_population_pc.artifacts` and `analysis.grm_modules` pin it.
 - K44: `FastFAM::calculate_gwa` conditioned each marker with two nested MKL
   GEMV calls inside its OpenMP loop. The covariate LR path now decodes bounded
   batches (up to 64 columns and 8 MiB per buffer across threads), performs one

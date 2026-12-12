@@ -4,6 +4,8 @@
 
 #include "infra/Logger.h"
 
+#include "linalg/Gemm.h"
+
 #include <Eigen/Dense>
 
 #include <algorithm>
@@ -133,9 +135,7 @@ void project_loading::project(const std::string& loading_prefix, const std::stri
     loadings.clear();
     loadings.shrink_to_fit();
 
-    const Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> loading_matrix(
-        filtered.data(), input.include_.size(), output_count);
-    LOGGER << " " << loading_matrix.rows() << " SNPs are included for loading" << std::endl;
+    LOGGER << " " << input.include_.size() << " SNPs are included for loading" << std::endl;
     if (!missing.empty()) {
         LOGGER.w(0, std::to_string(missing.size()) + " SNPs are not found or alleles mismatch in the target genotype");
         const std::string missing_file = output_prefix + ".proj.missnp";
@@ -151,25 +151,58 @@ void project_loading::project(const std::string& loading_prefix, const std::stri
     LOGGER << "Total number of subjects: " << input.keep_.size() << "\n"
            << std::endl;
     LOGGER << "Processing subject number: " << std::endl;
-    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> pcs(input.keep_.size(), output_count);
-    #pragma omp parallel for ordered schedule(dynamic)
-    for (std::size_t i = 0; i < input.keep_.size(); i++) {
-        LOGGER << std::to_string(i + 1) + "\r" << std::flush;
-        Eigen::Matrix<T, 1, Eigen::Dynamic> genotypes(input.include_.size());
-        for (std::size_t j = 0; j < input.include_.size(); j++) {
-            const int marker = input.include_[j];
-            const int sample = input.keep_[i];
-            if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
-                genotypes(j) = input.snp1_[marker][sample] + input.snp2_[marker][sample];
-                if (input.first_alleles_[marker] != input.reference_alleles_[marker]) genotypes(j) = 2.0 - genotypes(j);
-                genotypes(j) = (genotypes(j) - adjusted_mu[j]) /
-                               std::sqrt(adjusted_mu[j] * (1.0 - 0.5 * adjusted_mu[j]));
-            } else {
-                genotypes(j) = 0.0;
+    const Eigen::Index sample_count = static_cast<Eigen::Index>(input.keep_.size());
+    const Eigen::Index marker_count = static_cast<Eigen::Index>(input.include_.size());
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> pcs(sample_count, output_count);
+    pcs.setZero();
+    if (sample_count != 0 && marker_count != 0 && output_count != 0) {
+        // Keep each thread's genotype block within the FastFAM 8 MiB budget.
+        const Eigen::Index block_capacity = std::max<Eigen::Index>(
+            1, std::min<Eigen::Index>(64, static_cast<Eigen::Index>(8 * 1024 * 1024 /
+                                                                    (static_cast<std::size_t>(marker_count) * sizeof(T)))));
+        const Eigen::Index block_count = (sample_count + block_capacity - 1) / block_capacity;
+        const gcta_linalg::ConstMatrixView<T> loading_view(filtered.data(), output_count, marker_count, output_count);
+        // The per-marker divisor is invariant across the samples of a block;
+        // precomputing it keeps the division, and so the output, unchanged.
+        std::vector<double> divisors(marker_count);
+        for (Eigen::Index j = 0; j < marker_count; j++) {
+            divisors[j] = std::sqrt(adjusted_mu[j] * (1.0 - 0.5 * adjusted_mu[j]));
+        }
+
+        #pragma omp parallel
+        {
+            Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> genotypes(marker_count, block_capacity);
+
+            #pragma omp for schedule(static, 1)
+            for (Eigen::Index block = 0; block < block_count; block++) {
+                const Eigen::Index block_start = block * block_capacity;
+                const Eigen::Index block_size = std::min(block_capacity, sample_count - block_start);
+                for (Eigen::Index local = 0; local < block_size; local++) {
+                    const std::size_t i = static_cast<std::size_t>(block_start + local);
+                    const int sample = input.keep_[i];
+                    for (Eigen::Index j = 0; j < marker_count; j++) {
+                        const int marker = input.include_[j];
+                        if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
+                            T genotype = input.snp1_[marker][sample] + input.snp2_[marker][sample];
+                            if (input.first_alleles_[marker] != input.reference_alleles_[marker]) genotype = 2.0 - genotype;
+                            genotypes(j, local) = (genotype - adjusted_mu[j]) / divisors[j];
+                        } else {
+                            genotypes(j, local) = 0.0;
+                        }
+                    }
+                }
+
+                const gcta_linalg::ConstMatrixView<T> genotype_view(genotypes.data(), marker_count, block_size,
+                                                                    genotypes.outerStride());
+                gcta_linalg::MatrixView<T> output_view(pcs.data() + block_start, block_size, output_count,
+                                                       pcs.outerStride());
+                // Vendor BLAS keeps its process threading (MKL_NUM_THREADS and
+                // equivalents) and may run in every block thread.
+                gcta_linalg::gemm(gcta_linalg::ExecutionContext{}, genotype_view, loading_view, output_view,
+                                  gcta_linalg::Transpose::Yes, gcta_linalg::Transpose::Yes);
+                LOGGER << std::to_string(block_start + block_size) + "\r" << std::flush;
             }
         }
-        pcs.row(i) = genotypes * loading_matrix;
-        genotypes.resize(0);
     }
 
     for (std::size_t i = 0; i < input.keep_.size(); i++) {
