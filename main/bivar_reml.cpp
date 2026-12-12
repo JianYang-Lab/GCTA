@@ -115,6 +115,9 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
         }
         if (!tr1_miss && !tr2_miss) two_tr_comm++;
     }
+    if (n1 != static_cast<int>(nms1.size()) || n2 != static_cast<int>(nms2.size())) {
+        LOGGER.e(0, "bivariate REML cannot handle duplicate or conflicting phenotype records for the same FID:IID; each sample must have at most one record.");
+    }
     eigenVector y1_tmp = (_y.segment(0, n1)).array() - (_y.segment(0, n1)).mean();
     _y_Ssq = y1_tmp.squaredNorm() / (n1 - 1.0);
     if (!(fabs(_y_Ssq) < 1e30)) LOGGER.e(0, "the phenotypic variance for trait 1 is infinite. Please check the missing data in your phenotype file. Missing values should be represented by \"NA\" or \"-9\".");
