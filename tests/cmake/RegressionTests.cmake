@@ -68,6 +68,7 @@ gcta_add_regression_test(workflow.fastgwa_2df test_fastgwa_2df.py linear_sandwic
 gcta_add_regression_test(workflow.fastgwa_2df_linear_nosandwich test_fastgwa_2df.py
     linear_nosandwich integration)
 gcta_add_regression_test(workflow.fastgwa_2df_mixed test_fastgwa_2df.py mixed_sandwich integration)
+gcta_add_regression_test(workflow.fastgwa_2df_mixed_nosandwich test_fastgwa_2df.py mixed_nosandwich integration)
 gcta_add_regression_test(workflow.mlma_loco test_workflows.py mlma_loco integration BASELINE)
 gcta_add_regression_test(analysis.mlma_internal_grm test_mlma_internal_grm.py internal_grm unit)
 gcta_add_regression_test(analysis.mlma_loco_oracle test_mlma_loco_oracle.py loco unit)
