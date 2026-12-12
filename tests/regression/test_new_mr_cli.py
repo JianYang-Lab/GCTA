@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the typed `gcta64 gsmr`/`gcta64 mtcojo` trees.
+"""Artifact and error-contract tests for typed `gcta64 gsmr`/`gcta64 mtcojo`.
 
-Every artifacts scenario runs the legacy raw-flag invocation (through the
-existing GSMR/mtCOJO scenario runners, which also keep pinning the numeric
-oracles) and the `gcta64 gsmr ...`/`gcta64 mtcojo ...` invocation of the same
-analysis in the same fixture directory, comparing the primary artifacts byte
-for byte. Logs and console output are not compared: the new entry point does
-not reproduce the legacy banner or option echo. The errors scenario pins the
-parse contract: help exits 0, usage errors exit 2 without creating a log
-file, and runtime analysis failures keep the legacy diagnostics with exit 1
-and a log.
+Artifact scenarios use the existing typed GSMR/mtCOJO runners and their
+numerical oracles, then repeat the equivalent typed invocation in the same
+fixture directory and compare the primary artifacts byte for byte. They do not
+invoke the pinned legacy reference. Logs and console output are not compared.
+The errors scenario pins the parse contract: help exits 0, usage errors exit 2
+without creating a log file, and runtime analysis failures keep the legacy
+diagnostics with exit 1 and a log.
 """
 
 import argparse
@@ -26,15 +24,12 @@ from test_mtcojo import run_beta_heidi_global, run_clump_ld_prune, run_qc_badsnp
 from test_mtcojo import run_output as run_mtcojo_output
 from test_new_cojo_cli import run_next
 
-_REFERENCE = None
-
 SCENARIOS = ("artifacts", "errors")
 
-# (name, legacy runner, legacy runner options, new-CLI extra flags, compared
-# artifact suffixes). The legacy runners write their outputs under fixed
+# (name, typed scenario runner, runner options, typed extra flags, compared
+# artifact suffixes). The scenario runners write their outputs under fixed
 # prefixes inside the scenario directory ("gsmr", "heidi", "correlated",
-# "mtcojo"); the typed runs write under "next", so both stay readable for the
-# byte comparison.
+# "mtcojo"); the repeated typed runs write under "next" for byte comparison.
 GSMR_SCENARIOS = (
     (
         "default",
@@ -77,8 +72,8 @@ MTCOJO_SCENARIOS = (
     ("reference_zero", run_reference_index_zero, {}, "mtcojo", (), (".mtcojo.cma",)),
     ("qc", run_qc_badsnps, {}, "mtcojo", (), (".mtcojo.cma", ".badsnps")),
 )
-# The scenarios whose legacy fixture provides the external bxy file; the typed
-# runs must reference the same file through --bxy-file.
+# The scenarios whose fixture provides the external bxy file; the typed runs
+# must reference the same file through --bxy-file.
 MTCOJO_BXY = ("default", "compressed", "reference_zero", "qc")
 FOUR_THREADS = ("default", "heidi")
 
@@ -120,34 +115,34 @@ def run_next_mtcojo(gcta, work, extra, threads, with_bxy):
     )
 
 
-def compare_artifacts(work, legacy_name, suffixes):
+def compare_artifacts(work, oracle_name, suffixes):
     for suffix in suffixes:
-        old_path = Path(f"{work / legacy_name}{suffix}")
-        new_path = Path(f"{work / 'next'}{suffix}")
-        assert old_path.is_file(), f"missing legacy artifact {old_path}"
-        assert new_path.is_file(), f"missing typed artifact {new_path}"
-        assert old_path.read_bytes() == new_path.read_bytes(), f"{old_path} != {new_path}"
+        oracle_path = Path(f"{work / oracle_name}{suffix}")
+        typed_path = Path(f"{work / 'next'}{suffix}")
+        assert oracle_path.is_file(), f"missing oracle artifact {oracle_path}"
+        assert typed_path.is_file(), f"missing typed artifact {typed_path}"
+        assert oracle_path.read_bytes() == typed_path.read_bytes(), f"{oracle_path} != {typed_path}"
 
 
 def check_artifacts(gcta, work):
     for threads in (1, 4):
         root = work / f"threads_{threads}"
-        for name, runner, legacy_options, legacy_name, extra, suffixes in GSMR_SCENARIOS:
+        for name, runner, runner_options, oracle_name, extra, suffixes in GSMR_SCENARIOS:
             if threads == 4 and name not in FOUR_THREADS:
                 continue
             scenario = root / name
-            runner(gcta, scenario, threads, **legacy_options)
+            runner(gcta, scenario, threads, **runner_options)
             run_next_gsmr(gcta, scenario, extra, threads)
-            compare_artifacts(scenario, legacy_name, suffixes)
+            compare_artifacts(scenario, oracle_name, suffixes)
             print(f"Passed typed gsmr equivalence: {name} at {threads} thread(s)")
-        for name, runner, legacy_options, legacy_name, extra, suffixes in MTCOJO_SCENARIOS:
+        for name, runner, runner_options, oracle_name, extra, suffixes in MTCOJO_SCENARIOS:
             if threads == 4 and name not in FOUR_THREADS:
                 continue
             scenario = root / name
             with_bxy = name in MTCOJO_BXY
-            runner(gcta, scenario, threads, **legacy_options)
+            runner(gcta, scenario, threads, **runner_options)
             run_next_mtcojo(gcta, scenario, extra, threads, with_bxy)
-            compare_artifacts(scenario, legacy_name, suffixes)
+            compare_artifacts(scenario, oracle_name, suffixes)
             print(f"Passed typed mtcojo equivalence: {name} at {threads} thread(s)")
 
 
@@ -291,7 +286,7 @@ def check_errors(gcta, work):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="GCTA new-CLI GSMR/mtCOJO differential matrix")
+    parser = argparse.ArgumentParser(description="GCTA typed GSMR/mtCOJO artifact and error matrix")
     parser.add_argument("--gcta", required=True)
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
@@ -302,8 +297,6 @@ def main():
         help="accepted for uniform typed-test interfaces; the mr/eqtl scenarios are typed-only",
     )
     args = parser.parse_args()
-    global _REFERENCE
-    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 

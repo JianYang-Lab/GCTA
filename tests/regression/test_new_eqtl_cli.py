@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 
-"""Byte differential tests for `gcta64 erm` and `gcta64 ecojo`."""
+"""Artifact and error-contract tests for typed `gcta64 erm` and `gcta64 ecojo`.
+
+Artifact scenarios use the existing typed runners and their numerical oracles,
+then compare equivalent typed invocations byte for byte; they do not invoke the
+pinned legacy reference.
+"""
 
 import argparse
 import os
@@ -19,23 +24,13 @@ from test_expression import (
 )
 from test_new_cojo_cli import run_next
 
-_REFERENCE = None
-
 SCENARIOS = ("artifacts", "errors")
 
 
-def run_legacy(gcta, runner, *args, **kwargs):
-    # These scenario runners now use typed commands and carry their own
-    # numerical oracles; passing them to the pinned raw-only binary would be
-    # invalid. The current binary therefore supplies both the oracle and the
-    # typed comparison run.
-    return runner(gcta, *args, **kwargs)
-
-
-def assert_bytes(old, new):
-    old = Path(old)
-    new = Path(new)
-    assert old.read_bytes() == new.read_bytes(), f"{old} != {new}"
+def assert_bytes(expected, actual):
+    expected = Path(expected)
+    actual = Path(actual)
+    assert expected.read_bytes() == actual.read_bytes(), f"{expected} != {actual}"
 
 
 def next_erm(gcta, work, algorithm=1, output_format="binary", threads=1):
@@ -78,37 +73,37 @@ def check_artifacts(gcta, work):
         root = work / f"threads_{threads}"
         for scenario, algorithm in (("erm_std", 1), ("erm_center", 2), ("erm_individual", 3)):
             case = root / scenario
-            old = run_legacy(gcta, run_erm, case, scenario, threads)
+            oracle = run_erm(gcta, case, scenario, threads)
             new = next_erm(gcta, case, algorithm, threads=threads)
-            if old:
+            if oracle:
                 for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
-                    assert_bytes(Path(f"{old}{suffix}"), Path(f"{new}.E{suffix}"))
+                    assert_bytes(Path(f"{oracle}{suffix}"), Path(f"{new}.E{suffix}"))
 
         case = root / "erm_gz"
-        old = run_legacy(gcta, run_erm_gz, case, threads)
+        oracle = run_erm_gz(gcta, case, threads)
         new = next_erm(gcta, case, output_format="gz", threads=threads)
-        if old:
-            assert_bytes(old, Path(f"{new}.E.grm.gz"))
-            assert_bytes(old.with_suffix(".id"), Path(f"{new}.E.grm.id"))
+        if oracle:
+            assert_bytes(oracle, Path(f"{new}.E.grm.gz"))
+            assert_bytes(oracle.with_suffix(".id"), Path(f"{new}.E.grm.id"))
 
         case = root / "select"
-        old = run_legacy(gcta, run_ecojo_select, case, threads)
+        oracle = run_ecojo_select(gcta, case, threads)
         new = next_ecojo(gcta, case, "select", threads=threads)
-        if old:
-            assert_bytes(old, Path(f"{new}.slct.ecojo"))
+        if oracle:
+            assert_bytes(oracle, Path(f"{new}.slct.ecojo"))
 
         case = root / "select_collinear"
-        old = run_legacy(gcta, run_ecojo_collinear_skip, case, threads)
+        oracle = run_ecojo_collinear_skip(gcta, case, threads)
         new = next_ecojo(gcta, case, "select", threads=threads, extra=("--collinearity", "0.9"))
-        if old:
-            assert_bytes(old, Path(f"{new}.slct.ecojo"))
+        if oracle:
+            assert_bytes(oracle, Path(f"{new}.slct.ecojo"))
 
         case = root / "blup"
-        old = run_legacy(gcta, run_ecojo_blup, case, threads)
+        oracle = run_ecojo_blup(gcta, case, threads)
         new_file = next_ecojo(gcta, case, "blup", threads=threads)
         new_cor = next_ecojo(gcta, case, "blup", data_flag="--e-cor", threads=threads)
-        if old:
-            assert_bytes(old, Path(f"{new_file}.blup.ecojo"))
+        if oracle:
+            assert_bytes(oracle, Path(f"{new_file}.blup.ecojo"))
         assert_bytes(case / "blup_cor.blup.ecojo", Path(f"{new_cor}.blup.ecojo"))
 
 
@@ -195,8 +190,6 @@ def main():
         help="accepted for uniform typed-test interfaces; the mr/eqtl scenarios are typed-only",
     )
     args = parser.parse_args()
-    global _REFERENCE
-    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
     {"artifacts": check_artifacts, "errors": check_errors}[args.scenario](args.gcta, work)
