@@ -33,9 +33,15 @@
 
 namespace {
 
+gcta_linalg::BackendKind parse_backend(const std::string& device) {
+    if (device == "cuda") return gcta_linalg::BackendKind::Cuda;
+    if (device == "metal") return gcta_linalg::BackendKind::Metal;
+    return gcta_linalg::BackendKind::Cpu;
+}
+
 gcta_linalg::ExecutionContext grm_execution_context(const cli::GrmCommand& command) {
     gcta_linalg::ExecutionContext context;
-    context.backend = command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    context.backend = parse_backend(command.device_);
     context.device_id = command.gpu_id_;
     // Rejecting the device here keeps every runner ahead of its output files:
     // a rejection inside the construction left a .grm.id without a GRM.
@@ -79,8 +85,7 @@ void run_ld_matrix_command(const cli::LdCommand& command) {
     options.output_file_ = command.runtime_.out_ + ".zld";
     options.window_kb_ = command.matrix_window_kb_;
     options.r2_ = command.r2_;
-    options.execution_context_.backend =
-        command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    options.execution_context_.backend = parse_backend(command.device_);
     options.execution_context_.device_id = command.gpu_id_;
     try {
         // LD truncates <out>.zld in its constructor, so the device is checked first.
@@ -322,8 +327,7 @@ int cli::run_next_ld(int argc, char* argv[]) {
 
 void run_ld_command(const cli::LdCommand& command) {
     gcta_linalg::ExecutionContext execution_context;
-    execution_context.backend =
-        command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    execution_context.backend = parse_backend(command.device_);
     execution_context.device_id = command.gpu_id_;
     try {
         // Reject an unusable device before loading genotypes or opening outputs.

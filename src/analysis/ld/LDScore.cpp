@@ -18,7 +18,7 @@ namespace {
 
 Eigen::MatrixXf compute_gram(const gcta_linalg::ExecutionContext& context, const Eigen::MatrixXf& genotypes,
                              int start_col, int sub_size) {
-    if (context.backend == gcta_linalg::BackendKind::Cuda) {
+    if (context.backend == gcta_linalg::BackendKind::Cuda || context.backend == gcta_linalg::BackendKind::Metal) {
         Eigen::MatrixXf product(sub_size, genotypes.cols());
         const gcta_linalg::ConstMatrixView<float> left_view(
             genotypes.data() + static_cast<Eigen::Index>(start_col) * genotypes.outerStride(), genotypes.rows(),

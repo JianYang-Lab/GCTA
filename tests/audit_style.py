@@ -59,6 +59,9 @@ SYSTEM_HEADER_RE = re.compile(
 INCLUDE_RE = re.compile(r'^(\s*)#\s*include\s*([<"])([^>"]+)([>"])(\s*//.*)?$')
 THIRD_PARTY_PREFIXES = (
     "Eigen/",
+    "Foundation/",
+    "Metal/",
+    "MetalPerformanceShaders/",
     "Sparse/",
     "boost/",
     "third_party/",

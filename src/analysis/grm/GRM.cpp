@@ -1353,9 +1353,12 @@ void GRM::run_make_fam() {
 }
 
 void GRM::process_make_grm() {
-    // Larger marker blocks amortize CUDA launch/upload overhead while keeping
-    // CPU memory and exact BLAS block boundaries unchanged.
-    n_marker_block_ = execution_context_.backend == gcta_linalg::BackendKind::Cuda ? 1024 : 128;
+    // Larger marker blocks amortize GPU launch overhead while keeping CPU
+    // memory and exact BLAS block boundaries unchanged.
+    n_marker_block_ = (execution_context_.backend == gcta_linalg::BackendKind::Cuda ||
+                       execution_context_.backend == gcta_linalg::BackendKind::Metal)
+                          ? 1024
+                          : 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
     int ret = infra::aligned_alloc((void**)&std_geno_, infra::cache_line_size(), num_byte_geno_);
@@ -1401,7 +1404,10 @@ void GRM::process_make_grm() {
 }
 
 void GRM::process_make_grmx() {
-    n_marker_block_ = execution_context_.backend == gcta_linalg::BackendKind::Cuda ? 1024 : 128;
+    n_marker_block_ = (execution_context_.backend == gcta_linalg::BackendKind::Cuda ||
+                       execution_context_.backend == gcta_linalg::BackendKind::Metal)
+                          ? 1024
+                          : 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
     int ret = infra::aligned_alloc((void**)&std_geno_, infra::cache_line_size(), num_byte_geno_);

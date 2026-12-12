@@ -1,0 +1,460 @@
+// Apple Metal/MPS GPU backend operator suite for gcta::linalg.
+// Validates FP32 GEMM, SYRK (preserving upper-triangle sentinels),
+// device-resident folded symmetric apply + BatchCG, PartitionedGrmAccumulator,
+// compute_ld_window, FP64 loud rejections, and device/argument error paths.
+// Returns 77 (CTest skip) when built on a host without an available Metal GPU.
+#include "linalg/BatchCG.h"
+#include "linalg/Buffer.hpp"
+#include "linalg/DenseSolvers.h"
+#include "linalg/ExecutionContext.hpp"
+#include "linalg/Gemm.h"
+#include "linalg/LdWindow.h"
+#include "linalg/MakeSymmetric.h"
+#include "linalg/PartitionedGrmAccumulator.h"
+#include "linalg/Shifted.hpp"
+#include "linalg/Syrk.h"
+
+#include <Eigen/Dense>
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace {
+
+template <typename ExceptionType, typename Callable>
+bool throws(Callable&& callable) {
+    try {
+        callable();
+    } catch (const ExceptionType&) {
+        return true;
+    }
+    return false;
+}
+
+float pattern_float(Eigen::Index row, Eigen::Index col) {
+    return static_cast<float>(static_cast<double>((row * 31 + col * 17) % 101) / 101.0 - 0.5);
+}
+
+Eigen::MatrixXf make_pattern_float(Eigen::Index rows, Eigen::Index cols) {
+    Eigen::MatrixXf mat(rows, cols);
+    for (Eigen::Index col = 0; col < cols; ++col) {
+        for (Eigen::Index row = 0; row < rows; ++row) {
+            mat(row, col) = pattern_float(row, col);
+        }
+    }
+    return mat;
+}
+
+bool check_metal_gemm(const gcta_linalg::ExecutionContext& ctx) {
+    // All transpose combinations with padded strides and non-trivial alpha/beta.
+    const Eigen::Index m_dim = 37;
+    const Eigen::Index n_dim = 29;
+    const Eigen::Index k_dim = 43;
+    const Eigen::MatrixXf mat_a = make_pattern_float(m_dim, k_dim);
+    const Eigen::MatrixXf mat_b = make_pattern_float(k_dim, n_dim);
+    const Eigen::MatrixXf mat_c0 = make_pattern_float(m_dim, n_dim);
+
+    for (const auto trans_a : {gcta_linalg::Transpose::No, gcta_linalg::Transpose::Yes}) {
+        for (const auto trans_b : {gcta_linalg::Transpose::No, gcta_linalg::Transpose::Yes}) {
+            const Eigen::MatrixXf stored_a = trans_a == gcta_linalg::Transpose::No ? mat_a : mat_a.transpose();
+            const Eigen::MatrixXf stored_b = trans_b == gcta_linalg::Transpose::No ? mat_b : mat_b.transpose();
+
+            // Padded storage (outer stride > rows) exercises strided pack/unpack.
+            Eigen::MatrixXf pad_a = Eigen::MatrixXf::Constant(stored_a.rows() + 5, stored_a.cols(), -99.0f);
+            pad_a.topRows(stored_a.rows()) = stored_a;
+            Eigen::MatrixXf pad_b = Eigen::MatrixXf::Constant(stored_b.rows() + 3, stored_b.cols(), -99.0f);
+            pad_b.topRows(stored_b.rows()) = stored_b;
+
+            for (const float beta : {0.0f, 0.75f}) {
+                const float alpha = 1.25f;
+                Eigen::MatrixXf pad_c = Eigen::MatrixXf::Constant(m_dim + 7, n_dim, -77.0f);
+                pad_c.topRows(m_dim) = mat_c0;
+                const gcta_linalg::ConstMatrixView<float> lhs(pad_a.data(), stored_a.rows(), stored_a.cols(),
+                                                              pad_a.outerStride());
+                const gcta_linalg::ConstMatrixView<float> rhs(pad_b.data(), stored_b.rows(), stored_b.cols(),
+                                                              pad_b.outerStride());
+                gcta_linalg::MatrixView<float> out(pad_c.data(), m_dim, n_dim, pad_c.outerStride());
+                gcta_linalg::gemm(ctx, lhs, rhs, out, trans_a, trans_b, alpha, beta);
+
+                const Eigen::MatrixXd ref =
+                    static_cast<double>(alpha) * (mat_a.cast<double>() * mat_b.cast<double>()) +
+                    static_cast<double>(beta) * mat_c0.cast<double>();
+                const double rel_err = (pad_c.topRows(m_dim).cast<double>() - ref).norm() / ref.norm();
+                if (!(rel_err < 1e-5)) {
+                    std::cerr << "Metal gemm mismatch: rel_err=" << rel_err << "\n";
+                    return false;
+                }
+            }
+        }
+    }
+
+    // Zero inner dimension beta-scaling and empty output no-op.
+    Eigen::MatrixXf zero_k_out = mat_c0;
+    gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(nullptr, m_dim, 0, m_dim),
+                      gcta_linalg::ConstMatrixView<float>(nullptr, 0, n_dim, 0),
+                      gcta_linalg::MatrixView<float>(zero_k_out), gcta_linalg::Transpose::No,
+                      gcta_linalg::Transpose::No, 1.0f, 0.5f);
+    if ((zero_k_out - 0.5f * mat_c0).norm() > 1e-6f) return false;
+
+    gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(nullptr, m_dim, 0, m_dim),
+                      gcta_linalg::ConstMatrixView<float>(nullptr, 0, n_dim, 0),
+                      gcta_linalg::MatrixView<float>(zero_k_out), gcta_linalg::Transpose::No,
+                      gcta_linalg::Transpose::No, 1.0f, 0.0f);
+    if (zero_k_out.norm() != 0.0f) return false;
+
+    Eigen::MatrixXf empty_out(0, 0);
+    gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(nullptr, 0, 5, 0),
+                      gcta_linalg::ConstMatrixView<float>(nullptr, 5, 0, 5),
+                      gcta_linalg::MatrixView<float>(empty_out));
+
+    // Geometry errors.
+    Eigen::MatrixXf bad_out(m_dim, n_dim + 1);
+    if (!throws<std::invalid_argument>([&] {
+            gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(mat_a),
+                              gcta_linalg::ConstMatrixView<float>(mat_a), gcta_linalg::MatrixView<float>(bad_out));
+        })) {
+        return false;
+    }
+    if (!throws<std::invalid_argument>([&] {
+            gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(mat_a),
+                              gcta_linalg::ConstMatrixView<float>(mat_b), gcta_linalg::MatrixView<float>(bad_out));
+        })) {
+        return false;
+    }
+    return true;
+}
+
+bool check_metal_syrk(const gcta_linalg::ExecutionContext& ctx) {
+    const Eigen::Index order = 41;
+    const Eigen::Index inner = 53;
+    const Eigen::MatrixXf input = make_pattern_float(order, inner);
+    const Eigen::MatrixXd ref_xx = input.cast<double>() * input.cast<double>().transpose();
+
+    for (const float beta : {0.0f, 0.5f}) {
+        const float alpha = 1.5f;
+        Eigen::MatrixXf out = make_pattern_float(order, order);
+        const Eigen::MatrixXf initial = out;
+        // Fill strict upper triangle with sentinel bits that syrk_lower must preserve.
+        const float sentinel = -12345.25f;
+        for (Eigen::Index col = 0; col < order; ++col) {
+            for (Eigen::Index row = 0; row < col; ++row) {
+                out(row, col) = sentinel;
+            }
+        }
+        gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(input), gcta_linalg::MatrixView<float>(out),
+                                alpha, beta);
+
+        for (Eigen::Index col = 0; col < order; ++col) {
+            for (Eigen::Index row = 0; row < col; ++row) {
+                if (std::memcmp(&out(row, col), &sentinel, sizeof(float)) != 0) {
+                    std::cerr << "Metal syrk_lower modified strict upper triangle\n";
+                    return false;
+                }
+            }
+            for (Eigen::Index row = col; row < order; ++row) {
+                const double expected =
+                    static_cast<double>(alpha) * ref_xx(row, col) + static_cast<double>(beta) * initial(row, col);
+                if (std::abs(static_cast<double>(out(row, col)) - expected) > 1e-4) {
+                    std::cerr << "Metal syrk_lower value mismatch at (" << row << "," << col << ")\n";
+                    return false;
+                }
+            }
+        }
+    }
+
+    // Zero inner and zero order edge cases.
+    Eigen::MatrixXf zero_k = Eigen::MatrixXf::Constant(order, order, 2.0f);
+    gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(nullptr, order, 0, order),
+                            gcta_linalg::MatrixView<float>(zero_k), 1.0f, 0.25f);
+    if (std::abs(zero_k(order - 1, 0) - 0.5f) > 1e-6f || zero_k(0, order - 1) != 2.0f) return false;
+    gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(nullptr, order, 0, order),
+                            gcta_linalg::MatrixView<float>(zero_k), 1.0f, 0.0f);
+    if (zero_k(order - 1, 0) != 0.0f || zero_k(0, order - 1) != 2.0f) return false;
+
+    Eigen::MatrixXf empty_out(0, 0);
+    gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(nullptr, 0, 5, 0),
+                            gcta_linalg::MatrixView<float>(empty_out));
+
+    Eigen::MatrixXf wrong(order, order + 1);
+    if (!throws<std::invalid_argument>([&] {
+            gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(input),
+                                    gcta_linalg::MatrixView<float>(wrong));
+        })) {
+        return false;
+    }
+    return true;
+}
+
+bool check_metal_folded_and_batch_cg(const gcta_linalg::ExecutionContext& ctx) {
+    for (const int num_samples : {1, 2, 5, 13, 255, 257, 513}) {
+        const int half = (num_samples + 1) / 2;
+        Eigen::MatrixXf base = make_pattern_float(num_samples, num_samples);
+        Eigen::MatrixXf dense = (base * base.transpose()) / static_cast<float>(num_samples);
+        Eigen::MatrixXf packed = Eigen::MatrixXf::Zero(half, half);
+        Eigen::MatrixXf cross = Eigen::MatrixXf::Zero(half, half);
+        Eigen::VectorXf diag = dense.diagonal();
+        for (int row = 0; row < num_samples; ++row) {
+            for (int col = 0; col < row; ++col) {
+                if (row < half) packed(row, col) = dense(row, col);
+                else if (col < half) cross(row - half, col) = dense(row, col);
+                else packed(col - half, row - half) = dense(row, col);
+            }
+        }
+        const auto op = gcta_linalg::make_symmetric(ctx, std::move(packed), std::move(cross), std::move(diag));
+        if (op->size() != num_samples) return false;
+
+        const Eigen::MatrixXf rhs = make_pattern_float(num_samples, 7);
+        const Eigen::MatrixXf prod = op->apply(ctx, rhs);
+        const Eigen::MatrixXf prod_default = op->apply(rhs);
+        const Eigen::MatrixXd ref = dense.cast<double>() * rhs.cast<double>();
+        const double rel_err = (prod.cast<double>() - ref).norm() / std::max(1.0, ref.norm());
+        if (!(rel_err < 3e-6) || (prod - prod_default).norm() > 1e-5f) {
+            std::cerr << "Metal folded apply mismatch for n=" << num_samples << " err=" << rel_err << "\n";
+            return false;
+        }
+
+        if (num_samples == 257) {
+            const gcta_linalg::Shifted<float> shifted(*op, 2.0f);
+            const auto sol = gcta_linalg::BatchCG::solve(shifted, rhs);
+            const Eigen::MatrixXf residual = shifted.apply(ctx, sol) - rhs;
+            if (!(residual.norm() / rhs.norm() < 1e-4f)) {
+                std::cerr << "Metal BatchCG failed to converge for n=" << num_samples << "\n";
+                return false;
+            }
+        }
+    }
+
+    // Empty and invalid folded constructions.
+    const auto empty_op =
+        gcta_linalg::make_symmetric(ctx, Eigen::MatrixXf(0, 0), Eigen::MatrixXf(0, 0), Eigen::VectorXf(0));
+    if (empty_op->apply(ctx, Eigen::MatrixXf(0, 3)).rows() != 0) return false;
+    if (!throws<std::invalid_argument>([&] {
+            Eigen::MatrixXf packed = Eigen::MatrixXf::Zero(2, 3);
+            Eigen::MatrixXf cross = Eigen::MatrixXf::Zero(2, 2);
+            Eigen::VectorXf diag = Eigen::VectorXf::Ones(4);
+            (void)gcta_linalg::make_symmetric(ctx, std::move(packed), std::move(cross), std::move(diag));
+        })) {
+        return false;
+    }
+    if (!throws<std::invalid_argument>([&] {
+            Eigen::MatrixXf packed = Eigen::MatrixXf::Zero(2, 2);
+            Eigen::MatrixXf cross = Eigen::MatrixXf::Zero(2, 2);
+            Eigen::VectorXf diag = Eigen::VectorXf::Ones(1);
+            (void)gcta_linalg::make_symmetric(ctx, std::move(packed), std::move(cross), std::move(diag));
+        })) {
+        return false;
+    }
+    if (!throws<std::invalid_argument>([&] {
+            Eigen::MatrixXf packed = Eigen::MatrixXf::Zero(3, 3);
+            Eigen::MatrixXf cross = Eigen::MatrixXf::Zero(1, 1);
+            Eigen::VectorXf diag = Eigen::VectorXf::Ones(5);
+            (void)gcta_linalg::make_symmetric(ctx, std::move(packed), std::move(cross), std::move(diag));
+        })) {
+        return false;
+    }
+    return true;
+}
+
+bool check_metal_partitioned_grm(const gcta_linalg::ExecutionContext& ctx) {
+    const Eigen::Index total = 23;
+    const Eigen::Index cols1 = 19;
+    const Eigen::Index cols2 = 17;
+    const Eigen::MatrixXd m1 = make_pattern_float(total, cols1).cast<double>();
+    const Eigen::MatrixXd m2 = make_pattern_float(total, cols2).cast<double>();
+    const Eigen::MatrixXd expected = m1 * m1.transpose() + m2 * m2.transpose();
+
+    // Leading partition (part_first == 0).
+    {
+        gcta_linalg::Buffer<double> grm(total, total);
+        grm.view().map().setZero();
+        auto acc = gcta_linalg::make_partitioned_grm_accumulator(ctx, 0, total, grm.view());
+        acc->accumulate(gcta_linalg::ConstMatrixView<double>(m1));
+        acc->accumulate(gcta_linalg::ConstMatrixView<double>(m2));
+        acc->finish(grm.view());
+        for (Eigen::Index row = 0; row < total; ++row) {
+            for (Eigen::Index col = 0; col <= row; ++col) {
+                if (std::abs(grm.view()(row, col) - expected(row, col)) > 1e-4) {
+                    std::cerr << "Metal partitioned GRM leading mismatch\n";
+                    return false;
+                }
+            }
+        }
+    }
+
+    // Trailing partition (part_first > 0).
+    {
+        const Eigen::Index part_first = 11;
+        const Eigen::Index part_rows = total - part_first;
+        gcta_linalg::Buffer<double> grm(part_rows, total);
+        grm.view().map().setZero();
+        auto acc = gcta_linalg::make_partitioned_grm_accumulator(ctx, part_first, part_rows, grm.view());
+        acc->accumulate(gcta_linalg::ConstMatrixView<double>(m1));
+        acc->accumulate(gcta_linalg::ConstMatrixView<double>(m2));
+        acc->finish(grm.view());
+        for (Eigen::Index row = 0; row < part_rows; ++row) {
+            for (Eigen::Index col = 0; col <= part_first + row; ++col) {
+                if (std::abs(grm.view()(row, col) - expected(part_first + row, col)) > 1e-4) {
+                    std::cerr << "Metal partitioned GRM trailing mismatch\n";
+                    return false;
+                }
+            }
+        }
+        // Row count mismatch in accumulate and finish.
+        if (!throws<std::invalid_argument>([&] {
+                Eigen::MatrixXd wrong(total - 1, 3);
+                acc->accumulate(gcta_linalg::ConstMatrixView<double>(wrong));
+            })) {
+            return false;
+        }
+        if (!throws<std::invalid_argument>([&] {
+                gcta_linalg::Buffer<double> wrong(part_rows + 1, total);
+                acc->finish(wrong.view());
+            })) {
+            return false;
+        }
+    }
+
+    // Empty partition and FP64 loud rejection.
+    {
+        gcta_linalg::Buffer<double> empty_grm(0, 0);
+        auto empty_acc = gcta_linalg::make_partitioned_grm_accumulator(ctx, 0, 0, empty_grm.view());
+        empty_acc->accumulate(gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0));
+        empty_acc->finish(empty_grm.view());
+    }
+    {
+        gcta_linalg::Buffer<double> grm(4, 4);
+        if (!throws<std::runtime_error>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(ctx, 0, 4, grm.view(), true);
+            })) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool check_metal_ld_window(const gcta_linalg::ExecutionContext& ctx) {
+    const Eigen::Index num_samples = 64;
+    const Eigen::Index nc1 = 80;
+    const Eigen::Index nc2 = 40;
+    const Eigen::MatrixXd cur = make_pattern_float(num_samples, nc1).cast<double>();
+    const Eigen::MatrixXd nxt = make_pattern_float(num_samples, nc2).cast<double>();
+    const double alpha = 1.0 / static_cast<double>(num_samples);
+    std::vector<uint32_t> bands(static_cast<std::size_t>(nc1));
+    for (Eigen::Index i = 0; i < nc1; ++i) {
+        bands[static_cast<std::size_t>(i)] = static_cast<uint32_t>(i < 40 ? 25 : 65);
+    }
+
+    // Reconstruct full lower-within and cross matrices from both CPU and Metal strips.
+    auto collect = [&](const gcta_linalg::ExecutionContext& run_ctx) {
+        std::vector<std::vector<float>> rows(static_cast<std::size_t>(nc1));
+        gcta_linalg::compute_ld_window(
+            run_ctx, gcta_linalg::ConstMatrixView<double>(cur), gcta_linalg::ConstMatrixView<double>(nxt), alpha, bands,
+            [&](int row_start, int block_rows, int stride, int need, const float* within, const float* cross) {
+                for (int col = 0; col < block_rows; ++col) {
+                    const int marker = row_start + col;
+                    const uint32_t band = bands[static_cast<std::size_t>(marker)];
+                    const int inside_avail = stride - col;
+                    const int inside_take = std::min<int>(static_cast<int>(band), inside_avail);
+                    auto& dst = rows[static_cast<std::size_t>(marker)];
+                    dst.clear();
+                    const float* w_col = within + static_cast<std::size_t>(col) * static_cast<std::size_t>(stride) + col;
+                    for (int k = 0; k < inside_take; ++k) dst.push_back(w_col[k]);
+                    const int cross_take = std::min<int>(static_cast<int>(band) - inside_take, need);
+                    if (cross_take > 0 && cross != nullptr) {
+                        const float* c_col = cross + static_cast<std::size_t>(col) * static_cast<std::size_t>(need);
+                        for (int k = 0; k < cross_take; ++k) dst.push_back(c_col[k]);
+                    }
+                }
+            });
+        return rows;
+    };
+
+    const auto cpu_rows = collect(gcta_linalg::ExecutionContext{});
+    const auto gpu_rows = collect(ctx);
+    for (std::size_t i = 0; i < cpu_rows.size(); ++i) {
+        if (cpu_rows[i].size() != gpu_rows[i].size()) return false;
+        for (std::size_t j = 0; j < cpu_rows[i].size(); ++j) {
+            if (std::abs(cpu_rows[i][j] - gpu_rows[i][j]) > 1e-5f) {
+                std::cerr << "Metal compute_ld_window mismatch at (" << i << "," << j << ")\n";
+                return false;
+            }
+        }
+    }
+
+    // Empty current window invokes no callback.
+    bool invoked = false;
+    gcta_linalg::compute_ld_window(
+        ctx, gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0),
+        gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0), 1.0, {},
+        [&](int, int, int, int, const float*, const float*) { invoked = true; });
+    return !invoked;
+}
+
+bool check_metal_fp64_and_error_paths(const gcta_linalg::ExecutionContext& ctx) {
+    gcta_linalg::Buffer<double> a_d(4, 4);
+    gcta_linalg::Buffer<double> b_d(4, 4);
+    gcta_linalg::Buffer<double> c_d(4, 4);
+    a_d.view().map().setIdentity();
+    b_d.view().map().setIdentity();
+    c_d.view().map().setZero();
+    double logdet = 0.0;
+    Eigen::MatrixXd spd = Eigen::MatrixXd::Identity(4, 4);
+
+    const bool fp64_rejected =
+        throws<std::runtime_error>([&] {
+            gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<double>(a_d.view()),
+                              gcta_linalg::ConstMatrixView<double>(b_d.view()), c_d.view());
+        }) &&
+        throws<std::runtime_error>([&] {
+            gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<double>(a_d.view()), c_d.view());
+        }) &&
+        throws<std::runtime_error>([&] {
+            Eigen::MatrixXd packed = Eigen::MatrixXd::Zero(2, 2);
+            Eigen::MatrixXd cross = Eigen::MatrixXd::Zero(2, 2);
+            Eigen::VectorXd diag = Eigen::VectorXd::Ones(4);
+            (void)gcta_linalg::make_symmetric(ctx, std::move(packed), std::move(cross), std::move(diag));
+        }) &&
+        throws<std::runtime_error>([&] { (void)gcta_linalg::cholesky_inverse(ctx, spd, logdet); }) &&
+        throws<std::runtime_error>([&] { (void)gcta_linalg::symmetric_eigen(ctx, spd); });
+    if (!fp64_rejected) return false;
+
+    gcta_linalg::ExecutionContext bad_threads = ctx;
+    bad_threads.num_threads = -1;
+    gcta_linalg::ExecutionContext neg_device = ctx;
+    neg_device.device_id = -1;
+    gcta_linalg::ExecutionContext oob_device = ctx;
+    oob_device.device_id = 999;
+
+    return throws<std::invalid_argument>([&] { gcta_linalg::require_backend(bad_threads); }) &&
+           throws<std::invalid_argument>([&] { gcta_linalg::require_backend(neg_device); }) &&
+           throws<std::invalid_argument>([&] { gcta_linalg::require_backend(oob_device); });
+}
+
+} // namespace
+
+int main() {
+    gcta_linalg::ExecutionContext ctx;
+    ctx.backend = gcta_linalg::BackendKind::Metal;
+    ctx.device_id = 0;
+    try {
+        gcta_linalg::require_backend(ctx);
+    } catch (const std::runtime_error& error) {
+        std::cout << "SKIP: " << error.what() << "\n";
+        return 77;
+    }
+
+    if (!check_metal_gemm(ctx)) return 1;
+    if (!check_metal_syrk(ctx)) return 2;
+    if (!check_metal_folded_and_batch_cg(ctx)) return 3;
+    if (!check_metal_partitioned_grm(ctx)) return 4;
+    if (!check_metal_ld_window(ctx)) return 5;
+    if (!check_metal_fp64_and_error_paths(ctx)) return 6;
+
+    std::cout << "linalg_metal_test: all checks passed\n";
+    return 0;
+}

@@ -5,11 +5,13 @@
 namespace gcta_linalg {
 
 /// Compute backend selected for one operator or kernel call. CPU is always
-/// linked and remains the default; CUDA is compiled in when GCTA_ENABLE_CUDA
-/// is enabled and fails loudly otherwise (never falling back silently).
+/// linked and remains the default; CUDA (GCTA_ENABLE_CUDA) and Apple Metal/MPS
+/// (GCTA_ENABLE_METAL) are optional GPU backends that fail loudly when
+/// disabled or unsupported (never falling back silently).
 enum class BackendKind {
     Cpu,
     Cuda,
+    Metal,
 };
 
 /// Execution parameters for one operator or kernel call. The struct carries no
@@ -35,9 +37,9 @@ struct ExecutionContext {
 
 /// Checks that the backend of @p context can run, for a command to call before
 /// it creates any output file: a request that fails here leaves only the log.
-/// The CPU backend always passes. The CUDA backend throws when the build has
-/// no CUDA support, when the host has no device or when the device id is out
-/// of range.
+/// The CPU backend always passes. The CUDA and Metal backends throw when the
+/// build lacks support for them, when the host has no matching GPU device, or
+/// when the device id is out of range.
 void require_backend(const ExecutionContext& context);
 
 } // namespace gcta_linalg

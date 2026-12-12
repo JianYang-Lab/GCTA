@@ -511,3 +511,16 @@ if(GCTA_ENABLE_CUDA)
     # device (the compile-only CI image): a skip, not a failure.
     set_tests_properties(linalg.cuda.operators PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+if(GCTA_ENABLE_METAL)
+    target_compile_definitions(linalg_dispatch_test PRIVATE GCTA_METAL_ENABLED=1)
+
+    # Apple Metal/MPS operator suite: validates FP32 GEMM, SYRK (with upper-
+    # triangle sentinel protection), folded apply + BatchCG, partitioned GRM
+    # accumulation, compute_ld_window, and FP64 loud rejections.
+    gcta_add_unit_test(linalg.metal.operators linalg_metal_test
+        LIBRARIES gcta_linalg
+        MATH
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+    # 77 skips cleanly on headless hosts without a Metal GPU.
+    set_tests_properties(linalg.metal.operators PROPERTIES SKIP_RETURN_CODE 77)
+endif()

@@ -168,8 +168,8 @@ Input is exactly one genotype source: `--bfile`, `--mbfile`, a MACH/BEAGLE dosag
 | `--output-format <f>` | `binary` \| `gz` | `binary` | `output_binary_` | workflow |
 | `--subpopulation-file <file>` | file | unset | `subpopulation_file_` | workflow |
 | `--rm-high-ld <x>` | real, `(0, 1)` exclusive | unset (−1) | `GenotypeData` construction cutoff | workflow |
-| `--device <cpu\|cuda>` | `cpu`, `cuda` | `cpu` | `ExecutionContext::backend` (`cuda` requires a `GCTA_ENABLE_CUDA=ON` build; supported in both dense and partitioned/BGEN/PGEN v2 builds) | both |
-| `--gpu-id <n>` | integer ≥ 0 | `0` | `ExecutionContext::device_id` (requires `--device cuda`) | both |
+| `--device <cpu\|cuda\|metal>` | `cpu`, `cuda`, `metal` | `cpu` | `ExecutionContext::backend` (`cuda` requires `GCTA_ENABLE_CUDA=ON`; `metal` uses Apple Metal/MPS FP32 on macOS when `GCTA_ENABLE_METAL=ON`; both work in dense and partitioned/BGEN/PGEN v2 builds) | both |
+| `--gpu-id <n>` | integer ≥ 0 | `0` | `ExecutionContext::device_id` (requires `--device cuda` or `--device metal`) | both |
 | `--part <total> <index>` | two integers `>= 1`, `index <= total` | unset | `num_parts_`, `part_` | v2 |
 | `--sparse-cutoff [<x>]` | bare flag or one finite real | `0.05` (bare) | `sparse_`, `sparse_cutoff_` | v2 |
 | `--geno <rate>` | finite `[0, 1]` | `1.0` | `geno_rate_` | v2 |

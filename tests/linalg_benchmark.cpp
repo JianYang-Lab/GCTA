@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
         std::cerr << "unknown precision: " << precision << '\n';
         return 2;
     }
-    if (backend != "cpu" && backend != "cuda") {
+    if (backend != "cpu" && backend != "cuda" && backend != "metal") {
         std::cerr << "unknown backend: " << backend << '\n';
         return 2;
     }
@@ -185,7 +185,9 @@ int main(int argc, char** argv) {
     }
     gcta_linalg::ExecutionContext context;
     context.num_threads = context_threads;
-    context.backend = backend == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    context.backend = backend == "cuda"    ? gcta_linalg::BackendKind::Cuda
+                      : backend == "metal" ? gcta_linalg::BackendKind::Metal
+                                           : gcta_linalg::BackendKind::Cpu;
     context.device_id = device_id;
 
     double checksum = 0.0;

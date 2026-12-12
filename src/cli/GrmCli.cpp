@@ -123,9 +123,9 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     build->add_option("--xchr-dc", command.xchr_dosage_compensation_,
                       "X-chromosome dosage compensation: 0 none, 1 full")
         ->check(CLI::IsMember({0, 1}));
-    build->add_option("--device", command.device_, "Compute device for GRM construction: cpu or cuda")
-        ->check(CLI::IsMember({"cpu", "cuda"}));
-    build->add_option("--gpu-id", command.gpu_id_, "CUDA device index (used with --device cuda)")
+    build->add_option("--device", command.device_, "Compute device for GRM construction: cpu, cuda or metal")
+        ->check(CLI::IsMember({"cpu", "cuda", "metal"}));
+    build->add_option("--gpu-id", command.gpu_id_, "GPU device index (used with --device cuda or metal)")
         ->check(CLI::NonNegativeNumber);
 
     auto* convert = app.add_subcommand("convert", "Convert one GRM between binary and gzip formats");
@@ -357,8 +357,9 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
                 }
             }
         }
-        if (error.empty() && build->get_option("--gpu-id")->count() > 0 && command.device_ != "cuda") {
-            error = "--gpu-id requires --device cuda";
+        if (error.empty() && build->get_option("--gpu-id")->count() > 0 && command.device_ != "cuda" &&
+            command.device_ != "metal") {
+            error = "--gpu-id requires --device cuda or --device metal";
         }
     } else if (used == convert) {
         command.action_ = GrmAction::Convert;

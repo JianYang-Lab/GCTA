@@ -2273,17 +2273,18 @@
             "--device": {
               "values": [
                 "cpu",
-                "cuda"
+                "cuda",
+                "metal"
               ],
               "default": "cpu",
-              "config": "device_ -> ExecutionContext::backend; cpu stays default and cuda runs on the CUDA backend (loud error when GCTA_ENABLE_CUDA is off)"
+              "config": "device_ -> ExecutionContext::backend; cpu stays default and cuda/metal run on the corresponding GPU backend (loud error when disabled)"
             },
             "--gpu-id": {
               "range": {
                 "min": 0
               },
               "default": 0,
-              "config": "gpu_id_ -> ExecutionContext::device_id; requires --device cuda"
+              "config": "gpu_id_ -> ExecutionContext::device_id; requires --device cuda or --device metal"
             },
             "--exclude-region-bp": {
               "values": [
@@ -3647,7 +3648,8 @@
             "--device": {
               "values": [
                 "cpu",
-                "cuda"
+                "cuda",
+                "metal"
               ],
               "default": "cpu",
               "config": "device_ -> ExecutionContext::backend; routes partitioned/BGEN/PGEN GRM accumulation through gcta_linalg::PartitionedGrmAccumulator"
@@ -3657,7 +3659,7 @@
                 "min": 0
               },
               "default": 0,
-              "config": "gpu_id_; requires --device cuda"
+              "config": "gpu_id_; requires --device cuda or --device metal"
             },
             "--output-format": {
               "values": [
@@ -8524,17 +8526,18 @@
             "--device": {
               "values": [
                 "cpu",
-                "cuda"
+                "cuda",
+                "metal"
               ],
               "default": "cpu",
-              "config": "device_ -> LD::Options::execution_context_.backend; cpu stays default and cuda runs FP32 sliding-window correlation SYRK/GEMM via compute_ld_window"
+              "config": "device_ -> LD::Options::execution_context_.backend; cpu stays default and cuda/metal run FP32 sliding-window correlation via compute_ld_window"
             },
             "--gpu-id": {
               "range": {
                 "min": 0
               },
               "default": 0,
-              "config": "gpu_id_ -> LD::Options::execution_context_.device_id; requires --device cuda"
+              "config": "gpu_id_ -> LD::Options::execution_context_.device_id; requires --device cuda or --device metal"
             }
           },
           "mutually_exclusive": [
@@ -8684,17 +8687,18 @@
             "--device": {
               "values": [
                 "cpu",
-                "cuda"
+                "cuda",
+                "metal"
               ],
               "default": "cpu",
-              "config": "device_ -> LDWorkflow::Options::execution_context_.backend; cpu stays default and cuda runs FP32 block GEMM via gcta::linalg"
+              "config": "device_ -> LDWorkflow::Options::execution_context_.backend; cpu stays default and cuda/metal run FP32 block GEMM via gcta::linalg"
             },
             "--gpu-id": {
               "range": {
                 "min": 0
               },
               "default": 0,
-              "config": "gpu_id_ -> LDWorkflow::Options::execution_context_.device_id; requires --device cuda"
+              "config": "gpu_id_ -> LDWorkflow::Options::execution_context_.device_id; requires --device cuda or --device metal"
             },
             "--exclude-region-bp": {
               "values": [
@@ -8792,17 +8796,18 @@
             "--device": {
               "values": [
                 "cpu",
-                "cuda"
+                "cuda",
+                "metal"
               ],
               "default": "cpu",
-              "config": "device_ -> LDWorkflow::Options::execution_context_.backend; cpu stays default and cuda runs FP32 window GEMM via gcta::linalg"
+              "config": "device_ -> LDWorkflow::Options::execution_context_.backend; cpu stays default and cuda/metal run FP32 window GEMM via gcta::linalg"
             },
             "--gpu-id": {
               "range": {
                 "min": 0
               },
               "default": 0,
-              "config": "gpu_id_ -> LDWorkflow::Options::execution_context_.device_id; requires --device cuda"
+              "config": "gpu_id_ -> LDWorkflow::Options::execution_context_.device_id; requires --device cuda or --device metal"
             },
             "--exclude-region-bp": {
               "values": [

@@ -85,6 +85,23 @@ if(GCTA_ENABLE_CUDA)
     find_package(CUDAToolkit REQUIRED)
 endif()
 
+# Optional Apple Metal / MPS GPU backend for gcta::linalg FP32 operators.
+# Enabled by default on macOS using built-in system frameworks (zero external
+# dependencies); when OFF, requesting BackendKind::Metal fails loudly through
+# MetalStub.cpp.
+option(GCTA_ENABLE_METAL "Build the optional Apple Metal/MPS backend for gcta::linalg (macOS)" ${APPLE})
+if(GCTA_ENABLE_METAL)
+    if(NOT APPLE)
+        message(FATAL_ERROR "GCTA_ENABLE_METAL is only supported on macOS")
+    endif()
+    enable_language(OBJCXX)
+    set(CMAKE_OBJCXX_STANDARD 17)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+    find_library(GCTA_METAL_FRAMEWORK Metal REQUIRED)
+    find_library(GCTA_MPS_FRAMEWORK MetalPerformanceShaders REQUIRED)
+    find_library(GCTA_FOUNDATION_FRAMEWORK Foundation REQUIRED)
+endif()
+
 # Shared warning policy for every project target. Defined here because it is
 # applied by cmake/GCTAModule.cmake, src/linalg/CMakeLists.txt and
 # tests/CMakeLists.txt.

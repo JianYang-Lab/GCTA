@@ -48,7 +48,20 @@ else()
         backends/cuda/CudaStub.cpp)
 endif()
 
-foreach(linalg_target gcta_linalg gcta_linalg_cpu gcta_linalg_cuda)
+# Metal backend target: Apple Metal/MPS FP32 kernels when GCTA_ENABLE_METAL=ON,
+# or the zero-dependency loud-failure stub when OFF.
+if(GCTA_ENABLE_METAL)
+    add_library(gcta_linalg_metal STATIC
+        backends/metal/MetalBackend.mm)
+    target_compile_options(gcta_linalg_metal PRIVATE -fobjc-arc)
+    target_link_libraries(gcta_linalg_metal PRIVATE
+        ${GCTA_METAL_FRAMEWORK} ${GCTA_MPS_FRAMEWORK} ${GCTA_FOUNDATION_FRAMEWORK})
+else()
+    add_library(gcta_linalg_metal STATIC
+        backends/metal/MetalStub.cpp)
+endif()
+
+foreach(linalg_target gcta_linalg gcta_linalg_cpu gcta_linalg_cuda gcta_linalg_metal)
     if(NOT (GCTA_ENABLE_CUDA AND linalg_target STREQUAL "gcta_linalg_cuda"))
         gcta_enable_project_warnings(${linalg_target})
     endif()
@@ -64,11 +77,11 @@ if(GCTA_ENABLE_CUDA)
         $<$<COMPILE_LANGUAGE:CXX>:-Wshadow -Wsign-compare>)
 endif()
 
-# BackendDispatch.cpp in gcta_linalg calls gcta_linalg::cpu::* and
-# gcta_linalg::cuda::*. Placing both backend archives behind gcta_linalg keeps
-# consumers linking only gcta_linalg (or keeping existing gcta_linalg_cpu
-# references harmless) without symbol-order surprises.
-target_link_libraries(gcta_linalg PRIVATE gcta_linalg_cpu gcta_linalg_cuda)
+# BackendDispatch.cpp in gcta_linalg calls gcta_linalg::cpu::*, cuda::* and
+# metal::*. Placing all backend archives behind gcta_linalg keeps consumers
+# linking only gcta_linalg (or keeping existing gcta_linalg_cpu references
+# harmless) without symbol-order surprises.
+target_link_libraries(gcta_linalg PRIVATE gcta_linalg_cpu gcta_linalg_cuda gcta_linalg_metal)
 target_link_libraries(gcta_linalg_cpu PRIVATE gcta_infra OpenMP::OpenMP_CXX)
 # The folded header is private to the CPU backend.
 target_include_directories(gcta_linalg_cpu PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cpu")
@@ -76,3 +89,4 @@ target_include_directories(gcta_linalg_cpu PRIVATE "${CMAKE_SOURCE_DIR}/src/lina
 add_library(gcta::linalg ALIAS gcta_linalg)
 add_library(gcta::backend_cpu ALIAS gcta_linalg_cpu)
 add_library(gcta::backend_cuda ALIAS gcta_linalg_cuda)
+add_library(gcta::backend_metal ALIAS gcta_linalg_metal)

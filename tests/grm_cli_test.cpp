@@ -581,6 +581,12 @@ void check_device_options() {
     check(cuda_build.command_.device_ == "cuda" && cuda_build.command_.gpu_id_ == 1,
           "cuda build records device and gpu_id");
 
+    const cli::GrmParseResult metal_build =
+        parse({"grm", "build", "--bfile", "sample", "--out", "out", "--device", "metal", "--gpu-id", "0"});
+    check(metal_build.should_run_, "metal build parses: " + metal_build.error_message_);
+    check(metal_build.command_.device_ == "metal" && metal_build.command_.gpu_id_ == 0,
+          "metal build records device and gpu_id");
+
     const cli::GrmParseResult bad_device =
         parse({"grm", "build", "--bfile", "sample", "--out", "out", "--device", "tpu"});
     check(!bad_device.should_run_ && bad_device.exit_code_ == 2, "unknown device rejected");

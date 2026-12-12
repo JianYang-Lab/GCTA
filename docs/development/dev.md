@@ -79,7 +79,8 @@ cycle (`ReferenceData` constructs `Geno`, which consumes `Pheno`/`Marker` from
 [src/data/CMakeLists.txt](../../src/data/CMakeLists.txt).
 
 Analysis code depends on `gcta_linalg`, not the backend archives:
-`gcta_linalg_cpu` and optional `gcta_linalg_cuda` sit behind the frontend, and
+`gcta_linalg_cpu` and the optional GPU backend archives (`gcta_linalg_cuda`,
+`gcta_linalg_metal`) sit behind the frontend, and
 `src/linalg/BackendDispatch.cpp` selects from `ExecutionContext::backend`
 (ADR 0002). `gcta_cli` lists `gcta_linalg_cpu` last among project dependencies so
 the CPU archive follows the analysis archives and GRMBuilder's GEMM/SYRK symbols

@@ -95,7 +95,8 @@ void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& inp
         product.view().map().setZero();
         gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
 #else
-        if (context.backend == gcta_linalg::BackendKind::Cuda) {
+        if (context.backend == gcta_linalg::BackendKind::Cuda ||
+            context.backend == gcta_linalg::BackendKind::Metal) {
             gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
         } else {
             gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_),

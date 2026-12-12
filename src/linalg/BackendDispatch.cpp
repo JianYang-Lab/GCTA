@@ -30,6 +30,9 @@ std::unique_ptr<const SymmetricOperator<Scalar>> make_symmetric(
     case BackendKind::Cuda:
         return cuda::make_symmetric<Scalar>(context, std::move(packed_triangles), std::move(cross_block),
                                             std::move(diagonal));
+    case BackendKind::Metal:
+        return metal::make_symmetric<Scalar>(context, std::move(packed_triangles), std::move(cross_block),
+                                             std::move(diagonal));
     }
     throw std::invalid_argument("make_symmetric: unknown backend");
 }
@@ -54,6 +57,9 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
     case BackendKind::Cuda:
         cuda::gemm<Scalar>(context, lhs, rhs, output, transpose_lhs, transpose_rhs, alpha, beta);
         return;
+    case BackendKind::Metal:
+        metal::gemm<Scalar>(context, lhs, rhs, output, transpose_lhs, transpose_rhs, alpha, beta);
+        return;
     }
     throw std::invalid_argument("gemm: unknown backend");
 }
@@ -67,6 +73,9 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
         return;
     case BackendKind::Cuda:
         cuda::syrk_lower<Scalar>(context, input, output, alpha, beta);
+        return;
+    case BackendKind::Metal:
+        metal::syrk_lower<Scalar>(context, input, output, alpha, beta);
         return;
     }
     throw std::invalid_argument("syrk_lower: unknown backend");
@@ -90,6 +99,8 @@ std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(
         return cpu::make_partitioned_grm_accumulator(context, part_first, part_rows, host_grm);
     case BackendKind::Cuda:
         return cuda::make_partitioned_grm_accumulator(context, part_first, part_rows, host_grm, use_fp64_on_cuda);
+    case BackendKind::Metal:
+        return metal::make_partitioned_grm_accumulator(context, part_first, part_rows, host_grm, use_fp64_on_cuda);
     }
     throw std::invalid_argument("make_partitioned_grm_accumulator: unknown backend");
 }
@@ -106,6 +117,8 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
         return cpu::cholesky_inverse(context, matrix, logdet);
     case BackendKind::Cuda:
         return cuda::cholesky_inverse(context, matrix, logdet);
+    case BackendKind::Metal:
+        return metal::cholesky_inverse(context, matrix, logdet);
     }
     throw std::invalid_argument("cholesky_inverse: unknown backend");
 }
@@ -122,6 +135,8 @@ SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eige
         return cpu::symmetric_eigen(context, matrix);
     case BackendKind::Cuda:
         return cuda::symmetric_eigen(context, matrix);
+    case BackendKind::Metal:
+        return metal::symmetric_eigen(context, matrix);
     }
     throw std::invalid_argument("symmetric_eigen: unknown backend");
 }
@@ -132,6 +147,9 @@ void require_backend(const ExecutionContext& context) {
         return;
     case BackendKind::Cuda:
         cuda::require_backend(context);
+        return;
+    case BackendKind::Metal:
+        metal::require_backend(context);
         return;
     }
     throw std::invalid_argument("require_backend: unknown backend");
@@ -154,6 +172,9 @@ void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> 
         return;
     case BackendKind::Cuda:
         cuda::compute_ld_window(context, current, next, alpha, band_sizes, on_strip);
+        return;
+    case BackendKind::Metal:
+        metal::compute_ld_window(context, current, next, alpha, band_sizes, on_strip);
         return;
     }
     throw std::invalid_argument("compute_ld_window: unknown backend");

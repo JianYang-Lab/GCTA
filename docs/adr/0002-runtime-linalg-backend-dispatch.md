@@ -15,16 +15,22 @@ selecting the `gcta::linalg` backend at run time.
 - **No silent fallback**: `src/linalg/BackendDispatch.cpp` dispatches every
   operator entry point (`gemm`, `syrk_lower`, `make_symmetric`,
   `make_partitioned_grm_accumulator`, `cholesky_inverse`, `symmetric_eigen`,
-  `compute_ld_window`) to either `gcta_linalg::cpu::*` or
-  `gcta_linalg::cuda::*`. The real CUDA backend runs BLAS products through
+  `compute_ld_window`) to `gcta_linalg::cpu::*`, `gcta_linalg::cuda::*`, or
+  `gcta_linalg::metal::*`. The real CUDA backend runs BLAS products through
   cuBLAS and the dense solvers through cuSOLVER
   (`cusolverDnDpotrf`/`cusolverDnDpotri` for `cholesky_inverse`,
-  `cusolverDnDsyevd` for `symmetric_eigen`). CMake always links CPU and selects
-  either the real CUDA backend (`GCTA_ENABLE_CUDA=ON`) or
-  `src/linalg/backends/cuda/CudaStub.cpp` (`GCTA_ENABLE_CUDA=OFF`), with zero
-  backend `#ifdef`s in shared code. Requesting `BackendKind::Cuda` in a
-  CPU-only build, on a host without a matching CUDA device, or from a command
-  path not yet ported to `gcta::linalg` fails loudly with an explicit error.
+  `cusolverDnDsyevd` for `symmetric_eigen`). The Apple Metal/MPS backend
+  (`GCTA_ENABLE_METAL`, default ON on macOS using built-in system frameworks)
+  runs FP32 operators (`gemm<float>`, `syrk_lower<float>`,
+  `make_symmetric<float>`, FP32 `PartitionedGrmAccumulator`,
+  `compute_ld_window`) through `MPSMatrixMultiplication` on Unified Memory and
+  fails loudly on FP64-only operators (Apple Metal GPUs have no native FP64).
+  CMake always links CPU alongside each GPU backend or its stub
+  (`src/linalg/backends/cuda/CudaStub.cpp`,
+  `src/linalg/backends/metal/MetalStub.cpp`), with zero backend `#ifdef`s in
+  shared code. Requesting `BackendKind::Cuda` or `BackendKind::Metal` in a
+  build without it, on a host without a matching GPU device, or for an
+  unsupported operator fails loudly with an explicit error.
   One host detour is logged instead of rejected: REML inverts V with Cholesky
   on the device, and a V that is not positive definite takes the LU sequence,
   which only the CPU implements (`reml_inversion::note_lu_fallback` writes a

@@ -397,6 +397,10 @@ void check_matrix(const TempFiles& files) {
         expect_ok("matrix cuda device", extend(matrix_base, {"--device", "cuda", "--gpu-id", "1"}));
     check(cuda_matrix.command_.device_ == "cuda" && cuda_matrix.command_.gpu_id_ == 1,
           "matrix cuda device: records device and gpu_id");
+    const cli::LdParseResult metal_matrix =
+        expect_ok("matrix metal device", extend(matrix_base, {"--device", "metal", "--gpu-id", "0"}));
+    check(metal_matrix.command_.device_ == "metal" && metal_matrix.command_.gpu_id_ == 0,
+          "matrix metal device: records device and gpu_id");
     expect_usage_error("matrix unknown device", extend(matrix_base, {"--device", "tpu"}));
     expect_usage_error("matrix gpu-id without cuda", extend(matrix_base, {"--gpu-id", "0"}));
     expect_usage_error("matrix negative gpu-id", extend(matrix_base, {"--device", "cuda", "--gpu-id", "-1"}));
@@ -406,6 +410,11 @@ void check_matrix(const TempFiles& files) {
     check(cuda_score.command_.action_ == cli::LdAction::Score && cuda_score.command_.device_ == "cuda" &&
               cuda_score.command_.gpu_id_ == 2,
           "score cuda device: records device and gpu_id");
+    const cli::LdParseResult metal_score = expect_ok(
+        "score metal device", {"ld", "score", "--bfile", "data", "--out", "out", "--device", "metal", "--gpu-id", "0"});
+    check(metal_score.command_.action_ == cli::LdAction::Score && metal_score.command_.device_ == "metal" &&
+              metal_score.command_.gpu_id_ == 0,
+          "score metal device: records device and gpu_id");
     expect_usage_error("score gpu-id without cuda", {"ld", "score", "--bfile", "data", "--out", "out", "--gpu-id", "0"});
 
     const cli::LdParseResult cuda_prune = expect_ok(
@@ -413,6 +422,12 @@ void check_matrix(const TempFiles& files) {
     check(cuda_prune.command_.action_ == cli::LdAction::Prune && cuda_prune.command_.device_ == "cuda" &&
               cuda_prune.command_.gpu_id_ == 1,
           "prune cuda device: records device and gpu_id");
+    const cli::LdParseResult metal_prune = expect_ok(
+        "prune metal device",
+        {"ld", "prune", "0.5", "--bfile", "data", "--out", "out", "--device", "metal", "--gpu-id", "0"});
+    check(metal_prune.command_.action_ == cli::LdAction::Prune && metal_prune.command_.device_ == "metal" &&
+              metal_prune.command_.gpu_id_ == 0,
+          "prune metal device: records device and gpu_id");
     expect_usage_error("prune gpu-id without cuda",
                        {"ld", "prune", "0.5", "--bfile", "data", "--out", "out", "--gpu-id", "0"});
 

@@ -135,6 +135,8 @@ def module_for_source(relative):
         return "gcta_linalg"
     if relative.startswith("src/linalg/backends/cuda/"):
         return "gcta_linalg_cuda"
+    if relative.startswith("src/linalg/backends/metal/"):
+        return "gcta_linalg_metal"
     if relative.startswith("src/linalg/"):
         return "gcta_linalg_cpu"
     if relative.startswith("src/infra/"):
@@ -186,7 +188,9 @@ def foreach_lists(text):
 
 
 def source_targets(source):
-    library_sources = sorted(path for path in (source / "src").rglob("*") if path.suffix in (".cpp", ".c", ".cu"))
+    library_sources = sorted(
+        path for path in (source / "src").rglob("*") if path.suffix in (".cpp", ".c", ".cu", ".mm")
+    )
 
     targets = {}
     for path in library_sources:
