@@ -159,10 +159,10 @@ These are intentional for compatibility with the pinned reference binary.
   threads; `workflow.fastgwa_lr`, `workflow.fastgwa_lr_nofilter`,
   `workflow.fastgwa_save_pheno`, `analysis.fastgwa_oracle.lr` and
   `cli.typed_fastgwa.artifacts` pin it.
-- K43: `ld_score::compute_gram` used `gemm` only on CUDA and a separate Eigen
-  block product on CPU. Both backends now use the same MatrixView and `gemm`
-  Operator; `analysis.ld_score`, `analysis.ld_max`, `analysis.ld_max_edges`,
-  `analysis.ld_oracle.score` and the typed LD differential anchor the result.
+- K43: `ld_score::compute_gram` used `gemm` only on CUDA and Metal, with a separate
+  Eigen block product on CPU. All backends now use the same MatrixView and `gemm`
+  Operator; `analysis.ld_score`, `analysis.ld_oracle.score` and the typed LD
+  differential anchor the result.
 - K42: `Geno::recode_func` formatted every sample value inside its ordered
   output region, so other threads consumed CPU while waiting to write. Each
   valid marker now builds its line independently, leaving only the output count
