@@ -4,6 +4,23 @@ See [Build GCTA](../build.md) for prerequisites and build/test commands,
 [Known issues](known_issues.md) for open defects and preserved quirks, and
 [Naming conventions](naming.md) for identifier, member, loop and file rules.
 
+## Task map
+
+Identify the owning layer and read its callers before editing:
+
+| Task | Primary locations to inspect |
+|---|---|
+| Typed command or option | `src/main.cpp`, `src/cli/NextCli.cpp`, the family `src/cli/*Cli.cpp` and `src/cli/*Runners.cpp` files, `src/cli/CliRuntime.cpp`, and the command's tests and `tests/cli_capability_ledger.json` |
+| Analysis or workflow | The matching `src/analysis/<family>/` sources, including workflow sources compiled into the `gcta_workflows` target, and numerical or regression tests |
+| Genotype or summary data | `src/data/individual/`, `src/data/summary/`, the matching format readers, and differential tests |
+| Linear algebra | `src/linalg/`, its backend boundary, and numerical or thread-agreement tests |
+| Build or packaging | `src/CMakeLists.txt`, `cmake/GCTA*.cmake`, and the owning `src/**/CMakeLists.txt` |
+| Infrastructure | `src/infra/` and focused unit tests |
+
+Paths in this table are relative to the repository root. Check documentation
+against current source and tests and report any conflict instead of silently
+choosing between them.
+
 ## Source layout
 
 Sources and headers use mirrored module directories:

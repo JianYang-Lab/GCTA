@@ -11,5 +11,3 @@ Pinned-reference differential scenarios must stay byte-identical; documented dev
 Never touch `third_party/` or `cmake/CPM.cmake`. The one exception is a local Windows build, which may apply `third_party/plink_windows_clang.patch` to the plink-ng submodule; do not commit the patched submodule files.
 
 Use the formatting and style-audit setup in the build guide and the rules in the naming guide.
-
-Agent skill: `.opencode/skills/gcta-development/SKILL.md`.
