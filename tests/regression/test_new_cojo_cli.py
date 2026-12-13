@@ -15,7 +15,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from gcta_runner import run_gcta
+from gcta_runner import assert_tables_close, run_gcta
 from test_cojo_matrix import CAUSAL, MARKER_COUNT, simulate
 
 _REFERENCE = None
@@ -57,14 +57,24 @@ def run_next(gcta, work_dir, name, arguments, threads=1, timeout=120):
     return result.returncode
 
 
-def assert_artifacts_equal(old_prefix, new_prefix, suffixes):
+def assert_artifacts_equal(old_prefix, new_prefix, suffixes, close_suffixes=()):
+    """Byte-compares artifacts, falling back to numeric tables only for the named suffixes.
+
+    The joint LD matrix's zero correlations can differ by a few 1e-17 between
+    vector reduction orders, so those values use the shared close tolerance
+    while every other artifact and suffix stays byte-exact.
+    """
     for suffix in suffixes:
-        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
-        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
-        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+        old_path = Path(f"{old_prefix}{suffix}")
+        new_path = Path(f"{new_prefix}{suffix}")
+        old_bytes = old_path.read_bytes()
+        new_bytes = new_path.read_bytes()
+        if old_bytes != new_bytes:
+            assert suffix in close_suffixes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+            assert_tables_close(old_path, new_path, abs_tol=1e-12)
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1, reference=None):
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1, reference=None, close_suffixes=()):
     reference = _REFERENCE if reference is None else reference
     old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads) if reference else None
     if old_prefix is None:
@@ -78,7 +88,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         thread_flag="--threads",
     )
     if old_prefix:
-        assert_artifacts_equal(old_prefix, new_prefix, suffixes)
+        assert_artifacts_equal(old_prefix, new_prefix, suffixes, close_suffixes)
 
     print(f"Passed typed cojo equivalence: {name}")
 
@@ -164,6 +174,7 @@ def check_artifacts(gcta, work):
         ["joint", *summary],
         JOINT_ARTIFACTS,
         threads=4,
+        close_suffixes=(".ldr.cojo",),
     )
     check_pair(
         gcta,
@@ -172,6 +183,7 @@ def check_artifacts(gcta, work):
         [*legacy, "--cojo-joint", "--cojo-gc", 2.0],
         ["joint", *summary, "--genomic-control", 2.0],
         JOINT_ARTIFACTS,
+        close_suffixes=(".ldr.cojo",),
     )
     check_pair(
         gcta,
@@ -181,6 +193,7 @@ def check_artifacts(gcta, work):
         ["joint", *summary, "--genomic-control", "auto"],
         JOINT_ARTIFACTS,
         threads=4,
+        close_suffixes=(".ldr.cojo",),
     )
     check_pair(
         gcta,

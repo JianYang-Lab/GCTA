@@ -83,6 +83,8 @@ Side effects: a stepwise or forward selection that selects no SNP logs "No SNPs 
 
 Legacy mapping: `--cojo-slct`/`--cojo-stepwise`, `--cojo-forward` and `--cojo-backward` → `select` with the matching `--method`; `--cojo-joint` → `joint`; `--cojo-cond <f>` → `cond <f>`; `--cojo-sblup <l>` → `sblup <l>`; `--cojo-file` → `--summary-file`; `--cojo-p` → `--p-cutoff`; `--cojo-collinear` → `--collinearity`; `--cojo-wind` → `--window-kb`; `--cojo-gc [v]` → `--genomic-control auto|<v>`; `--diff-freq` and the six region and single-SNP filters keep their names; `--cojo-top-SNPs` → `--top-snps`; `--restrict-output-pC` → `--conditional-output-p`; `--cojo-actual-geno` is omitted (legacy no-op).
 
+On x86-64-v3, vectorized LD reductions can introduce off-diagonal correlation round-off around 1e-17. `analysis.cojo_matrix.joint_only`/`genomic_control` and `cli.typed_cojo.artifacts` keep byte identity as the primary check, with a fallback only for `.ldr.cojo` to a whole-table numeric comparison at `abs_tol=1e-12`; all other artifacts and the existing formula oracles stay unchanged.
+
 Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Oracles: `analysis.cojo_matrix.*`, `analysis.cojo`, `workflow.cojo_joint`, `cli.typed_entry.contract`, `error.dosage_cojo_sblup`.
 
 ## Data (`data`)
@@ -515,6 +517,8 @@ An option that does not belong to an action is a usage error, for example `--win
 ACAT requires existing gene and SNP list files. The SNP list carries a header line and is read by column: 1 the chromosome, 3 the SNP position, 6 the sample size, 7 the allele frequency (`AF1`) and 13 the p-value. The gene list has no header and holds the chromosome, gene start, gene end and gene name in columns 1 to 4. `--max-maf` is finite in `(0, 0.5]`, default 0.01; `--min-mac` is a nonnegative integer, default 20; `--window-bp` (alias `--wind`) is a nonnegative integer bp extension, default 0. Unlike every genotype-based command, `--out` (alias `--out-file`) is the complete output filename, not a prefix: ACAT creates no `<out>.log`, offers no `--threads` and no genotype filters, and calls `acat_func` directly.
 
 Legacy mapping: `--fastBAT` plus `--fastBAT-gene-list`, `--fastBAT-set-list` or `--fastBAT-seg` → the fastBAT actions; `--mBAT-combo` plus `--mBAT-gene-list`/`--mBAT-set-list` → the mBAT actions (separate actions replace the legacy gene-before-set-before-segment precedence); `--fastBAT-wind`/`--mBAT-wind` → `--window-kb`; `--fastBAT-ld-cutoff`/`--mBAT-ld-cutoff` and the shared `--cojo-gc` → `--ld-cutoff` and `--genomic-control`; `--diff-freq` and the six region and single-SNP filters keep their names; `--fastBAT-write-snpset`/`--mBAT-write-snpset` → `--write-snpset`; `--mBAT-svd-gamma` and `--mBAT-print-all-p` → the kebab-case names; `--acat` → `acat`, with `--gene-list`, `--snp-list`, `--min-mac` and `--wind` keeping their names.
+
+On x86-64-v3, a fastBAT segment p-value can move in its last printed digit because the vector reduction order changes. `cli.typed_bat.artifacts` tries byte identity first and uses `assert_tables_close` with `abs_tol=1e-12` only for a mismatching `.seg.fastbat` table; other artifacts and the existing mBAT comparison semantics are unchanged.
 
 Tests: `cli.bat_cli`, `cli.typed_bat.artifacts`, `cli.typed_bat.errors`. Oracles: `workflow.fastbat`, `workflow.mbat`, `analysis.acat`, `error.acat_missing_input`.
 
