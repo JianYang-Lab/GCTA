@@ -13,7 +13,6 @@ import argparse
 import math
 import os
 import struct
-import sys
 from pathlib import Path
 
 from gcta_runner import baseline_path, read_table, remind_baseline_checksums, run_gcta
@@ -125,9 +124,9 @@ def compare_baseline(binary, snpinfo, data_dir, scenario):
         expected_data = expected.read_bytes()
         if actual_data == expected_data:
             continue
-        if name == "bin" and sys.platform == "darwin":
-            # One darwin baseline is shared across macOS releases (15, 26+),
-            # where last-bit Accelerate/libm differences alter raw float bytes.
+        if name == "bin":
+            # Vector ISA and math-library differences can alter raw float bytes;
+            # decoded records retain the baseline and same-run text oracles.
             compare_binary_records(actual_data, expected_data, scenario, actual)
             continue
         assert actual_data == expected_data, f"Output differs from baseline: {actual}"
