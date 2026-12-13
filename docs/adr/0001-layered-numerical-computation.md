@@ -10,46 +10,53 @@ These names are fixed so statistical methods and their numerical building blocks
 - **Analysis**: a statistical method and its control flow (for example REML or GRM construction), expressed as a sequence of **Operators**. _Avoid_: module, routine, method, estimator.
 - **Legacy Path**: behavior pinned byte-identical to the reference CLI; it exists only until the corresponding **Workflow** or **Analysis** is replaced and verified against it. _Avoid_: old code, compat mode, v1 code.
 - **Operator**: a backend-neutral numerical operation, including coarse solvers such as eigen-decomposition; it knows nothing about the platform that runs it. _Avoid_: op, primitive, math routine.
-- **Backend**: a platform implementation family (CPU, CUDA) that supplies a **Kernel** for each **Operator** it supports. _Avoid_: provider, device, implementation.
+- **Backend**: a platform implementation family (CPU, CUDA, Metal) that supplies a **Kernel** for each **Operator** it supports. _Avoid_: provider, device, implementation.
 - **Kernel**: the concrete implementation of one **Operator** within one **Backend**. The word is reserved for this role; a statistical routine is an **Analysis**, never a kernel. _Avoid_: using kernel loosely for statistical routines, solver, impl.
 
 ## Layering overview
 
 ```text
-+------------------------------------------+
-| CLI                                      |
-| Routers, parsers, runtime setup          |
-+---------------------+--------------------+
-                      |
-                      v
-+------------------------------------------+    +--------------------------+
-| Workflow                                 |<-->| Data / I/O               |
-| One command: data + Analysis + output    |    | Readers, writers, output |
-+---------------------+--------------------+    +--------------------------+
-                      |
-                      v
-+------------------------------------------+
-| Analysis                                 |
-| REML, GRM, association methods           |
-+---------------------+--------------------+
-                      |
-                      v
-+------------------------------------------+
-| Operator                                 |
-| GEMM, SYRK, eigendecomposition, solvers  |
-+---------------------+--------------------+
-                      |
-                      v
-+------------------------------------------+
-| Backend                                  |
-| CPU (default) / CUDA (optional)          |
-+---------------------+--------------------+
-                      |
-                      v
-+------------------------------------------+
-| Kernel                                   |
-| Concrete Operator implementation         |
-+------------------------------------------+
++--------------------------------------------------------------+
+| CLI                                                          |
+| Routers, parsers, runtime setup                              |
++-------------------------------+------------------------------+
+                                |
+                                v
++--------------------------------------------------------------+    +----------------------------------+
+| Workflow                                                     |<-->| Data / I/O                       |
+| One command: data + Analysis + output                        |    | Readers, writers, output         |
++-------------------------------+------------------------------+    +----------------------------------+
+                                |
+                                v
++--------------------------------------------------------------+
+| Analysis                                                     |
+| REML, GRM, association methods                               |
++-------------------------------+------------------------------+
+                                |
+                                v
++--------------------------------------------------------------+
+| Operator                                                     |
+| GEMM, SYRK, eigendecomposition, solvers, LD window           |
++-------------------------------+------------------------------+
+                                |  dispatch via ExecutionContext::backend
+                                |  (no silent fallback)
+                    +-----------+------------------------+-------------------------------+
+                    |                                    |                               |
+                    v                                    v                               v
++--------------------------------------+  +----------------------------+  +----------------------------+
+| Backend: CPU (default)               |  | Backend: CUDA (optional)   |  | Backend: Metal (optional)  |
+| - Intel MKL (Linux / Windows)        |  | - cuBLAS / cuSOLVER        |  | - Apple Metal / MPS        |
+|   + OpenBLAS override (Linux x86)    |  | - FP32 & FP64 solvers      |  | - FP32 (Unified Memory)    |
+| - Apple Accelerate (macOS, vecLib)   |  | (Linux / Windows)          |  | (macOS)                    |
++-------------------+------------------+  +--------------+-------------+  +--------------+-------------+
+                    |                                    |                               |
+                    +-------------------------------+----+-------------------------------+
+                                                    |
+                                                    v
++------------------------------------------------------------------------------------------------------+
+| Kernel                                                                                               |
+| Concrete Operator implementation (CPU BLAS/LAPACK + OpenMP / CUDA cuBLAS & cuSOLVER / Apple Metal)   |
++------------------------------------------------------------------------------------------------------+
 ```
 
 For new layered numerical code, the vertical arrows show the only permitted call direction; nothing in that new numerical core calls upward. The horizontal arrow denotes data exchange with Workflow, not a numerical-core dependency. Data/I/O remains outside the numerical core, and Operators and Kernels see only in-memory numerical state.
@@ -60,7 +67,7 @@ The diagram and the inward-only rule describe the target layering for new numeri
 
 - **Dependency direction**: new layered numerical code calls only downward (CLI → Workflow → Analysis → Operator → Backend/Kernel). Nothing in that new numerical core reaches upward into Workflow or Analysis. The legacy data<->analysis edges listed above remain until their own port removes them; new code must not add more.
 - **Data and I/O live outside the numerical core**: genotype/phenotype file reading, output writing, and formatting belong to the data and command layers, so Operators and Kernels see only in-memory numerical state.
-- **Backend selection**: CPU is the default; CUDA is an optional Backend. There is no silent fallback — an Operator without a Kernel for the selected Backend fails explicitly. This record originally chose the backend at link time; [ADR 0002](0002-runtime-linalg-backend-dispatch.md) superseded that rule with runtime dispatch on `ExecutionContext`, so the two records are read together.
+- **Backend selection**: CPU is the default (Intel MKL on Linux/Windows with an optional Linux x86 OpenBLAS runtime override; Apple Accelerate on macOS); CUDA and Metal are optional Backends. There is no silent fallback — an Operator without a Kernel for the selected Backend fails explicitly. This record originally chose the backend at link time; [ADR 0002](0002-runtime-linalg-backend-dispatch.md) superseded that rule with runtime dispatch on `ExecutionContext`, so the two records are read together.
 - **Addressing**: the code targets LP64; public interfaces use 64-bit indices. Narrowing to a Backend's 32-bit API happens only through checked conversion with explicit chunking and loud errors, never silent truncation.
 - **Memory**: **Buffer** owns storage, **View** borrows from a Buffer, and **ExecutionContext** is created above the numerical core and passed down to Kernels; none of them call back upward.
 - **Compatibility rule**: replacing a Legacy Path requires byte-identical output against the reference binary. Genuinely new implementations (not pinned to the reference CLI) are validated instead with per-operator tolerances.
