@@ -241,6 +241,35 @@ std::vector<Matrix<Scalar>> form_products(const Matrix<Scalar>& projection,
     return products;
 }
 
+// The sparse trace reduces one value per component column. Its sum must not
+// depend on the build's vector packet width: the pinned reference sums with
+// SSE2's two-lane grouping, so an AVX2 four-lane reduction changes the trace
+// by a few ULP. These diagonal values make that grouping visible; the expected
+// value is the baseline build's exact output.
+bool test_sparse_trace_reduction() {
+    constexpr int SIZE = 16;
+    const double diagonal[SIZE] = {
+        0x1.c92d8801f6e51p+12, 0x1.be14297ba86c5p+12, 0x1.5f85c718c200bp+12,
+        -0x1.e1ad425f32cc1p+9, 0x1.bbce9a7e47649p+12, -0x1.839f599865963p+12,
+        0x1.7be0199e3c587p+12, -0x1.e4bc3b094b111p+8, 0x1.1ce5a75f4e265p+11,
+        -0x1.88486bad0b0fdp+12, -0x1.0b08c3b45fcc5p+10, -0x1.bfc18f02d52ddp+12,
+        0x1.82ef61c80e3f2p+9, 0x1.e7f9c1e7d989fp+12, 0x1.5021c7f2966d1p+11,
+        0x1.dd2eba3bdef21p+10};
+
+    Matrix<double> projection = Matrix<double>::Zero(SIZE, SIZE);
+    for (int index = 0; index < SIZE; index++) projection(index, index) = diagonal[index];
+    Sparse<double> component(SIZE, SIZE);
+    component.setIdentity();
+    Components<double> components;
+    components.push_back(component);
+
+    Vector<double> traces;
+    reml_information::trace_products(projection, components, {0}, traces);
+    const double expected = 0x1.9eec13f674656p+14;
+    return check(traces.size() == 1 && traces[0] == expected,
+                 "sparse trace sum does not use the baseline two-lane reduction");
+}
+
 template <typename Scalar>
 bool test_dense_fisher(double tolerance) {
     const std::vector<Matrix<Scalar>> components = make_components<Scalar>();
@@ -327,6 +356,25 @@ bool test_sparse_fisher(double tolerance) {
                         "sparse and dense Fisher differ");
 }
 
+// The Fisher row contraction must keep separate multiply and add operations on
+// AVX2. These two terms make FMA change the baseline row sum by one ULP.
+bool test_sparse_fisher_product_contraction() {
+    const Matrix<double> projection = Matrix<double>::Identity(2, 2);
+    Sparse<double> component(2, 2);
+    component.insert(0, 0) = 0x1.2ac57bcd97987p+1;
+    component.insert(0, 1) = 0x1.2ac57bcd97987p+1;
+    component.insert(1, 0) = 0x1.1bcbcd817c756p+1;
+    component.makeCompressed();
+    Components<double> components;
+    components.push_back(component);
+
+    Matrix<double> information;
+    reml_information::fisher_information(projection, components, {0}, information);
+    const double expected = 0x1.f98e5895eb211p+3;
+    return check(information.rows() == 1 && information.cols() == 1 && information(0, 0) == expected,
+                 "sparse Fisher row contracted the baseline multiply-add");
+}
+
 template <typename Scalar>
 bool test_integrated_inversion(double tolerance, bool sparse) {
     const std::vector<Matrix<Scalar>> components = make_components<Scalar>();
@@ -410,6 +458,14 @@ int main() {
     }
     if (!run_all<double>(1e-11)) {
         std::cerr << "double REML information checks failed" << std::endl;
+        passed = false;
+    }
+    if (!test_sparse_trace_reduction()) {
+        std::cerr << "double REML trace reduction check failed" << std::endl;
+        passed = false;
+    }
+    if (!test_sparse_fisher_product_contraction()) {
+        std::cerr << "double REML Fisher contraction check failed" << std::endl;
         passed = false;
     }
     return passed ? 0 : 1;

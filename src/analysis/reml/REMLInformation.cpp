@@ -29,6 +29,10 @@ bool invert_square(reml_information::Matrix<Scalar>& matrix, int method) {
     }
 }
 
+template <typename Scalar>
+double fisher_information_row(const reml_information::Matrix<Scalar>& left,
+                              const reml_information::Matrix<Scalar>& right, Eigen::Index row);
+
 template <typename Scalar, typename Components>
 void fisher_information_impl(const reml_information::Matrix<Scalar>& projection,
                              const Components& components,
@@ -47,13 +51,10 @@ void fisher_information_impl(const reml_information::Matrix<Scalar>& projection,
     std::vector<double> row_sums(static_cast<size_t>(sample_count));
     for (int i = 0; i < component_count; i++) {
         for (int j = 0; j <= i; j++) {
-            std::fill(row_sums.begin(), row_sums.end(), 0.0);
             double* row_sums_data = row_sums.data();
             #pragma omp parallel for
             for (int k = 0; k < sample_count; k++) {
-                for (int column_index = 0; column_index < sample_count; column_index++) {
-                    row_sums_data[k] += static_cast<double>(products[i](k, column_index) * products[j](column_index, k));
-                }
+                row_sums_data[k] = fisher_information_row(products[i], products[j], k);
             }
             double value = 0.0;
             for (int k = 0; k < sample_count; k++) value += row_sums_data[k];
@@ -61,6 +62,82 @@ void fisher_information_impl(const reml_information::Matrix<Scalar>& projection,
         }
     }
 }
+
+// Reproduce the baseline build's SSE2 VectorXd sum. Eigen's linear vectorized
+// redux accumulates two packets at a time: with a two-lane packet, indices 0
+// and 1 modulo 4 share lane 0/1 and the second packet holds 2 and 3 modulo 4.
+// An AVX2 build instead groups four-lane packets, which changes the trace by
+// up to a few ULP; use the baseline grouping explicitly on every ISA.
+double baseline_two_lane_sum(const Eigen::VectorXd& values) {
+    const Eigen::Index size = values.size();
+    if (size == 0) return 0.0;
+
+    const Eigen::Index pair_end = (size / 2) * 2;
+    if (pair_end == 0) return values[0];
+
+    double lane0 = values[0];
+    double lane1 = values[1];
+    if (pair_end > 2) {
+        double lane2 = values[2];
+        double lane3 = values[3];
+        const Eigen::Index quad_end = (size / 4) * 4;
+        for (Eigen::Index index = 4; index < quad_end; index += 4) {
+            lane0 += values[index];
+            lane1 += values[index + 1];
+            lane2 += values[index + 2];
+            lane3 += values[index + 3];
+        }
+        lane0 += lane2;
+        lane1 += lane3;
+        if (pair_end > quad_end) {
+            lane0 += values[quad_end];
+            lane1 += values[quad_end + 1];
+        }
+    }
+
+    double trace = lane0 + lane1;
+    for (Eigen::Index index = pair_end; index < size; index++) {
+        trace += values[index];
+    }
+    return trace;
+}
+
+// Keep the per-column accumulation unfused. The pinned baseline has no FMA,
+// and a fused multiply-add changes the sparse trace by a ULP, which AI-REML
+// amplifies near a variance boundary. The helper is not inlined so the
+// contraction setting survives the caller's OpenMP outlined function.
+#if defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#elif defined(__GNUC__)
+#pragma GCC push_options
+#pragma GCC optimize("fp-contract=off")
+#endif
+template <typename Scalar>
+__attribute__((noinline)) double sparse_trace_column(
+    const reml_information::Matrix<Scalar>& projection,
+    const reml_information::Sparse<Scalar>& component, int column) {
+    double value = 0.0;
+    for (typename reml_information::Sparse<Scalar>::InnerIterator it(component, column); it; ++it) {
+        value += static_cast<double>(projection(it.col(), it.row()) * it.value());
+    }
+    return value;
+}
+
+template <typename Scalar>
+__attribute__((noinline)) double fisher_information_row(
+    const reml_information::Matrix<Scalar>& left,
+    const reml_information::Matrix<Scalar>& right, Eigen::Index row) {
+    double value = 0.0;
+    for (Eigen::Index column = 0; column < left.cols(); column++) {
+        value += static_cast<double>(left(row, column) * right(column, row));
+    }
+    return value;
+}
+#if defined(__clang__)
+#pragma STDC FP_CONTRACT DEFAULT
+#elif defined(__GNUC__)
+#pragma GCC pop_options
+#endif
 
 } // namespace
 
@@ -106,11 +183,9 @@ void reml_information::trace_products(const Matrix<Scalar>& projection,
         values.setZero(outer_size);
         #pragma omp parallel for
         for (int k = 0; k < outer_size; k++) {
-            for (typename Sparse<Scalar>::InnerIterator it(component, k); it; ++it) {
-                values(k) += static_cast<double>(projection(it.col(), it.row()) * it.value());
-            }
+            values(k) = sparse_trace_column(projection, component, k);
         }
-        traces[i] = static_cast<Scalar>(values.sum());
+        traces[i] = static_cast<Scalar>(baseline_two_lane_sum(values));
         values.resize(0);
     }
 }

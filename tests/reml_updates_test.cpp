@@ -402,6 +402,39 @@ bool test_sparse_expectation_maximization(double tolerance) {
     return true;
 }
 
+// The EM score is a dot product over the component's column products. Its
+// reduction must match the pinned baseline's SSE2 grouping: these diagonal
+// values make an AVX2 four-lane reduction produce a different score, and the
+// expected update is the baseline build's exact result.
+bool test_sparse_expectation_reduction() {
+    constexpr int SIZE = 16;
+    const double diagonal[SIZE] = {
+        0x1.c92d8801f6e51p+12, 0x1.be14297ba86c5p+12, 0x1.5f85c718c200bp+12,
+        -0x1.e1ad425f32cc1p+9, 0x1.bbce9a7e47649p+12, -0x1.839f599865963p+12,
+        0x1.7be0199e3c587p+12, -0x1.e4bc3b094b111p+8, 0x1.1ce5a75f4e265p+11,
+        -0x1.88486bad0b0fdp+12, -0x1.0b08c3b45fcc5p+10, -0x1.bfc18f02d52ddp+12,
+        0x1.82ef61c80e3f2p+9, 0x1.e7f9c1e7d989fp+12, 0x1.5021c7f2966d1p+11,
+        0x1.dd2eba3bdef21p+10};
+
+    Matrix<double> projection = Matrix<double>::Zero(SIZE, SIZE);
+    for (int index = 0; index < SIZE; index++) projection(index, index) = diagonal[index];
+    Sparse<double> component(SIZE, SIZE);
+    component.setIdentity();
+    Components<double> components;
+    components.push_back(component);
+    const Vector<double> phenotype = Vector<double>::Ones(SIZE);
+    Vector<double> previous_variance(1);
+    previous_variance(0) = 0.6;
+
+    Vector<double> py;
+    Vector<double> updated;
+    reml_updates::expectation_maximization(projection, phenotype, components, {0},
+                                           previous_variance, SIZE, py, updated);
+    const double expected = 0x1.28ff40e9d2ce7p+23;
+    return check(updated.size() == 1 && updated[0] == expected,
+                 "sparse EM score does not use the baseline two-lane reduction");
+}
+
 template <typename Scalar>
 bool test_dense_average_information(double tolerance) {
     const std::vector<Matrix<Scalar>> components = make_components<Scalar>();
@@ -595,6 +628,65 @@ bool test_sparse_average_information(double tolerance) {
     return true;
 }
 
+// Sparse matrix-vector products must not contract their per-column multiply-add
+// on AVX2. These two terms come from the first differing bivariate AI product;
+// sequential accumulation gives the baseline value, while FMA is one ULP larger.
+bool test_sparse_average_information_product_contraction() {
+    constexpr int SIZE = 2;
+    const Matrix<double> projection = Matrix<double>::Identity(SIZE, SIZE);
+    Sparse<double> component(SIZE, SIZE);
+    component.insert(0, 0) = 0x1.f33b140000000p-5;
+    component.insert(0, 1) = 0x1.49bb780000000p-5;
+    component.makeCompressed();
+    Components<double> components;
+    components.push_back(component);
+    Vector<double> phenotype(SIZE);
+    phenotype << 0x1.2ac57bcd97987p+1, 0x1.1bcbcd817c756p+1;
+    Vector<double> previous_variance(1);
+    previous_variance(0) = 0.6;
+
+    Matrix<double> hi;
+    Vector<double> py;
+    Vector<double> updated;
+    if (!check(reml_updates::average_information(projection, phenotype, components, {0},
+                                                 previous_variance, 0.5, 0, hi, py, updated),
+               "sparse AI product fixture failed")) return false;
+    const double expected = 0x1.2a94f7dcd0690p+5;
+    return check(hi.rows() == 1 && hi.cols() == 1 && hi(0, 0) == expected,
+                 "sparse AI product contracted the baseline multiply-add");
+}
+
+// The AI information reduces 128 column products. Match the baseline's exact
+// two-lane dot grouping rather than the AVX2 four-lane reduction.
+bool test_sparse_average_information_reduction() {
+    constexpr int SIZE = 128;
+    double diagonal[SIZE];
+    unsigned long long state = 123456789;
+    for (int index = 0; index < SIZE; index++) {
+        state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+        diagonal[index] = 1.0 + static_cast<double>((state >> 11) & 0xfffff) / 1048576.0;
+    }
+    Matrix<double> projection = Matrix<double>::Zero(SIZE, SIZE);
+    for (int index = 0; index < SIZE; index++) projection(index, index) = diagonal[index];
+    Sparse<double> component(SIZE, SIZE);
+    component.setIdentity();
+    Components<double> components;
+    components.push_back(component);
+    const Vector<double> phenotype = Vector<double>::Ones(SIZE);
+    Vector<double> previous_variance(1);
+    previous_variance(0) = 0.6;
+
+    Matrix<double> hi;
+    Vector<double> py;
+    Vector<double> updated;
+    if (!check(reml_updates::average_information(projection, phenotype, components, {0},
+                                                 previous_variance, 0.5, 0, hi, py, updated),
+               "sparse AI reduction fixture failed")) return false;
+    const double expected = 0x1.e5c533d2d0084p-9;
+    return check(hi.rows() == 1 && hi.cols() == 1 && hi(0, 0) == expected,
+                 "sparse AI information does not use the baseline dot reduction");
+}
+
 template <typename Scalar, typename Components>
 bool check_fisher_scoring(const Matrix<Scalar>& projection,
                           const Vector<Scalar>& phenotype,
@@ -768,6 +860,18 @@ int main() {
     }
     if (!run_all<double>(1e-11)) {
         std::cerr << "double REML update checks failed" << std::endl;
+        passed = false;
+    }
+    if (!test_sparse_expectation_reduction()) {
+        std::cerr << "double REML EM reduction check failed" << std::endl;
+        passed = false;
+    }
+    if (!test_sparse_average_information_product_contraction()) {
+        std::cerr << "double REML AI product contraction check failed" << std::endl;
+        passed = false;
+    }
+    if (!test_sparse_average_information_reduction()) {
+        std::cerr << "double REML AI reduction check failed" << std::endl;
         passed = false;
     }
     return passed ? 0 : 1;
