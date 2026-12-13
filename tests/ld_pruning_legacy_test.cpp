@@ -156,8 +156,42 @@ bool test_legacy_driver() {
     return true;
 }
 
+// Direct oracle for the correlated-marker helper. Equal occurrence counts keep
+// the original (higher-index) member of each pair, while a strictly larger
+// count wins the swap regardless of the marker order.
+bool test_correlated_markers_counts() {
+    {
+        // All three markers are pairwise correlated, so every count is two and
+        // no pair is swapped; the removal set holds the higher-index markers.
+        const int size = 3;
+        std::vector<float> rsq(size * size, 0.0f);
+        for (int i = 0; i < size; i++) {
+            for (int j = 0; j < i; j++) rsq[i * size + j] = 0.9f;
+        }
+        const std::vector<int> expected{11, 12};
+        const std::vector<int> actual = ld_pruning::correlated_markers(size, 10, rsq.data(), 0.2);
+        if (!check(actual == expected, "correlated_markers did not keep the stable tie order")) {
+            return false;
+        }
+    }
+    {
+        // Marker 20 occurs in all three pairs (count three) while every partner
+        // occurs once, so each pair must swap toward marker 20.
+        const int size = 4;
+        std::vector<float> rsq(size * size, 0.0f);
+        for (int i = 1; i < size; i++) rsq[i * size] = 0.9f;
+        const std::vector<int> expected{20};
+        const std::vector<int> actual = ld_pruning::correlated_markers(size, 20, rsq.data(), 0.2);
+        if (!check(actual == expected, "correlated_markers did not swap toward the larger count")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
+    if (!test_correlated_markers_counts()) return 1;
     return test_legacy_driver() ? 0 : 1;
 }

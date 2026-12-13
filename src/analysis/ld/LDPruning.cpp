@@ -16,27 +16,18 @@
 #include <vector>
 
 std::vector<int> ld_pruning::correlated_markers(int size, int start, const float* rsq, double cutoff) {
-    int scratch_value = 0;
     std::vector<int> first;
     std::vector<int> second;
+    std::map<int, int> counts;
     for (int i = 0; i < size; i++) {
         for (int j = 0; j < i; j++) {
             if (rsq[i * size + j] > cutoff) {
                 first.push_back(i + start);
                 second.push_back(j + start);
+                counts[i + start]++;
+                counts[j + start]++;
             }
         }
-    }
-
-    std::vector<int> unique_ids(first);
-    unique_ids.insert(unique_ids.end(), second.begin(), second.end());
-    std::stable_sort(unique_ids.begin(), unique_ids.end());
-    unique_ids.erase(std::unique(unique_ids.begin(), unique_ids.end()), unique_ids.end());
-    std::map<int, int> counts;
-    for (int id : unique_ids) {
-        scratch_value = std::count(first.begin(), first.end(), id) +
-                        std::count(second.begin(), second.end(), id);
-        counts.insert({id, scratch_value});
     }
 
     #pragma omp parallel for
