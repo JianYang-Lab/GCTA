@@ -1,0 +1,27 @@
+name: Tagged portable packages
+
+on:
+  push:
+    tags:
+      - "**"
+      # These workflow-owned rolling tags are published only by nightly.yml.
+      - "!nightly-main"
+      - "!nightly-dev"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tagged-portable-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Portable packages for ${{ github.ref_name }}
+    uses: ./.github/workflows/package.yml
+    with:
+      source_ref: ${{ github.ref }}
+      release_tag: ${{ github.ref_name }}
+      rolling: false
+    permissions:
+      contents: write

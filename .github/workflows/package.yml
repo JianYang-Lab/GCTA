@@ -1,0 +1,288 @@
+name: Portable package release
+
+on:
+  workflow_call:
+    inputs:
+      source_ref:
+        description: Branch, tag ref, or commit to build
+        required: true
+        type: string
+      release_tag:
+        description: GitHub Release tag to create or update
+        required: true
+        type: string
+      rolling:
+        description: Replace the rolling release and move its tag
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  CLANG_FORMAT_VERSION: 23.1.5
+  RUFF_VERSION: 0.17.6
+  APPIMAGETOOL_URL: https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+  APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+  APPIMAGE_RUNTIME_URL: https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+  APPIMAGE_RUNTIME_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+
+jobs:
+  prepare:
+    name: Resolve source
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    outputs:
+      source_sha: ${{ steps.source.outputs.source_sha }}
+      artifact_suffix: ${{ steps.source.outputs.artifact_suffix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+      - id: source
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          echo "source_sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+          suffix=$(printf '%s' "${RELEASE_TAG}" | sha256sum | cut -c1-16)
+          echo "artifact_suffix=${suffix}" >> "${GITHUB_OUTPUT}"
+
+  linux:
+    name: Linux portable and AppImage
+    needs: prepare
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      MKL_DIR: /opt/intel/oneapi/mkl/latest/lib/cmake/mkl
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          submodules: recursive
+      - name: Point CPM at the source cache
+        run: echo "CPM_SOURCE_CACHE=$HOME/.cache/CPM" >> "$GITHUB_ENV"
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/CPM
+          key: cpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/GCTADependencies.cmake', 'cmake/CPM.cmake') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build and packaging dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential ca-certificates ccache curl desktop-file-utils file gpg libfuse2 libgsl-dev libopenblas-openmp-dev ninja-build patchelf wget
+          python -m pip install --upgrade pip
+          python -m pip install "clang-format==${CLANG_FORMAT_VERSION}" "ruff==${RUFF_VERSION}"
+          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB |
+            gpg --dearmor | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" |
+            sudo tee /etc/apt/sources.list.d/oneAPI.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y intel-oneapi-mkl-devel
+      - name: Compile through ccache
+        run: echo "PATH=/usr/lib/ccache:$PATH" >> "$GITHUB_ENV"
+      - name: Cache compiler output
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-portable-${{ needs.prepare.outputs.source_sha }}
+          restore-keys: ccache-${{ runner.os }}-portable-
+      - name: Configure
+        run: >
+          cmake -S . -B build/Release -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DMKL_DIR="${MKL_DIR}"
+          -DGCTA_REQUIRE_STYLE_TOOLS=ON
+      - name: Build
+        run: cmake --build build/Release -j "$(nproc)"
+      - name: Test
+        run: ctest --test-dir build/Release --output-on-failure -j 4
+      - name: Install pinned AppImage tools
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 "${APPIMAGETOOL_URL}" -o "${RUNNER_TEMP}/appimagetool"
+          curl --fail --location --retry 3 "${APPIMAGE_RUNTIME_URL}" -o "${RUNNER_TEMP}/runtime-x86_64"
+          echo "${APPIMAGETOOL_SHA256}  ${RUNNER_TEMP}/appimagetool" | sha256sum --check -
+          echo "${APPIMAGE_RUNTIME_SHA256}  ${RUNNER_TEMP}/runtime-x86_64" | sha256sum --check -
+          chmod +x "${RUNNER_TEMP}/appimagetool"
+      - name: Package portable tarball and AppImage
+        env:
+          APP_IMAGE_TOOL_BIN: ${{ runner.temp }}/appimagetool
+          APP_IMAGE_RUNTIME_FILE: ${{ runner.temp }}/runtime-x86_64
+        run: scripts/linux/package.sh
+      - name: Test both packages without development libraries
+        env:
+          TARBALL: /src/build/gcta-linux-x86_64.tar.gz
+          APPIMAGE: /src/build/gcta-linux-x86_64.AppImage
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --env TARBALL --env APPIMAGE \
+            --volume "${PWD}:/src:ro" \
+            ubuntu:22.04 bash -euc '
+              mkdir -p /tmp/portable /tmp/appimage
+              tar -xzf "${TARBALL}" -C /tmp/portable
+              package_dir=$(find /tmp/portable -mindepth 1 -maxdepth 1 -type d -print -quit)
+              cd /tmp/portable
+              "${package_dir}/gcta" --version
+              "${package_dir}/gcta" grm build --bfile /src/tests/data/gcta_legacy/toy --out /tmp/portable-mkl --threads 1
+              GCTA_NUMERIC_BACKEND=openblas "${package_dir}/gcta" grm build --bfile /src/tests/data/gcta_legacy/toy --out /tmp/portable-openblas --threads 1
+              cd /tmp/appimage
+              "${APPIMAGE}" --appimage-extract > /dev/null
+              ./squashfs-root/AppRun --version
+              ./squashfs-root/AppRun grm build --bfile /src/tests/data/gcta_legacy/toy --out /tmp/appimage-mkl --threads 1
+              GCTA_NUMERIC_BACKEND=openblas ./squashfs-root/AppRun grm build --bfile /src/tests/data/gcta_legacy/toy --out /tmp/appimage-openblas --threads 1
+              for backend in mkl openblas; do
+                for suffix in grm.bin grm.N.bin grm.id; do
+                  test -s "/tmp/portable-${backend}.${suffix}"
+                  test -s "/tmp/appimage-${backend}.${suffix}"
+                  cmp "/tmp/portable-${backend}.${suffix}" "/tmp/appimage-${backend}.${suffix}"
+                done
+              done
+            '
+      - id: upload
+        name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ needs.prepare.outputs.artifact_suffix }}
+          path: |
+            build/gcta-linux-*.tar.gz
+            build/gcta-linux-*.AppImage
+          if-no-files-found: error
+
+  macos:
+    name: macOS arm64 portable
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          submodules: recursive
+      - name: Point CPM at the source cache
+        run: echo "CPM_SOURCE_CACHE=$HOME/.cache/CPM" >> "$GITHUB_ENV"
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/CPM
+          key: cpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/GCTADependencies.cmake', 'cmake/CPM.cmake') }}
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          brew install ccache dylibbundler libomp ninja zstd
+          python3 -m venv "$RUNNER_TEMP/style-tools"
+          "$RUNNER_TEMP/style-tools/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/style-tools/bin/python" -m pip install \
+            "clang-format==${CLANG_FORMAT_VERSION}" "ruff==${RUFF_VERSION}"
+          echo "$RUNNER_TEMP/style-tools/bin" >> "$GITHUB_PATH"
+      - name: Compile through ccache
+        run: |
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          echo "$(brew --prefix ccache)/libexec" >> "$GITHUB_PATH"
+      - name: Cache compiler output
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-portable-${{ needs.prepare.outputs.source_sha }}
+          restore-keys: ccache-${{ runner.os }}-portable-
+      - name: Configure
+        run: cmake --preset release -DGCTA_REQUIRE_STYLE_TOOLS=ON
+      - name: Build
+        run: cmake --build build/Release -j "$(sysctl -n hw.ncpu)"
+      - name: Test
+        run: ctest --test-dir build/Release --output-on-failure -j 4
+      - name: Package and test portable tarball
+        run: scripts/mac/build.sh
+      - id: upload
+        name: Upload macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ needs.prepare.outputs.artifact_suffix }}
+          path: build/gcta-macos-arm64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish ${{ inputs.release_tag }}
+    needs: [prepare, linux, macos]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      ROLLING: ${{ inputs.rolling }}
+      SOURCE_REF: ${{ inputs.source_ref }}
+      SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+    steps:
+      - name: Download Linux packages
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.linux.outputs.artifact_id }}
+          path: dist/linux
+      - name: Download macOS package
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.macos.outputs.artifact_id }}
+          path: dist/macos
+      - name: Assemble release assets
+        run: |
+          set -euo pipefail
+          mkdir -p dist/release
+          cp dist/linux/gcta-linux-*.tar.gz dist/release/
+          cp dist/linux/gcta-linux-*.AppImage dist/release/
+          cp dist/macos/gcta-macos-arm64.tar.gz dist/release/
+          chmod +x dist/release/*.AppImage
+          (cd dist/release && sha256sum gcta-*.tar.gz gcta-*.AppImage > SHA256SUMS)
+      - name: Create or update GitHub Release
+        run: |
+          set -euo pipefail
+          built_at=$(date -u +'%Y-%m-%d %H:%M:%S UTC')
+          notes="${RUNNER_TEMP}/release-notes.md"
+          cat > "${notes}" <<EOF
+          Source: \`${SOURCE_REF}\`
+          Commit: \`${SOURCE_SHA}\`
+          Built: ${built_at}
+
+          Linux packages require Ubuntu 22.04 / glibc 2.35 or newer.
+          Portable tarballs contain the executable and non-system runtime libraries together.
+          EOF
+          assets=("${PWD}/dist/release/"*)
+          if [[ "${ROLLING}" == "true" ]]; then
+            if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+              gh release delete "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --yes --cleanup-tag
+            elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" > /dev/null 2>&1; then
+              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}"
+            fi
+            gh release create "${RELEASE_TAG}" "${assets[@]}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${SOURCE_SHA}" \
+              --title "Nightly ${RELEASE_TAG#nightly-} (${built_at})" \
+              --notes-file "${notes}" \
+              --prerelease \
+              --latest=false
+          elif gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "${assets[@]}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --clobber
+          else
+            gh release create "${RELEASE_TAG}" "${assets[@]}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --verify-tag \
+              --title "GCTA ${RELEASE_TAG}" \
+              --notes-file "${notes}" \
+              --latest=false
+          fi

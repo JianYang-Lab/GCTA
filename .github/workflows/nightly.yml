@@ -1,0 +1,29 @@
+name: Nightly portable packages
+
+on:
+  # 02:17 in UTC+8. Avoid the UTC top-of-hour Actions scheduling backlog.
+  schedule:
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-portable
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Nightly ${{ matrix.branch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [main, dev]
+    uses: ./.github/workflows/package.yml
+    with:
+      source_ref: ${{ matrix.branch }}
+      release_tag: nightly-${{ matrix.branch }}
+      rolling: true
+    permissions:
+      contents: write

@@ -31,7 +31,7 @@ version_at_most() {
     }'
 }
 
-echo "[1/6] CMake 构建..."
+echo "[1/5] CMake 构建..."
 # The release preset leaves the build directory as the developer configured
 # it: the install prefix is passed at install time, so a package build never
 # writes its own prefix into the cache of the day-to-day build.
@@ -39,16 +39,18 @@ cmake --preset release
 cmake --build "${BUILD_DIR}" --target "${APP_NAME}"
 cmake --install "${BUILD_DIR}" --prefix "${INSTALL_DIR}/usr"
 
-echo "[2/6] 准备打包目录..."
+echo "[2/5] 准备打包目录..."
 rm -rf "${PACKAGE_DIR}"
-mkdir -p "${PACKAGE_DIR}/bin"
-cp "${EXECUTABLE_PATH}" "${PACKAGE_DIR}/bin/${APP_NAME}"
+mkdir -p "${PACKAGE_DIR}"
+cp "${EXECUTABLE_PATH}" "${PACKAGE_DIR}/${APP_NAME}"
 
-echo "[3/6] 修复 dylib 路径并重签..."
+echo "[3/5] 修复 dylib 路径并重签..."
+# The package is flat: the executable and every bundled library sit in the
+# same directory, and @executable_path finds them without a launcher script.
 dylibbundler -od -b \
-    -x "${PACKAGE_DIR}/bin/${APP_NAME}" \
-    -d "${PACKAGE_DIR}/lib" \
-    -p @executable_path/../lib \
+    -x "${PACKAGE_DIR}/${APP_NAME}" \
+    -d "${PACKAGE_DIR}" \
+    -p @executable_path \
     -s "${INSTALL_DIR}/usr/lib"
 
 # Rewriting Mach-O load commands invalidates the existing ad-hoc signature,
@@ -57,17 +59,17 @@ dylibbundler -od -b \
 while IFS= read -r LIBRARY; do
     codesign --force --sign - "${LIBRARY}"
     codesign --verify --strict "${LIBRARY}"
-done < <(find "${PACKAGE_DIR}/lib" -name '*.dylib' | sort)
-codesign --force --sign - "${PACKAGE_DIR}/bin/${APP_NAME}"
-codesign --verify --strict "${PACKAGE_DIR}/bin/${APP_NAME}"
+done < <(find "${PACKAGE_DIR}" -name '*.dylib' | sort)
+codesign --force --sign - "${PACKAGE_DIR}/${APP_NAME}"
+codesign --verify --strict "${PACKAGE_DIR}/${APP_NAME}"
 
-echo "[4/6] 检查 macOS 版本下限..."
+echo "[4/5] 检查 macOS 版本下限..."
 # The deployment target in CMakeLists.txt is the oldest macOS the executable
 # supports. A bundled library built for a newer system may not load there, and
 # the linker only warns about it, so such a package is not archived.
 # GCTA_PACKAGE_MIN_MACOS states a higher floor when the libraries cannot be
 # rebuilt for the executable's own one.
-EXECUTABLE_MIN_MACOS="$(build_version "${PACKAGE_DIR}/bin/${APP_NAME}")"
+EXECUTABLE_MIN_MACOS="$(build_version "${PACKAGE_DIR}/${APP_NAME}")"
 if [ -z "${EXECUTABLE_MIN_MACOS}" ]; then
     echo "无法读取 ${APP_NAME} 的构建版本" >&2
     exit 1
@@ -84,27 +86,17 @@ while IFS= read -r LIBRARY; do
         TOO_NEW="${TOO_NEW}
   ${LIBRARY}（要求 macOS ${LIBRARY_MIN_MACOS}）"
     fi
-done < <(find "${PACKAGE_DIR}/lib" -name '*.dylib' | sort)
+done < <(find "${PACKAGE_DIR}" -name '*.dylib' | sort)
 if [ -n "${TOO_NEW}" ]; then
     echo "以下打包库要求的 macOS 比下限 ${MIN_MACOS} 更新，在更旧的系统上可能无法加载：${TOO_NEW}" >&2
     echo "请在 macOS ${MIN_MACOS} 上打包，或按该部署目标重新构建这些库；确实要提高下限时设置 GCTA_PACKAGE_MIN_MACOS。" >&2
     exit 1
 fi
 
-echo "[5/6] 创建运行脚本..."
-cat > "${PACKAGE_DIR}/run.sh" <<EOF
-#!/bin/bash
-DIR=\$(cd "\$(dirname "\$0")"; pwd)
-export DYLD_LIBRARY_PATH="\$DIR/lib"
-"\$DIR/bin/${APP_NAME}" "\$@"
-EOF
-
-chmod +x "${PACKAGE_DIR}/run.sh"
-
-echo "[6/6] 自检并归档..."
-# The bundle is complete only when nothing outside it and the system is left
+echo "[5/5] 自检并归档..."
+# The package is complete only when nothing outside it and the system is left
 # among the executable's dependencies.
-OUTSIDE="$(otool -L "${PACKAGE_DIR}/bin/${APP_NAME}" | tail -n +2 | awk '{print $1}' \
+OUTSIDE="$(otool -L "${PACKAGE_DIR}/${APP_NAME}" | tail -n +2 | awk '{print $1}' \
     | grep -v -E '^(@executable_path/|/usr/lib/|/System/Library/)' || true)"
 if [ -n "${OUTSIDE}" ]; then
     echo "可执行文件仍依赖包外的库：" >&2
@@ -116,10 +108,10 @@ fi
 # executable's own path, not through the working directory.
 SMOKE_DIR="$(mktemp -d)"
 trap 'rm -rf "${SMOKE_DIR}"' EXIT
-(cd "${SMOKE_DIR}" && "${PROJECT_ROOT}/${PACKAGE_DIR}/bin/${APP_NAME}" --help > /dev/null)
+(cd "${SMOKE_DIR}" && "${PROJECT_ROOT}/${PACKAGE_DIR}/${APP_NAME}" --help > /dev/null)
 TOY="tests/data/gcta_legacy/toy"
 if [ -f "${TOY}.bed" ]; then
-    (cd "${SMOKE_DIR}" && "${PROJECT_ROOT}/${PACKAGE_DIR}/bin/${APP_NAME}" grm build \
+    (cd "${SMOKE_DIR}" && "${PROJECT_ROOT}/${PACKAGE_DIR}/${APP_NAME}" grm build \
         --bfile "${PROJECT_ROOT}/${TOY}" --out "${SMOKE_DIR}/smoke" --threads 1 > /dev/null)
     for SUFFIX in grm.bin grm.N.bin grm.id; do
         if [ ! -s "${SMOKE_DIR}/smoke.${SUFFIX}" ]; then

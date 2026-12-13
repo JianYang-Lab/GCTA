@@ -81,6 +81,14 @@ On Unix the default prefix is `/usr/local`; `DESTDIR` stages the selected prefix
 
 On Linux the install RPATH contains `$ORIGIN/../lib` and the configured external link directories, including MKL, so external libraries must stay at those locations or be reachable through the system loader configuration. On macOS the executable links Homebrew dependencies by absolute path; `scripts/mac/build.sh` rewrites them for a package.
 
+## Portable packages and automated releases
+
+`scripts/linux/package.sh` packages an existing `build/Release` build as both `build/gcta-linux-<arch>.tar.gz` and `build/gcta-linux-<arch>.AppImage`. Set `APP_IMAGE_TOOL_BIN` and `APP_IMAGE_RUNTIME_FILE` to the pinned appimagetool and type-2 runtime files. The tarball has a flat layout: `gcta` and its non-system shared libraries, including MKL dispatch kernels and OpenBLAS, sit in one directory and resolve through `$ORIGIN`. The AppImage carries the same payload in its standard internal `usr/bin`/`usr/lib` layout. Linux packages target Ubuntu 22.04 / glibc 2.35 or newer; glibc and the dynamic loader remain part of the host system.
+
+`scripts/mac/build.sh` creates `build/gcta-macos-<arch>.tar.gz` with the same flat portable layout, using `@executable_path` for bundled dylibs. Both packaging paths run smoke checks; the Linux release workflow additionally tests the tarball and AppImage in an Ubuntu 22.04 container without the build dependencies and compares their MKL and OpenBLAS results.
+
+The nightly workflow builds `main` and `dev` every day and updates the rolling `nightly-main` and `nightly-dev` prereleases. Every other pushed tag, regardless of its source branch, builds the same three packages and creates or updates a permanent release for that tag. Each release includes SHA-256 checksums; only the publish job receives `contents: write`.
+
 ## macOS
 
 The build uses Apple Clang and OpenMP. Release builds enable ThinLTO and dead-stripping by default (`-DGCTA_ENABLE_LTO=OFF` disables them). Install the toolchain and native dependencies with Homebrew:
