@@ -5,6 +5,18 @@
 namespace infra {
 namespace {
 
+// Eigen's SimplicialLDLT only reports an exact zero pivot as NumericalIssue, so a
+// matrix with an indefinite D would otherwise be accepted. Check D's inertia to
+// honor the SPD contract (and match the Accelerate Cholesky backend).
+template <typename Solver>
+bool has_positive_pivots(const Solver& solver) {
+    const auto pivots = solver.vectorD();
+    for (Eigen::Index i = 0; i < pivots.size(); ++i) {
+        if (!(pivots[i] > 0)) return false;
+    }
+    return true;
+}
+
 template <typename Scalar, typename VectorType>
 bool solve_oneshot_eigen(const Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>& matrix, const VectorType& rhs,
                          VectorType& solution) {
@@ -15,7 +27,7 @@ bool solve_oneshot_eigen(const Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long
     }
     Eigen::SimplicialLDLT<Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>> solver;
     solver.compute(matrix);
-    if (solver.info() != Eigen::Success) return false;
+    if (solver.info() != Eigen::Success || !has_positive_pivots(solver)) return false;
     solution = solver.solve(rhs);
     return solver.info() == Eigen::Success;
 }
@@ -46,7 +58,7 @@ bool SparseSpdSolver::compute(const Eigen::SparseMatrix<double, Eigen::ColMajor,
         return true;
     }
     impl_->solver_.compute(matrix);
-    if (impl_->solver_.info() != Eigen::Success) return false;
+    if (impl_->solver_.info() != Eigen::Success || !has_positive_pivots(impl_->solver_)) return false;
     impl_->dim_ = matrix.rows();
     impl_->ready_ = true;
     return true;
