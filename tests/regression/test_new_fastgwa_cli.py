@@ -3,21 +3,27 @@
 """Byte differentials for the typed `fastgwa` command tree.
 
 Primary association and requested residual/inverse/side artifacts are compared
-byte for byte. Model containers are exercised by magic checks and complete
-load-model roundtrips: their IDs and loaded primary artifacts are compared byte
-for byte, but the containers themselves are not, because the existing writer
-leaves MDLHeader padding and some LR/GRAM fields uninitialized and repeated
-legacy-only writes already differ. This is a documented legacy defect, not a
-normalization or a replacement baseline.
+byte for byte first. When x86-64-v3 rounding moves their last bits, the text
+`.fastGWA`/`.cinf`/residual/REML tables and the binary save-bin/inverse records
+fall back to their format-specific numeric comparisons at written or storage
+precision; identifiers, integer fields, record and matrix shapes, row counts and
+absent values stay exact. Model containers are exercised by magic checks and
+complete load-model roundtrips: their IDs and loaded primary artifacts are
+compared byte for byte, but the containers themselves are not, because the
+existing writer leaves MDLHeader padding and some LR/GRAM fields uninitialized
+and repeated legacy-only writes already differ. This is a documented legacy
+defect, not a normalization or a replacement baseline.
 """
 
 import argparse
+import math
 import os
 import shutil
+import struct
 from pathlib import Path
 
 from bgen import write_bgen
-from gcta_runner import preload_library, run_gcta
+from gcta_runner import assert_tables_close, preload_library, read_table, run_gcta
 from pgen import write_pgen
 from test_fastgwa_2df import write_envir
 from test_fastgwa_coverage import make_family_fixture, make_sparse
@@ -47,6 +53,34 @@ MODEL_MAGIC = {
     "binary": (".fastGWA.mdl.bin2", b"fGLM"),
     "linear": (".fastGWA.mdl.bin", b"fGWA"),
 }
+# Text output is written with six significant digits, except the REML grid's
+# digits10 detail; tolerances follow those written precisions.
+TEXT_REL_TOL = 2e-5
+TEXT_ABS_TOL = 1e-10
+REML_REL_TOL = 1e-6
+REML_ABS_TOL = 1e-9
+FLOAT32_REL_TOL = 2e-5
+FLOAT32_ABS_TOL = 1e-7
+SAVE_BIN_REL_TOL = 1e-6
+SAVE_BIN_ABS_TOL = 1e-13
+INVERSE_REL_TOL = 1e-12
+INVERSE_ABS_TOL = 1e-15
+
+# FastFAM::output_res, output_res_spa and output_res_2df records, with and
+# without the optional INFO float.
+BINARY_LAYOUTS = (
+    struct.Struct("<fffdI"),
+    struct.Struct("<fffdIf"),
+    struct.Struct("<fffddI"),
+    struct.Struct("<fffddIf"),
+    struct.Struct("<fffffffffdddI"),
+    struct.Struct("<fffffffffdddIf"),
+)
+INVERSE_LAYOUT = struct.Struct("<iid")
+
+# Association tables write these as counts or positions; a numeric fallback must
+# not absorb a change there.
+EXACT_COLUMNS = {"CHR", "POS", "N", "START", "END", "VAR_N"}
 
 
 def check_model_magic(outputs, kind):
@@ -55,6 +89,111 @@ def check_model_magic(outputs, kind):
         if output is None:
             continue
         assert Path(f"{output}{suffix}").read_bytes()[:4] == magic
+
+
+def assert_exact_columns(actual_rows, expected_rows, name, suffix, columns, start):
+    for column in columns:
+        for line, (actual_row, expected_row) in enumerate(
+            zip(actual_rows[start:], expected_rows[start:], strict=False), start=start + 1
+        ):
+            assert actual_row[column] == expected_row[column], (
+                f"Non-numeric field mismatch for {name}{suffix} at line {line}, column {column + 1}: "
+                f"{actual_row[column]} != {expected_row[column]}"
+            )
+
+
+def assert_table_matches(
+    actual, expected, name, suffix, rel_tol, abs_tol, *, header=True, exact_names=(), exact_indices=()
+):
+    assert_tables_close(actual, expected, rel_tol=rel_tol, abs_tol=abs_tol)
+    actual_rows = read_table(actual)
+    expected_rows = read_table(expected)
+    if not actual_rows:
+        return
+    start = 1 if header else 0
+    if exact_names:
+        exact_indices = tuple(index for index, column_name in enumerate(actual_rows[0]) if column_name in exact_names)
+    assert_exact_columns(actual_rows, expected_rows, name, suffix, exact_indices, start)
+
+
+def assert_binary_records_match(actual, expected, name, suffix):
+    actual = Path(actual)
+    expected = Path(expected)
+    actual_data = actual.read_bytes()
+    expected_data = expected.read_bytes()
+    actual_count = len(read_table(actual.with_suffix(".snpinfo"))) - 1
+    expected_count = len(read_table(expected.with_suffix(".snpinfo"))) - 1
+    assert actual_count == expected_count, f"Record count mismatch for {name}{suffix}"
+    candidates = [layout for layout in BINARY_LAYOUTS if len(actual_data) == actual_count * layout.size]
+    assert len(candidates) == 1, (
+        f"Unsupported binary layout for {name}{suffix}: {len(actual_data)} bytes, {actual_count} records"
+    )
+    layout = candidates[0]
+    assert len(expected_data) == len(actual_data), f"Binary size mismatch for {name}{suffix}"
+    actual_records = list(layout.iter_unpack(actual_data))
+    expected_records = list(layout.iter_unpack(expected_data))
+    assert len(actual_records) == actual_count, f"Truncated records for {name}{suffix}"
+    field_types = tuple(char for char in layout.format if char in "fdI")
+    for index, (actual_record, expected_record) in enumerate(zip(actual_records, expected_records, strict=True)):
+        for column, (observed, reference) in enumerate(zip(actual_record, expected_record, strict=True)):
+            kind = field_types[column]
+            if kind == "I":
+                assert observed == reference, f"Integer mismatch for {name}{suffix}[{index}][{column}]"
+                continue
+            if math.isnan(observed) and math.isnan(reference):
+                continue
+            if kind == "f":
+                rel_tol, abs_tol = FLOAT32_REL_TOL, FLOAT32_ABS_TOL
+            else:
+                rel_tol, abs_tol = SAVE_BIN_REL_TOL, SAVE_BIN_ABS_TOL
+            assert math.isclose(observed, reference, rel_tol=rel_tol, abs_tol=abs_tol), (
+                f"Value mismatch for {name}{suffix}[{index}][{column}]: {observed} != {reference}"
+            )
+
+
+def assert_inverse_matches(actual, expected, name, suffix):
+    actual_data = Path(actual).read_bytes()
+    expected_data = Path(expected).read_bytes()
+    assert len(actual_data) == len(expected_data), f"Size mismatch for {name}{suffix}"
+    assert len(actual_data) % INVERSE_LAYOUT.size == 0, f"Truncated record for {name}{suffix}"
+    actual_records = INVERSE_LAYOUT.iter_unpack(actual_data)
+    expected_records = INVERSE_LAYOUT.iter_unpack(expected_data)
+    for index, (actual_record, expected_record) in enumerate(zip(actual_records, expected_records, strict=True)):
+        assert actual_record[:2] == expected_record[:2], (
+            f"Matrix index mismatch for {name}{suffix}[{index}]: {actual_record[:2]} != {expected_record[:2]}"
+        )
+        assert math.isclose(actual_record[2], expected_record[2], rel_tol=INVERSE_REL_TOL, abs_tol=INVERSE_ABS_TOL), (
+            f"Value mismatch for {name}{suffix}[{index}]: {actual_record[2]} != {expected_record[2]}"
+        )
+
+
+def assert_artifact_matches(actual, expected, name, suffix):
+    """Exact bytes first, then a format-specific numeric record or table compare.
+
+    Vector-ISA rounding can move the last bits of a floating-point reduction.
+    Identifiers, integer fields, record and matrix shapes, row counts and absent
+    values stay exact; only declared float columns use the tight tolerances above.
+    """
+    actual = Path(actual)
+    expected = Path(expected)
+    if actual.read_bytes() == expected.read_bytes():
+        return
+    if suffix == ".fastGWA":
+        assert_table_matches(actual, expected, name, suffix, TEXT_REL_TOL, TEXT_ABS_TOL, exact_names=EXACT_COLUMNS)
+    elif suffix == ".fastGWA.cinf":
+        assert_table_matches(actual, expected, name, suffix, TEXT_REL_TOL, TEXT_ABS_TOL, exact_names={"CHR", "POS"})
+    elif suffix == ".fastGWA.fastGWA.residual":
+        assert_table_matches(
+            actual, expected, name, suffix, TEXT_REL_TOL, TEXT_ABS_TOL, header=False, exact_indices=(0, 1)
+        )
+    elif suffix == ".fastGWA.reml":
+        assert_table_matches(actual, expected, name, suffix, REML_REL_TOL, REML_ABS_TOL, exact_indices=(0,))
+    elif suffix == ".fastGWA.bin":
+        assert_binary_records_match(actual, expected, name, suffix)
+    elif suffix == ".fastGWA.grm.inv":
+        assert_inverse_matches(actual, expected, name, suffix)
+    else:
+        raise AssertionError(f"Artifact mismatch for {name}{suffix}: {expected} vs {actual}")
 
 
 def compare(
@@ -89,9 +228,7 @@ def compare(
     )
     if old:
         for suffix in suffixes:
-            old_bytes = Path(f"{old}{suffix}").read_bytes()
-            new_bytes = Path(f"{new}{suffix}").read_bytes()
-            assert old_bytes == new_bytes, f"Artifact mismatch for {name}{suffix}: {old} vs {new}"
+            assert_artifact_matches(Path(f"{new}{suffix}"), Path(f"{old}{suffix}"), name, suffix)
     if typed_only:
         repeat = run_gcta(
             gcta,

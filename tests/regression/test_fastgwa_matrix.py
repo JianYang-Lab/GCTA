@@ -11,6 +11,7 @@ from synthetic import family_markers, write_family_phenotypes
 from test_errors import expect_error
 from test_fastgwa_2df import write_envir
 from test_new_cojo_cli import run_next
+from test_new_fastgwa_cli import check_model_magic
 
 # Keep MCREML's wall-clock-seeded Monte Carlo deterministic in both normal and
 # sanitizer test environments, without changing the production RNG.
@@ -634,8 +635,10 @@ def check_burden_features(gcta, work, reference=None):
     """Typed GLMM burden chain, differential against the pinned reference.
 
     The binary GLMM model step and the load-model burden step run on both
-    sides and compare the saved model files and the GENE table byte for byte.
-    The reference crashes on burden second steps built from the LR/MLM/exact
+    sides. Model containers are checked by magic and sample ID rather than
+    bytes, because their last-bit doubles follow the vector ISA; each side then
+    loads its own model and the resulting GENE tables are compared byte for
+    byte. The reference crashes on burden second steps built from the LR/MLM/exact
     models (docs/development/known_issues.md), so the LR negative case is a
     typed-only contract: the typed command must fail with a clean runtime
     error instead of a crash.
@@ -696,20 +699,21 @@ def check_burden_features(gcta, work, reference=None):
         ],
         ["fastgwa", "binary", *model_common_typed],
     )
+    check_model_magic((old_prefix, new_prefix), "binary")
     if old_prefix:
-        for suffix in (".fastGWA.mdl.bin2", ".fastGWA.mdl.id"):
-            assert Path(f"{old_prefix}{suffix}").read_bytes() == Path(f"{new_prefix}{suffix}").read_bytes(), (
-                f"Model artifact mismatch for {suffix}"
-            )
+        assert Path(f"{old_prefix}.fastGWA.mdl.id").read_bytes() == Path(f"{new_prefix}.fastGWA.mdl.id").read_bytes(), (
+            "Model ID mismatch for .fastGWA.mdl.id"
+        )
     model = Path(f"{new_prefix}.fastGWA")
     genes = work / "genes.txt"
     genes.write_text(
         "gene chr start end strand\nG0 1 1001 1003 +\nGEMPTY 1 5001 5003 -\nGFLIP 1 1007 1020 +\nGLAST 1 3001 3050 +\n",
         encoding="utf-8",
     )
+    old_model = Path(f"{old_prefix}.fastGWA") if old_prefix else model
     burden_old, burden_new = run_both(
         "burden",
-        ["--bfile", prefix, "--load-model", model, "--set-list", genes, "--burden"],
+        ["--bfile", prefix, "--load-model", old_model, "--set-list", genes, "--burden"],
         ["fastgwa", "load-model", model, "--bfile", prefix, "--set-list", genes, "--burden"],
     )
     rows = read_table(f"{burden_new}.fastGWA")
