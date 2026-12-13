@@ -159,6 +159,10 @@ jobs:
     name: Linux CUDA build
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # Container run steps default to sh, but these scripts require pipefail.
+    defaults:
+      run:
+        shell: bash
     container:
       # The devel image carries nvcc. The runner has no GPU, so this job
       # compiles the CUDA backend and runs the tests that need no device;
