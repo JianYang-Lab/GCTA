@@ -447,6 +447,8 @@ Tests: `cli.fastgwa_cli`, `cli.typed_fastgwa.artifacts`, `cli.typed_fastgwa.erro
 
 Legacy mapping: `--ld` → `ld blocks`; `--ld-pruning` → `ld prune`; `--ld-score`, `--ld-score-multi`, `--ld-score-region`, `--ld-max-rsq` and `--ld-matrix` → the same-named actions; `--ld-wind`, `--ld-pruning-wind` and `--make-grm-wt-wind` → `--window-kb`; `--ld-sig` → `--alpha`; `--ld-i` → `--include-q`; `--ld-rsq-cutoff` → `--rsq-cutoff`; `--ld-score-adj` → `--adjust`; `--ld-file` → `--score-file`; the six region and single-SNP filters keep their names.
 
+On x86-64-v3, vectorized accumulation can change the last printed digit of an LD statistic. `cli.typed_ld.artifacts` and `analysis.ld_secondary_blocks` therefore try byte identity first and, only for a mismatching text `.ld` table, compare the complete table with `rel_tol=5e-6` and `abs_tol=1e-6`; binary artifacts and all other differentials stay byte-exact. Production arithmetic and baselines are unchanged, and `analysis.ld_oracle.*` remains the independent numerical oracle.
+
 Tests: `cli.ld_cli`, `cli.typed_ld.artifacts`, `cli.typed_ld.errors`. Oracles: `analysis.ld`, `analysis.ld_oracle.*`, `analysis.ld_secondary_blocks`, `error.ld_file_sparse`, `error.ld_invalid_window`, `error.ld_matrix_errors`.
 
 ## Population genetics and PC (`population_pc`)
