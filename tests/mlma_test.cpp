@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <limits>
 #include <sstream>
@@ -380,6 +381,127 @@ bool test_small(double tolerance) {
 }
 
 template <typename Scalar>
+bool test_batch_blocks(double tolerance) {
+    const int num_indi = 6;
+    const int num_marker = 130;
+    Eigen::MatrixXf block(num_indi, num_marker);
+    // 130 marker columns split as 64+64+2 in the batched projection; the
+    // pattern is non-uniform so a transposed or shifted batch cannot match.
+    for (int marker = 0; marker < num_marker; marker++) {
+        for (int sample = 0; sample < num_indi; sample++) {
+            const std::uint32_t state = 1103515245u * static_cast<std::uint32_t>(marker + 1) +
+                                        12345u * static_cast<std::uint32_t>(sample + 1) + 1013904223u;
+            block(sample, marker) = static_cast<float>((state >> 16) % 3);
+        }
+        bool uniform = true;
+        for (int sample = 1; sample < num_indi; sample++) {
+            if (block(sample, marker) != block(0, marker)) uniform = false;
+        }
+        if (uniform) block(0, marker) = block(0, marker) == 2.0f ? 0.0f : block(0, marker) + 1.0f;
+    }
+    std::vector<std::pair<int, int>> calls;
+    const mlma::BlockReader reader = [&calls, &block](int start, int count) {
+        calls.emplace_back(start, count);
+        return block;
+    };
+
+    std::vector<float> phenotype_values{0.5f, -1.5f, 2.0f, 0.25f, -0.75f, 1.25f};
+    Eigen::VectorXd phenotype(num_indi);
+    for (int sample = 0; sample < num_indi; sample++) phenotype[sample] = phenotype_values[sample];
+    // A full but deliberately asymmetric inverse-variance matrix pins the Vi^T
+    // view: treating it as symmetric would shift every estimate beyond
+    // tolerance.
+    mlma::Matrix<Scalar> inverse_variance(num_indi, num_indi);
+    Eigen::MatrixXd inverse_variance_values(num_indi, num_indi);
+    for (int row = 0; row < num_indi; row++) {
+        for (int column = 0; column < num_indi; column++) {
+            const double value =
+                (row == column ? 4.0 : 0.0) + 0.1 * (row + 1) * 0.1 * (num_indi - column);
+            inverse_variance(row, column) = static_cast<Scalar>(value);
+            inverse_variance_values(row, column) = value;
+        }
+    }
+    std::vector<double> expected_beta(num_marker);
+    std::vector<double> expected_se(num_marker);
+    for (int marker = 0; marker < num_marker; marker++) {
+        Eigen::VectorXd genotypes(num_indi);
+        for (int sample = 0; sample < num_indi; sample++) genotypes[sample] = block(sample, marker);
+        const Eigen::VectorXd projected = inverse_variance_values * genotypes;
+        const double precision = genotypes.dot(projected);
+        expected_beta[marker] = phenotype.dot(projected) / precision;
+        expected_se[marker] = std::sqrt(1.0 / precision);
+    }
+
+    mlma::Matrix<Scalar> unadjusted_variance = inverse_variance;
+    const mlma::Input<Scalar> input{
+        phenotype_values.data(), unadjusted_variance, num_indi, num_marker, reader};
+    const mlma::Result<Scalar> result = mlma::run(input);
+    if (!check(calls == std::vector<std::pair<int, int>>{{0, num_marker}},
+               "MLMA batch block calls differ") ||
+        !check(unadjusted_variance.rows() == 0 && unadjusted_variance.cols() == 0,
+               "MLMA batch run did not clear Vi")) return false;
+    for (int marker = 0; marker < num_marker; marker++) {
+        if (!check(close(result.beta_[marker], expected_beta[marker], tolerance),
+                   "MLMA batch estimate differs") ||
+            !check(close(result.se_[marker], expected_se[marker], tolerance),
+                   "MLMA batch standard error differs") ||
+            !check(result.pval_[marker] >= 0.0 && result.pval_[marker] <= 1.0,
+                   "MLMA batch p-value is invalid")) return false;
+    }
+
+    const int covariate_count = 3;
+    mlma::Matrix<Scalar> fixed_effects(num_indi, covariate_count);
+    Eigen::MatrixXd covariates(num_indi, covariate_count);
+    for (int sample = 0; sample < num_indi; sample++) {
+        const double values[covariate_count] = {
+            1.0,
+            sample - 2.5,
+            static_cast<double>((sample * 2 + 1) % 3) - 1.0,
+        };
+        for (int column = 0; column < covariate_count; column++) {
+            fixed_effects(sample, column) = static_cast<Scalar>(values[column]);
+            covariates(sample, column) = values[column];
+        }
+    }
+
+    calls.clear();
+    mlma::Matrix<Scalar> covariance = inverse_variance;
+    const mlma::CovariateInput<Scalar> covariate_input{
+        phenotype_values.data(),
+        covariance,
+        fixed_effects,
+        covariate_count,
+        num_indi,
+        num_marker,
+        reader,
+        invert,
+    };
+    const mlma::Result<Scalar> adjusted = mlma::run_with_covariates(covariate_input);
+    if (!check(calls == std::vector<std::pair<int, int>>{{0, num_marker}},
+               "MLMA covariate batch block calls differ") ||
+        !check(covariance.rows() == 0 && covariance.cols() == 0,
+               "MLMA covariate batch run did not clear Vi")) return false;
+    for (int marker = 0; marker < num_marker; marker++) {
+        Eigen::MatrixXd design(num_indi, covariate_count + 1);
+        design.leftCols(covariate_count) = covariates;
+        for (int sample = 0; sample < num_indi; sample++) design(sample, covariate_count) = block(sample, marker);
+        const Eigen::MatrixXd projected_design = inverse_variance_values * design;
+        const Eigen::MatrixXd information = design.transpose() * projected_design;
+        const Eigen::MatrixXd inverse_information = information.inverse();
+        const Eigen::VectorXd coefficients = inverse_information * (projected_design.transpose() * phenotype);
+        const double beta = coefficients[covariate_count];
+        const double se = std::sqrt(inverse_information(covariate_count, covariate_count));
+        if (!check(close(adjusted.beta_[marker], beta, tolerance),
+                   "MLMA covariate batch estimate differs") ||
+            !check(close(adjusted.se_[marker], se, tolerance),
+                   "MLMA covariate batch standard error differs") ||
+            !check(adjusted.pval_[marker] >= 0.0 && adjusted.pval_[marker] <= 1.0,
+                   "MLMA covariate batch p-value is invalid")) return false;
+    }
+    return true;
+}
+
+template <typename Scalar>
 bool test_large_blocks(double tolerance) {
     float phenotype[] = {0.0f, 1.0f};
     std::vector<std::pair<int, int>> calls;
@@ -431,6 +553,7 @@ int main() {
                    test_align_grm<float>() && test_align_grm<double>() &&
                    test_subtract_grm<float>(2e-5) && test_subtract_grm<double>(2e-5) &&
                    test_small<float>(2e-5) && test_small<double>(2e-5) &&
+                   test_batch_blocks<float>(2e-5) && test_batch_blocks<double>(2e-5) &&
                    test_large_blocks<float>(2e-5) && test_large_blocks<double>(2e-5)
                ? 0
                : 1;

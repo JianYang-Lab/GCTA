@@ -25,26 +25,30 @@ import numerical_oracles
 from gcta_runner import read_table, run_gcta
 from plink import write_plink
 
-SCENARIOS = ("mlma", "subtract", "no_adjust", "no_preadj")
+SCENARIOS = ("mlma", "subtract", "no_adjust", "no_preadj", "mlma_batch", "no_adjust_batch")
 SAMPLE_COUNT = 20
 MARKER_COUNT = 12
+BATCH_MARKER_COUNT = 130
 GENETIC_VARIANCE = 0.5
 RESIDUAL_VARIANCE = 1.0
 SEED = 20261207
 CHROMOSOMES = [1 + index * 3 // MARKER_COUNT for index in range(MARKER_COUNT)]
+BATCH_CHROMOSOMES = [1 + index * 3 // BATCH_MARKER_COUNT for index in range(BATCH_MARKER_COUNT)]
 
 
-def make_fixture(work):
+def make_fixture(work, marker_count=MARKER_COUNT, chromosomes=None):
+    if chromosomes is None:
+        chromosomes = [1 + index * 3 // marker_count for index in range(marker_count)]
     work = Path(work)
     rng = random.Random(SEED)
     markers = []
-    for marker in range(MARKER_COUNT):
+    for marker in range(marker_count):
         frequency = 0.2 + 0.6 * ((marker * 5) % 9) / 8.0
         calls = [sum(1 for _ in range(2) if rng.random() < frequency) for _ in range(SAMPLE_COUNT)]
         assert len(set(calls)) > 1, "Every fixture marker must be polymorphic."
         markers.append(calls)
     prefix = work / "input" / "data"
-    write_plink(prefix, markers, CHROMOSOMES)
+    write_plink(prefix, markers, chromosomes)
 
     phenotypes = [rng.gauss(0.0, 1.0) for _ in range(SAMPLE_COUNT)]
     phenotype = work / "pheno.txt"
@@ -183,8 +187,8 @@ def run_mlma(gcta, work, prefix, phenotype, grm, extra):
     )
 
 
-def scenario_mlma(gcta, work):
-    prefix, phenotype, _, markers = make_fixture(work)
+def scenario_mlma(gcta, work, marker_count=MARKER_COUNT, chromosomes=CHROMOSOMES):
+    prefix, phenotype, _, markers = make_fixture(work, marker_count, chromosomes)
     grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     output = run_mlma(gcta, work, prefix, phenotype, grm, [])
     expected = expected_unadjusted(
@@ -193,12 +197,16 @@ def scenario_mlma(gcta, work):
     assert_association(output, expected)
 
 
+def scenario_mlma_batch(gcta, work):
+    scenario_mlma(gcta, work, BATCH_MARKER_COUNT, BATCH_CHROMOSOMES)
+
+
 def read_phenotypes(path):
     return [line.split() for line in Path(path).read_text(encoding="utf-8").splitlines()]
 
 
-def scenario_covariates(gcta, work, flag):
-    prefix, phenotype, qcovar, markers = make_fixture(work)
+def scenario_covariates(gcta, work, flag, marker_count=MARKER_COUNT, chromosomes=CHROMOSOMES):
+    prefix, phenotype, qcovar, markers = make_fixture(work, marker_count, chromosomes)
     grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     output = run_mlma(gcta, work, prefix, phenotype, grm, ["--qcovar", qcovar, flag])
     covariate_rows = read_phenotypes(qcovar)
@@ -217,6 +225,10 @@ def scenario_no_adjust(gcta, work):
 
 def scenario_no_preadj(gcta, work):
     return scenario_covariates(gcta, work, "--no-adjust-covariates")
+
+
+def scenario_no_adjust_batch(gcta, work):
+    scenario_covariates(gcta, work, "--no-adjust-covariates", BATCH_MARKER_COUNT, BATCH_CHROMOSOMES)
 
 
 def scenario_subtract(gcta, work):
@@ -256,6 +268,8 @@ def main():
         "subtract": scenario_subtract,
         "no_adjust": scenario_no_adjust,
         "no_preadj": scenario_no_preadj,
+        "mlma_batch": scenario_mlma_batch,
+        "no_adjust_batch": scenario_no_adjust_batch,
     }
     checks[args.scenario](args.gcta, work)
     print(f"Passed MLMA numerical oracle scenario: {args.scenario}")

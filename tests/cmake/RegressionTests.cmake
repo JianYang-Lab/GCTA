@@ -478,6 +478,8 @@ gcta_add_regression_test(analysis.mlma_oracle.mlma test_mlma_oracle.py mlma unit
 gcta_add_regression_test(analysis.mlma_oracle.subtract test_mlma_oracle.py subtract unit)
 gcta_add_regression_test(analysis.mlma_oracle.no_adjust test_mlma_oracle.py no_adjust unit)
 gcta_add_regression_test(analysis.mlma_oracle.no_preadj test_mlma_oracle.py no_preadj unit)
+gcta_add_regression_test(analysis.mlma_oracle.mlma_batch test_mlma_oracle.py mlma_batch unit)
+gcta_add_regression_test(analysis.mlma_oracle.no_adjust_batch test_mlma_oracle.py no_adjust_batch unit)
 gcta_add_regression_test(analysis.reml_grid.univariate test_reml_grid_oracle.py univariate unit)
 gcta_add_regression_test(analysis.reml_grid.no_constrain test_reml_grid_oracle.py no_constrain unit)
 gcta_add_regression_test(analysis.reml_grid.bivariate test_reml_grid_oracle.py bivariate unit)

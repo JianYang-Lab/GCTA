@@ -222,6 +222,34 @@ def prepare_greml(gcta, data, work):
     )
 
 
+def prepare_mlma(gcta, work, no_adjust):
+    sample_count = 2048
+    marker_count = 16385
+    markers, chromosomes = family_markers(sample_count=sample_count, marker_count=marker_count)
+    prefix = work / "input" / "family"
+    write_plink_binary(prefix, markers, chromosomes)
+    pheno, qcovar, _ = write_benchmark_phenotypes(prefix, sample_count)
+    grm = run_gcta(gcta, work / "setup", "grm", ["grm", "build", "--bfile", prefix])
+    arguments = [
+        "mlma",
+        "model",
+        "--bfile",
+        prefix,
+        "--grm",
+        grm,
+        "--pheno",
+        pheno,
+        "--maf",
+        0.01,
+        "--fixed-var",
+        0.5,
+        1.0,
+    ]
+    if no_adjust:
+        arguments.extend(("--qcovar", qcovar, "--no-adjust-covariates"))
+    return arguments, sample_count, marker_count
+
+
 def prepare_fastgwa(gcta, work, scenario):
     sample_count = 2048 if scenario.endswith("_large") else 1024
     marker_count = 16385 if scenario.endswith("_large") else 8193
@@ -280,6 +308,10 @@ def prepare_scenario(gcta, data, work, scenario):
         return ["grm", "build", "--bfile", prefix], 2048, 8193
     if scenario == "greml_legacy":
         return prepare_greml(gcta, data, work)
+    if scenario == "mlma_model":
+        return prepare_mlma(gcta, work, no_adjust=False)
+    if scenario == "mlma_no_adjust":
+        return prepare_mlma(gcta, work, no_adjust=True)
     if scenario in ("fastgwa_lr_binary", "fastgwa_glmm_binary"):
         base_scenario = "fastgwa_lr" if scenario == "fastgwa_lr_binary" else "fastgwa_glmm"
         arguments, sample_count, marker_count = prepare_fastgwa(gcta, work, base_scenario)
@@ -443,6 +475,8 @@ def main():
             "grm_typed",
             "grm_typed_missing",
             "greml_legacy",
+            "mlma_model",
+            "mlma_no_adjust",
             "fastgwa_lr",
             "fastgwa_mlm",
             "fastgwa_exact",

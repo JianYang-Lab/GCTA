@@ -224,6 +224,10 @@ gcta_add_unit_test(analysis.mlma mlma_test
     LIBRARIES gcta_analysis_mlma gcta_analysis_grm gcta_infra Eigen3::Eigen
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
+add_test(NAME analysis.mlma.threads COMMAND mlma_test)
+set_tests_properties(analysis.mlma.threads PROPERTIES
+
+    LABELS "unit;platform-shared" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=4;VECLIB_MAXIMUM_THREADS=4")
 
 gcta_add_unit_test(analysis.mlma_lu mlma_lu_test
     LIBRARIES gcta_analysis_mlma gcta_infra Eigen3::Eigen
