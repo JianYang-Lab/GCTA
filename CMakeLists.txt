@@ -44,10 +44,6 @@ target_link_libraries(gcta64
 # The math backend of the combination table travels with gcta64 on every OS.
 target_link_libraries(gcta64 gcta::math_abi)
 
-if(LINUX)
-    target_link_libraries(gcta64 GSL::gsl)
-endif()
-
 # Post-target include composition over every project module, mirroring the
 # former per-source loop: the CPM include directories apply to gcta64 and all
 # module targets.
