@@ -162,9 +162,10 @@ stay in `tests/` and `tests/regression/`.
 CTest labels describe what an entry covers. `platform-shared` marks a shared
 test entry that may still contain narrow platform assertions; `platform-unix`,
 `platform-linux` and `platform-macos` mark entries, or the mixed parts of an
-entry, that only apply there. `backend-*`, `gpu`, `reference` and `baseline`
-are orthogonal dimensions. The existing `unit` and `integration` labels keep
-their meaning.
+entry, that only apply there. `backend` marks every numerical-backend test,
+`backend-*` identifies its specific math-library or device backend, and `gpu`,
+`reference` and `baseline` are orthogonal dimensions. The existing `unit` and
+`integration` labels keep their meaning.
 
 ## Regression requirements
 

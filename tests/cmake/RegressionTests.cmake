@@ -116,6 +116,7 @@ gcta_add_regression_test(workflow.erm_shared_missing test_expression.py
 gcta_add_regression_test(error.erm_invalid_algorithm test_expression.py
     erm_invalid_algorithm integration)
 gcta_add_regression_test(error.erm_gz_io test_expression.py erm_gz_io_error integration PLATFORM linux)
+set_tests_properties(error.erm_gz_io PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 gcta_add_regression_test(error.expression_duplicate_sample test_expression.py
     duplicate_sample integration)
 gcta_add_regression_test(workflow.ecojo_single_signal test_expression.py
@@ -206,9 +207,9 @@ gcta_add_regression_test(geno.freq_x_filtered test_freqx.py frequency_max_maf in
 gcta_add_regression_test(geno.sum_x test_freqx.py sum_geno integration)
 gcta_add_regression_test(error.freqx_no_x test_freqx.py no_x integration)
 
-gcta_add_regression_test(linkage.numeric_symbols ${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/test_linkage.py numeric_symbols integration PLATFORM linux LABELS backend-mkl)
+gcta_add_regression_test(linkage.numeric_symbols ${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/test_linkage.py numeric_symbols integration PLATFORM linux LABELS backend backend-mkl)
 set_tests_properties(linkage.numeric_symbols PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
-gcta_add_regression_test(backend.grm ${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/test_backends.py grm integration PLATFORM linux LABELS backend-openblas backend-mkl)
+gcta_add_regression_test(backend.grm ${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/test_backends.py grm integration PLATFORM linux LABELS backend backend-openblas backend-mkl)
 set_tests_properties(backend.grm PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 if(LINUX AND GCTA_TARGET_IS_X86)
     # The OpenBLAS runtime override exists on x86 targets only, and its
