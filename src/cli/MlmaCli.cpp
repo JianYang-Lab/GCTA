@@ -17,7 +17,7 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     MlmaParseResult result;
     MlmaCommand& command = result.command_;
 
-    CLI::App app{"Mixed model association analyses", "gcta64 mlma"};
+    CLI::App app{"Mixed model association analyses", "gcta mlma"};
     app.require_subcommand(1);
 
     std::string input_format = "binary";

@@ -3,7 +3,7 @@
 """Differential tests for the typed `fastbat|mbat|acat` trees.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 ...` invocation of the same BAT/ACAT analysis and compares the
+`gcta ...` invocation of the same BAT/ACAT analysis and compares the
 primary artifacts byte for byte, with representative 1 and 4 thread pairs.
 Logs and console output are not compared: the new entry point does not
 reproduce the legacy banner or footer. Legacy fastBAT/mBAT read genomic
@@ -41,7 +41,7 @@ MBAT_SET_ARTIFACTS = (".set.assoc.mbat", ".set.snpset.mbat")
 
 
 def run_next(gcta, work_dir, name, arguments, threads=1, timeout=120):
-    """Runs a typed `gcta64 <family> ...` invocation and returns the exit code."""
+    """Runs a typed `gcta <family> ...` invocation and returns the exit code."""
     work_dir = Path(work_dir).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
     environment = os.environ.copy()

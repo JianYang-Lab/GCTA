@@ -7,7 +7,7 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${PROJECT_ROOT}"
 
-APP_NAME="gcta64"
+APP_NAME="gcta"
 BUILD_DIR="build/Release"
 INSTALL_DIR="${BUILD_DIR}/installed"
 PACKAGE_DIR="${APP_NAME}-package"

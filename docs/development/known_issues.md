@@ -32,10 +32,10 @@ third-party reader, or approval to redesign the first-party genotype reader.
 To reproduce in the configured Linux sanitizer environment:
 
 ```sh
-cmake --build build/Sanitizer --target gcta64
+cmake --build build/Sanitizer --target gcta
 env LD_PRELOAD="$(gcc -print-file-name=libasan.so.8)" \
     ASAN_OPTIONS='detect_leaks=1:halt_on_error=1' \
-    build/Sanitizer/gcta64 \
+    build/Sanitizer/gcta \
     data freq \
     --bfile tests/data/gcta_legacy/toy \
     --out /tmp/gcta-pgenreader-leak \
@@ -316,7 +316,7 @@ These are intentional for compatibility with the pinned reference binary.
   `tests/summary_file_test.cpp` covers the reference branch for both precisions.
 - K15: the retired raw `--ld-step` option set an `ld_search_` field that no
   dispatch read. The file that defined it (`src/cli/LegacyLdOptions.cpp`) was
-  deleted with the raw-flag parser, and `gcta64 ld` now rejects `--ld-step` as
+  deleted with the raw-flag parser, and `gcta ld` now rejects `--ld-step` as
   a usage error (`tests/ld_cli_test.cpp`,
   `tests/regression/test_new_ld_cli.py`). Nothing is left to fix.
 

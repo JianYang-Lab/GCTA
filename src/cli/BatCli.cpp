@@ -55,7 +55,7 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
     CLI::App app{fastbat ? "fastBAT gene-based and set-based association tests"
                  : mbat  ? "mBAT-combo gene-based and set-based association tests"
                          : "ACAT gene-based aggregation of summary-statistic p-values",
-                 "gcta64 " + family};
+                 "gcta " + family};
     CLI::App* gene = nullptr;
     CLI::App* set = nullptr;
     CLI::App* segment = nullptr;

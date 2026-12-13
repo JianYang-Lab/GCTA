@@ -2,7 +2,7 @@
 
 """Differential tests for the typed `simu qt|cc` commands.
 
-The typed `gcta64 simu qt|cc ...` commands are the only in-tree entry. Rows
+The typed `gcta simu qt|cc ...` commands are the only in-tree entry. Rows
 with a compatible random stream also run their retired raw --simu-* spelling
 on the pinned legacy reference (--reference or GCTA_LEGACY_REFERENCE; without
 one the old side is skipped with an explicit notice) and compare .par byte for

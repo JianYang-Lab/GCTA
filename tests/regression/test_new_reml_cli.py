@@ -3,7 +3,7 @@
 """Differential tests for the typed `reml` command tree.
 
 Every univariate and bivariate scenario runs the legacy raw-flag invocation
-and the `gcta64 reml <action> ...` invocation of the same analysis,
+and the `gcta reml <action> ...` invocation of the same analysis,
 comparing the primary artifacts byte for byte (.hsq, plus .indi.blp/
 .indi.cvblp when the scenario requests them). Logs and console output are not
 compared: the new entry point does not reproduce the legacy banner or option

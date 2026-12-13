@@ -7,11 +7,11 @@ like Claude, Codex, and opencode can run GCTA analyses via natural language.
 
 Every analysis tool drives the typed CLI of the current binary:
 
-    gcta64 <command> [options]
+    gcta <command> [options]
 
 Local tools (`gcta_help`, `gcta_list_files`, `gcta_read_file`) do not invoke
-the binary, and `gcta_check` only runs `gcta64 --help`. The retired raw-flag
-spelling (``gcta64 --bfile ... --make-grm ...``) is no longer accepted by the
+the binary, and `gcta_check` only runs `gcta --help`. The retired raw-flag
+spelling (``gcta --bfile ... --make-grm ...``) is no longer accepted by the
 binary, so analysis tools build a typed argv list instead of concatenating an
 option string.
 
@@ -20,7 +20,7 @@ Usage:
 
 Configuration via environment variables:
     GCTA_BINARY_PATH  Path to the GCTA binary. Defaults to
-                      build/Release/gcta64 in the source tree, or ../gcta
+                      build/Release/gcta in the source tree, or ../gcta
                       relative to this script in a release package.
     GCTA_WORK_DIR     Working directory for GCTA data files
                       (default: source or release package root)
@@ -45,7 +45,7 @@ _PKG_ROOT = os.path.dirname(_SCRIPT_DIR)
 _IS_SOURCE_TREE = os.path.basename(_PKG_ROOT) == ".opencode"
 _SOURCE_ROOT = os.path.dirname(_PKG_ROOT) if _IS_SOURCE_TREE else _PKG_ROOT
 _DEFAULT_BINARY = (
-    os.path.join(_SOURCE_ROOT, "build", "Release", "gcta64") if _IS_SOURCE_TREE else os.path.join(_PKG_ROOT, "gcta")
+    os.path.join(_SOURCE_ROOT, "build", "Release", "gcta") if _IS_SOURCE_TREE else os.path.join(_PKG_ROOT, "gcta")
 )
 
 GCTA_BINARY_PATH = os.environ.get("GCTA_BINARY_PATH", _DEFAULT_BINARY)
@@ -332,7 +332,7 @@ def gcta_run(args: str, work_dir: str = "") -> str:
     """Execute GCTA with arbitrary typed command-line arguments.
 
     This is the most flexible tool — it gives full access to every typed
-    command and option.  Pass everything that would appear after ``gcta64``
+    command and option.  Pass everything that would appear after ``gcta``
     on the command line.  The string is split with shell quoting rules, so
     wrap paths that contain spaces in quotes.
 
@@ -340,7 +340,7 @@ def gcta_run(args: str, work_dir: str = "") -> str:
         args = "grm build --bfile test --out test_grm --threads 4"
         args = "reml univariate --grm test_grm --pheno test.phen --out test_reml"
         args = "mlma loco --bfile test --grm test_grm --pheno test.phen --out test_mlma"
-        args = "gcta64 --help" is written as args = "--help"
+        args = "gcta --help" is written as args = "--help"
 
     Args:
         args: Typed arguments (everything after the binary name).
@@ -406,7 +406,7 @@ def gcta_check() -> str:
     Verifies:
       - GCTA binary exists at the configured path
       - Working directory exists and is writable
-      - ``gcta64 --help`` runs and reports the typed command tree
+      - ``gcta --help`` runs and reports the typed command tree
       - Test data files are present
 
     Returns:
@@ -439,11 +439,11 @@ def gcta_check() -> str:
             info["help_exit_code"] = help_result["exit_code"]
             info["help_output"] = help_output[-4000:]
             if help_result["exit_code"] != 0:
-                checks.append(f"FAIL: 'gcta64 --help' exited with code {help_result['exit_code']}.")
-            elif "Usage: gcta64 <command>" not in help_output:
-                checks.append("FAIL: 'gcta64 --help' does not report the typed command tree; rebuild gcta64.")
+                checks.append(f"FAIL: 'gcta --help' exited with code {help_result['exit_code']}.")
+            elif "Usage: gcta <command>" not in help_output:
+                checks.append("FAIL: 'gcta --help' does not report the typed command tree; rebuild gcta.")
             else:
-                checks.append("OK: 'gcta64 --help' reports the typed command tree.")
+                checks.append("OK: 'gcta --help' reports the typed command tree.")
 
     if not info["work_dir_exists"]:
         checks.append("FAIL: Working directory not found. Set GCTA_WORK_DIR env var.")
@@ -492,7 +492,7 @@ def gcta_make_grm(
 ) -> str:
     """Construct a Genetic Relationship Matrix (GRM) from PLINK bed data.
 
-    Runs ``gcta64 grm build``.  The GRM estimates pairwise genomic relatedness
+    Runs ``gcta grm build``.  The GRM estimates pairwise genomic relatedness
     between individuals based on genome-wide SNPs and is the foundational step
     for most downstream GCTA analyses (REML, PCA, MLMA, etc.).
 
@@ -568,7 +568,7 @@ def gcta_reml(
 ) -> str:
     """Run univariate REML analysis to estimate variance components (GREML).
 
-    Runs ``gcta64 reml univariate``.  Estimates the proportion of phenotypic
+    Runs ``gcta reml univariate``.  Estimates the proportion of phenotypic
     variance explained by all genome-wide SNPs (SNP-based heritability,
     h2_SNP) using Restricted Maximum Likelihood (REML).
 
@@ -646,7 +646,7 @@ def gcta_bivariate_reml(
 ) -> str:
     """Run bivariate REML analysis to estimate genetic correlation (rg).
 
-    Runs ``gcta64 reml bivariate <trait1> <trait2>``.  Estimates the genetic
+    Runs ``gcta reml bivariate <trait1> <trait2>``.  Estimates the genetic
     correlation between two traits using bivariate GREML.  Requires a phenotype
     file with at least two trait columns.
 
@@ -710,7 +710,7 @@ def gcta_hereg(
 ) -> str:
     """Run univariate Haseman-Elston regression to estimate variance components.
 
-    Runs ``gcta64 he univariate``.  HE regression is a method-of-moments
+    Runs ``gcta he univariate``.  HE regression is a method-of-moments
     estimator that is faster but less precise than REML.  The typed HE
     commands read binary GRM streams only and accept no covariate columns.
 
@@ -761,7 +761,7 @@ def gcta_pca(
 ) -> str:
     """Perform Principal Component Analysis (PCA) from a GRM.
 
-    Runs ``gcta64 grm pca <pcs>``.  Computes principal components from the
+    Runs ``gcta grm pca <pcs>``.  Computes principal components from the
     genetic relationship matrix to capture population structure.  Output
     eigenvalues and eigenvectors are saved in {out}.eigenval and
     {out}.eigenvec.
@@ -805,7 +805,7 @@ def gcta_mlma(
 ) -> str:
     """Run Mixed Linear Model Association (MLMA) analysis.
 
-    Runs ``gcta64 mlma model`` or ``gcta64 mlma loco``.  Performs genome-wide
+    Runs ``gcta mlma model`` or ``gcta mlma loco``.  Performs genome-wide
     association analysis using a linear mixed model that accounts for
     population structure via the GRM.
 
@@ -1006,7 +1006,7 @@ def gcta_gsmr(
 ) -> str:
     """Run GSMR (Generalized Summary-data Mendelian Randomization) analysis.
 
-    Runs ``gcta64 gsmr <exposure-list> <outcome-list>``.  GSMR estimates the
+    Runs ``gcta gsmr <exposure-list> <outcome-list>``.  GSMR estimates the
     causal effect of an exposure on an outcome using GWAS summary data and an
     LD reference panel.
 
@@ -1095,7 +1095,7 @@ def gcta_mtcojo(
 ) -> str:
     """Run mtCOJO (Multi-trait COJO) analysis.
 
-    Runs ``gcta64 mtcojo <trait-list>``.  mtCOJO performs conditional analysis
+    Runs ``gcta mtcojo <trait-list>``.  mtCOJO performs conditional analysis
     across multiple traits using GWAS summary data, adjusting for the genetic
     correlation between traits.  The typed command requires the LD score
     directories (``--ref-ld-chr`` and ``--w-ld-chr``).
@@ -1174,7 +1174,7 @@ def gcta_fastgwa(
 ) -> str:
     """Run fastGWA genome-wide association analysis.
 
-    Runs one of ``gcta64 fastgwa lr|mlm|exact|binary``.  fastGWA is an
+    Runs one of ``gcta fastgwa lr|mlm|exact|binary``.  fastGWA is an
     efficient mixed-model association method that uses a sparse GRM.
 
     Methods (``method``):
@@ -1273,8 +1273,8 @@ def gcta_fastbat(
 ) -> str:
     """Run fastBAT gene-based or set-based association test.
 
-    Runs ``gcta64 fastbat gene <ma> <gene-list>`` or
-    ``gcta64 fastbat set <ma> <set-list>``.  fastBAT combines SNP-level
+    Runs ``gcta fastbat gene <ma> <gene-list>`` or
+    ``gcta fastbat set <ma> <set-list>``.  fastBAT combines SNP-level
     p-values within genes or SNP sets, accounting for LD structure.
 
     Args:
@@ -1368,7 +1368,7 @@ def gcta_simu_qt(
 ) -> str:
     """Simulate quantitative trait phenotypes based on real genotype data.
 
-    Runs ``gcta64 simu qt``.  Uses the genotype data from PLINK bed files to
+    Runs ``gcta simu qt``.  Uses the genotype data from PLINK bed files to
     simulate quantitative traits with a specified heritability.  Useful for
     power analysis and method evaluation.
 
@@ -1439,7 +1439,7 @@ def gcta_simu_cc(
 ) -> str:
     """Simulate case-control phenotypes based on real genotype data.
 
-    Runs ``gcta64 simu cc <cases> <controls>``.  Uses genotype data from PLINK
+    Runs ``gcta simu cc <cases> <controls>``.  Uses genotype data from PLINK
     bed files to simulate case-control phenotypes with specified heritability
     and disease prevalence.
 
@@ -1513,7 +1513,7 @@ def gcta_fst(
 ) -> str:
     """Calculate Fst (fixation index) for population differentiation analysis.
 
-    Runs ``gcta64 fst``.  Computes pairwise Fst between the subpopulations
+    Runs ``gcta fst``.  Computes pairwise Fst between the subpopulations
     defined in the sub-population file.
 
     Args:
@@ -1556,7 +1556,7 @@ def gcta_make_bed(
 ) -> str:
     """Convert / filter genotype data and output PLINK bed format.
 
-    Runs ``gcta64 data make-bed``.  Performs data management operations:
+    Runs ``gcta data make-bed``.  Performs data management operations:
     SNP/individual filtering, chromosome extraction, and output in PLINK
     binary format.
 
@@ -1616,7 +1616,7 @@ def gcta_ld_pruning(
 ) -> str:
     """Perform LD pruning on genotype data.
 
-    Runs ``gcta64 ld prune <rsq>``.  Removes SNPs in high LD with each other,
+    Runs ``gcta ld prune <rsq>``.  Removes SNPs in high LD with each other,
     retaining a set of approximately independent SNPs.  Useful for reducing
     redundancy before downstream analyses.
 
@@ -1664,7 +1664,7 @@ def gcta_ld_score(
 ) -> str:
     """Calculate LD scores for SNPs in genotype data.
 
-    Runs ``gcta64 ld score``.  Computes per-SNP LD scores (mean LD r2 with
+    Runs ``gcta ld score``.  Computes per-SNP LD scores (mean LD r2 with
     neighboring SNPs).  Used as input for LD score regression analyses.
 
     Args:
@@ -1720,7 +1720,7 @@ def gcta_acat(
 ) -> str:
     """Run ACAT (Aggregated Cauchy Association Test) gene-based test.
 
-    Runs ``gcta64 acat``.  ACAT combines p-values from multiple SNPs within a
+    Runs ``gcta acat``.  ACAT combines p-values from multiple SNPs within a
     gene using a Cauchy combination method, providing a gene-level association
     test.  ACAT takes no genotype input and no ``--threads`` option.
 
@@ -1875,10 +1875,10 @@ def _help_all():
 
 Every GCTA invocation uses the typed entry:
 
-  gcta64 <command> [options]
+  gcta <command> [options]
 
-Run `gcta64 --help` for the top-level command list and
-`gcta64 <command> --help` for the options of one command.
+Run `gcta --help` for the top-level command list and
+`gcta <command> --help` for the options of one command.
 
 Available analyses:
 
@@ -1951,7 +1951,7 @@ Use gcta_run(args) for full typed command-line access to all GCTA options.
 
 
 def _help_data():
-    return """GCTA Data Management (`gcta64 data <action>`)
+    return """GCTA Data Management (`gcta data <action>`)
 
 ACTIONS:
   data make-bed                 Write PLINK binary genotypes
@@ -2006,7 +2006,7 @@ EXAMPLES:
 
 
 def _help_grm():
-    return """GCTA GRM Construction (`gcta64 grm <action>`)
+    return """GCTA GRM Construction (`gcta grm <action>`)
 
 The GRM estimates pairwise genomic relatedness between individuals based on
 genome-wide SNPs.  It is the foundational step for most downstream analyses
@@ -2054,7 +2054,7 @@ EXAMPLES:
 
 
 def _help_reml():
-    return """GCTA REML / GREML Analysis (`gcta64 reml univariate`)
+    return """GCTA REML / GREML Analysis (`gcta reml univariate`)
 
 REML (Restricted Maximum Likelihood) estimates the proportion of phenotypic
 variance explained by all genome-wide SNPs (SNP-based heritability, h2_SNP).
@@ -2111,7 +2111,7 @@ EXAMPLES:
 
 
 def _help_bivariate_reml():
-    return """GCTA Bivariate REML Analysis (`gcta64 reml bivariate`)
+    return """GCTA Bivariate REML Analysis (`gcta reml bivariate`)
 
 Bivariate REML estimates the genetic correlation (rg) between two traits using
 bivariate GREML.
@@ -2147,7 +2147,7 @@ EXAMPLE:
 
 
 def _help_hereg():
-    return """GCTA Haseman-Elston (HE) Regression (`gcta64 he`)
+    return """GCTA Haseman-Elston (HE) Regression (`gcta he`)
 
 HE regression is a method-of-moments estimator for variance components.  It is
 faster but less precise than REML.  Useful as a sanity check or when REML
@@ -2177,7 +2177,7 @@ EXAMPLE:
 
 
 def _help_pca():
-    return """GCTA Principal Component Analysis (`gcta64 grm pca`)
+    return """GCTA Principal Component Analysis (`gcta grm pca`)
 
 PCA from the GRM captures population structure.  Output eigenvalues and
 eigenvectors are saved.
@@ -2208,7 +2208,7 @@ EXAMPLE:
 
 
 def _help_mlma():
-    return """GCTA Mixed Linear Model Association (`gcta64 mlma`)
+    return """GCTA Mixed Linear Model Association (`gcta mlma`)
 
 MLMA performs genome-wide association analysis using a linear mixed model that
 accounts for population structure via the GRM.
@@ -2254,7 +2254,7 @@ EXAMPLES:
 
 
 def _help_cojo():
-    return """GCTA Conditional and Joint (COJO) Analysis (`gcta64 cojo`)
+    return """GCTA Conditional and Joint (COJO) Analysis (`gcta cojo`)
 
 COJO performs stepwise selection, conditional analysis, or joint analysis of
 GWAS summary statistics, using an LD reference panel from PLINK bed data.
@@ -2307,7 +2307,7 @@ EXAMPLES:
 def _help_gsmr():
     return """GCTA GSMR (Generalized Summary-data Mendelian Randomization)
 
-`gcta64 gsmr <exposure-list> <outcome-list>`
+`gcta gsmr <exposure-list> <outcome-list>`
 
 GSMR estimates the causal effect of an exposure on an outcome using GWAS
 summary data and an LD reference panel.
@@ -2350,7 +2350,7 @@ EXAMPLE:
 def _help_mtcojo():
     return """GCTA mtCOJO (Multi-trait COJO) Analysis
 
-`gcta64 mtcojo <trait-list> --ref-ld-chr <dir> --w-ld-chr <dir>`
+`gcta mtcojo <trait-list> --ref-ld-chr <dir> --w-ld-chr <dir>`
 
 mtCOJO performs conditional analysis across multiple traits using GWAS summary
 data, adjusting for the genetic correlation between traits.  The typed command
@@ -2383,7 +2383,7 @@ EXAMPLE:
 
 
 def _help_fastgwa():
-    return """GCTA fastGWA Analysis (`gcta64 fastgwa`)
+    return """GCTA fastGWA Analysis (`gcta fastgwa`)
 
 fastGWA is an efficient mixed-model association method that uses a sparse GRM.
 
@@ -2432,7 +2432,7 @@ EXAMPLES:
 
 
 def _help_fastbat():
-    return """GCTA fastBAT Gene-based / Set-based Test (`gcta64 fastbat`)
+    return """GCTA fastBAT Gene-based / Set-based Test (`gcta fastbat`)
 
 fastBAT performs gene-based or set-based association tests by combining
 SNP-level p-values, accounting for LD structure.
@@ -2479,7 +2479,7 @@ EXAMPLE:
 
 
 def _help_simulation():
-    return """GCTA Phenotype Simulation (`gcta64 simu`)
+    return """GCTA Phenotype Simulation (`gcta simu`)
 
 GCTA simulates phenotypes based on real genotype data, useful for power
 analysis and method evaluation.  The causal-loci file is required.
@@ -2511,7 +2511,7 @@ EXAMPLES:
 
 
 def _help_ld():
-    return """GCTA LD Analysis (`gcta64 ld <action>`)
+    return """GCTA LD Analysis (`gcta ld <action>`)
 
 ACTIONS:
   ld prune <rsq>               Prune SNPs by pairwise LD r2
@@ -2545,7 +2545,7 @@ EXAMPLES:
 
 
 def _help_fst():
-    return """GCTA Fst (Fixation Index) Analysis (`gcta64 fst`)
+    return """GCTA Fst (Fixation Index) Analysis (`gcta fst`)
 
 Fst measures population differentiation.  GCTA computes pairwise Fst between
 subpopulations.
@@ -2575,7 +2575,7 @@ EXAMPLE:
 
 
 def _help_expression():
-    return """GCTA Expression Data Analysis (`gcta64 erm` / `gcta64 ecojo`)
+    return """GCTA Expression Data Analysis (`gcta erm` / `gcta ecojo`)
 
 ERM (EXPRESSION RELATIONSHIP MATRIX):
   erm --efile <file> --out <prefix> [--algorithm <1|2|3>]
@@ -2599,7 +2599,7 @@ EXAMPLE:
 
 
 def _help_acat():
-    return """GCTA ACAT (Aggregated Cauchy Association Test) (`gcta64 acat`)
+    return """GCTA ACAT (Aggregated Cauchy Association Test) (`gcta acat`)
 
 ACAT combines p-values from multiple SNPs within a gene using a Cauchy
 combination method, providing a gene-level association test.  ACAT takes no

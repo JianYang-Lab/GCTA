@@ -9,7 +9,7 @@ if(EXISTS "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
     )
 endif()
 
-# List all targets: the root directory scope only sees gcta64 and the
+# List all targets: the root directory scope only sees gcta and the
 # top-level additions, so walk the subdirectories recursively to include the
 # module targets defined under src/.
 get_property(imported_targets DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PROPERTY IMPORTED_TARGETS)

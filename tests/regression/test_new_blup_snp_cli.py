@@ -3,7 +3,7 @@
 """Differential tests for the typed `blup-snp` command.
 
 Every artifacts scenario runs the legacy raw-flag invocation
-(`--blup-snp <indi-blup-file>`) and the `gcta64 blup-snp ...` invocation
+(`--blup-snp <indi-blup-file>`) and the `gcta blup-snp ...` invocation
 of the same analysis and compares the `.snp.blp` artifact byte for byte, for
 PLINK, MACH, gzip MACH and BEAGLE inputs plus the shared filters and the
 dosage imputation-rsq cutoff, at representative 1 and 4 thread settings.

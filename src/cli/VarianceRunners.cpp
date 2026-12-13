@@ -88,7 +88,7 @@ void run_bivariate_reml_command(const cli::RemlCommand& command) {
 int cli::run_next_reml(int argc, char* argv[]) {
     if (argc < 2 || std::string(argv[1]) != "reml") {
         LOGGER.m(0, "Error: reml requires a command: "
-                    "gcta64 reml univariate [options] | gcta64 reml bivariate "
+                    "gcta reml univariate [options] | gcta reml bivariate "
                     "[trait1 trait2] [options]");
         return 2;
     }
@@ -171,7 +171,7 @@ void run_reml_command(const cli::RemlCommand& command) {
 int cli::run_next_he(int argc, char* argv[]) {
     if (argc < 2 || std::string(argv[1]) != "he") {
         LOGGER.m(0, "Error: he requires a command: "
-                    "gcta64 he univariate [options] | gcta64 he bivariate "
+                    "gcta he univariate [options] | gcta he bivariate "
                     "[trait1 trait2] [options]");
         return 2;
     }
@@ -213,7 +213,7 @@ void run_he_command(const cli::HeCommand& command) {
 
 int cli::run_next_blup_snp(int argc, char* argv[]) {
     if (argc < 2 || std::string(argv[1]) != "blup-snp") {
-        LOGGER.m(0, "Error: blup-snp requires gcta64 blup-snp <indi-blup-file> [options]");
+        LOGGER.m(0, "Error: blup-snp requires gcta blup-snp <indi-blup-file> [options]");
         return 2;
     }
     const cli::BlupSnpParseResult parsed = cli::parse_blup_snp_command(argc - 1, argv + 1);

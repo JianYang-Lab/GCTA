@@ -181,7 +181,7 @@ struct FastGwaParseResult {
 };
 
 // Parses `fastgwa <action> ...` (argv[0] is the command word, as in
-// parse_fastgwa_command(argc - 1, argv + 1) for `gcta64 fastgwa ...`).
+// parse_fastgwa_command(argc - 1, argv + 1) for `gcta fastgwa ...`).
 // Pure parsing: it never touches the logger, the thread state or the data
 // files.
 FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]);

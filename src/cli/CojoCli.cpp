@@ -48,7 +48,7 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
     CojoParseResult result;
     CojoCommand& command = result.command_;
 
-    CLI::App app{"COJO conditional and joint analysis", "gcta64 cojo"};
+    CLI::App app{"COJO conditional and joint analysis", "gcta cojo"};
     app.require_subcommand(1);
 
     auto* select = app.add_subcommand("select", "Stepwise, forward or backward COJO model selection");

@@ -15,7 +15,7 @@ project(GCTA2 LANGUAGES C CXX)
 
 # Keep the root as a thin composition layer: options, dependencies, platform,
 # module policy, the source tree, tests, reporting and install. Module
-# targets are defined in src/**/CMakeLists.txt; this file composes gcta64
+# targets are defined in src/**/CMakeLists.txt; this file composes gcta
 # from the application graph plus the selected backend.
 include(cmake/GCTAOptions.cmake)
 include(cmake/GCTADependencies.cmake)
@@ -25,10 +25,10 @@ include(cmake/GCTAModule.cmake)
 add_subdirectory(third_party)
 add_subdirectory(src)
 
-add_executable(gcta64 src/main.cpp)
-gcta_enable_project_warnings(gcta64)
+add_executable(gcta src/main.cpp)
+gcta_enable_project_warnings(gcta)
 
-target_include_directories(gcta64 PRIVATE ${COMMON_INCLUDES})
+target_include_directories(gcta PRIVATE ${COMMON_INCLUDES})
 
 # The application root plus the selected backend: gcta_cli carries the whole
 # CLI/workflow/analysis graph transitively and, as its last project
@@ -37,18 +37,18 @@ target_include_directories(gcta64 PRIVATE ${COMMON_INCLUDES})
 # GEMM/SYRK symbols resolve while the operator layer stays the only linalg
 # interface the analysis modules see. gcta_infra serves main.cpp directly.
 # No blanket all-source library list.
-target_link_libraries(gcta64
+target_link_libraries(gcta
     gcta_cli gcta_infra
     Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS})
 
-# The math backend of the combination table travels with gcta64 on every OS.
-target_link_libraries(gcta64 gcta::math_abi)
+# The math backend of the combination table travels with gcta on every OS.
+target_link_libraries(gcta gcta::math_abi)
 
 # Post-target include composition over every project module, mirroring the
-# former per-source loop: the CPM include directories apply to gcta64 and all
+# former per-source loop: the CPM include directories apply to gcta and all
 # module targets.
 get_property(GCTA_TARGETS GLOBAL PROPERTY GCTA_MODULE_TARGETS)
-list(APPEND GCTA_TARGETS gcta64)
+list(APPEND GCTA_TARGETS gcta)
 
 targets_includes(GCTA_TARGETS ${zstd_SOURCE_DIR}/lib)
 targets_includes(GCTA_TARGETS ${zlib_SOURCE_DIR})

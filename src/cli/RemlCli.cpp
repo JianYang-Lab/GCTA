@@ -17,7 +17,7 @@ RemlParseResult parse_reml_command(int argc, char* argv[]) {
     RemlParseResult result;
     RemlCommand& command = result.command_;
 
-    CLI::App app{"REML variance-component estimation", "gcta64 reml"};
+    CLI::App app{"REML variance-component estimation", "gcta reml"};
     app.require_subcommand(1);
 
     auto* univariate = app.add_subcommand(

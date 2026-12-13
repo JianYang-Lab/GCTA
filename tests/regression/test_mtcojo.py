@@ -2,7 +2,7 @@
 
 """mtCOJO regression on the typed `mtcojo` command.
 
-`gcta64 mtcojo <trait-list>` carries the external and internal bxy, beta
+`gcta mtcojo <trait-list>` carries the external and internal bxy, beta
 HEIDI, clumping, QC and compressed-LD-score surface; the conditional tables,
 intercept/genetic-correlation matrices and bad-SNP side effects keep their
 independent formulas. Missing LD directories and missing bxy files fail the

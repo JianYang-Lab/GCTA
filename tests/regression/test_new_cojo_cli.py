@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the typed `gcta64 cojo` command tree.
+"""Differential tests for the typed `gcta cojo` command tree.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 cojo ...` invocation of the same analysis and compares the
+`gcta cojo ...` invocation of the same analysis and compares the
 primary artifacts byte for byte. Logs and console output are not compared:
 the new entry point does not reproduce the legacy banner or footer. The
 errors scenario pins the parse contract: help exits 0, usage errors exit 2
@@ -30,7 +30,7 @@ JOINT_ARTIFACTS = (".jma.cojo", ".ldr.cojo")
 
 
 def run_next(gcta, work_dir, name, arguments, threads=1, timeout=120):
-    """Runs a typed `gcta64 <family> ...` invocation and returns the exit code."""
+    """Runs a typed `gcta <family> ...` invocation and returns the exit code."""
     work_dir = Path(work_dir).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
     environment = os.environ.copy()

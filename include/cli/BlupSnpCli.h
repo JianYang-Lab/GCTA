@@ -35,7 +35,7 @@ struct BlupSnpParseResult {
 };
 
 // Parses `blup-snp <indi-blup-file> ...` (argv[0] is the command word, as in
-// parse_blup_snp_command(argc - 1, argv + 1) for `gcta64 blup-snp ...`).
+// parse_blup_snp_command(argc - 1, argv + 1) for `gcta blup-snp ...`).
 // Pure parsing: it never touches the logger, the thread state or the data
 // files.
 BlupSnpParseResult parse_blup_snp_command(int argc, char* argv[]);

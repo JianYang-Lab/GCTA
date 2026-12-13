@@ -5,7 +5,7 @@
 The typed command tree is the only in-tree entry. Every differential row runs
 its legacy raw spelling on the pinned legacy reference binary (configured via
 --reference or GCTA_LEGACY_REFERENCE) and the typed command on the current
-gcta64; without a reference the old side is skipped with an explicit notice
+gcta; without a reference the old side is skipped with an explicit notice
 and only the typed side runs. Build rows compare the legacy construction
 workflow, input-operation rows the matching legacy workflow or v2 module, and
 the v2 scenarios the raw v2 trigger spellings. Every primary artifact is
@@ -547,7 +547,7 @@ def check_v2_artifacts(gcta, work, reference=None):
     `--make-grm-d` and `--make-grm-xchr` dense triggers, `--make-grm` with
     `--sparse-cutoff`, `--make-bK-sparse`, the two-value `--make-bK`), the new
     side is `next grm build --part/--sparse-cutoff` and
-    `gcta64 grm prune-big-k --sparse/--set-value`. Both sides run the same v2
+    `gcta grm prune-big-k --sparse/--set-value`. Both sides run the same v2
     module, so every primary artifact is byte-identical, including the
     partition suffix the new parser appends to the output prefix before the
     log opens; the bare-trigger rows compare each side's own real suffix

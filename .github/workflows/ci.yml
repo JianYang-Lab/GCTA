@@ -285,6 +285,6 @@ jobs:
         if: matrix.image == 'macos-15'
         uses: actions/upload-artifact@v4
         with:
-          name: gcta64-macos-arm64
-          path: build/gcta64-macos-arm64.tar.gz
+          name: gcta-macos-arm64
+          path: build/gcta-macos-arm64.tar.gz
           if-no-files-found: error

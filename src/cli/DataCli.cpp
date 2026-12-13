@@ -179,7 +179,7 @@ DataParseResult parse_data_command(int argc, char* argv[]) {
     DataParseResult result;
     DataCommand& command = result.command_;
 
-    CLI::App app{"Genotype conversion, frequency and raw-data tools", "gcta64 data"};
+    CLI::App app{"Genotype conversion, frequency and raw-data tools", "gcta data"};
     app.require_subcommand(1);
 
     DosageOptionValues dosage_values;

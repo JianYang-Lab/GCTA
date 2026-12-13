@@ -3,7 +3,7 @@
 """Differential tests for the typed `mlma` command tree.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 mlma <action> ...` invocation of the same analysis, comparing
+`gcta mlma <action> ...` invocation of the same analysis, comparing
 the association artifact byte for byte (.mlma, or .loco.mlma for the loco
 action). Logs and console output are not compared: the new entry point does
 not reproduce the legacy banner or option echo. The errors scenario pins the

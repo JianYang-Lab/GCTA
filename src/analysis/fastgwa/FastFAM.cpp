@@ -3001,7 +3001,7 @@ void FastFAM::process_main(const Options& options) {
         return;
     }
     if (ffam.options_.find("model_only") != ffam.options_.end()) {
-        LOGGER.i(0, "Use \"gcta64 fastgwa load-model " + ffam.options_["out"] + "\" to load the model file for further analysis.");
+        LOGGER.i(0, "Use \"gcta fastgwa load-model " + ffam.options_["out"] + "\" to load the model file for further analysis.");
         LOGGER << "Note: the sample IDs (FID IID) in the model file must also present in the genotype file for further association step." << std::endl;
         return;
     }

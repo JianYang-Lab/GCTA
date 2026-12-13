@@ -16,7 +16,7 @@ HeParseResult parse_he_command(int argc, char* argv[]) {
     HeParseResult result;
     HeCommand& command = result.command_;
 
-    CLI::App app{"HE regression estimation of the variance explained", "gcta64 he"};
+    CLI::App app{"HE regression estimation of the variance explained", "gcta he"};
     app.require_subcommand(1);
 
     // The HE regressions read binary GRM streams only: no --input-format, no

@@ -1,9 +1,9 @@
-# Bash completion for the typed gcta64 command line.
-# Source this file, or install it as /etc/bash_completion.d/gcta64.
+# Bash completion for the typed gcta command line.
+# Source this file, or install it as /etc/bash_completion.d/gcta.
 
-_gcta64_commands="acat blup-snp cojo data ecojo erm fastbat fastgwa fst grm gsmr gwas-adj-pc hapmap-distance he ibc ld mbat mlma mtcojo paa pc reml simu"
+_gcta_commands="acat blup-snp cojo data ecojo erm fastbat fastgwa fst grm gsmr gwas-adj-pc hapmap-distance he ibc ld mbat mlma mtcojo paa pc reml simu"
 
-_gcta64_subcommands() {
+_gcta_subcommands() {
     case "$1" in
         cojo) echo "select joint cond sblup" ;;
         data) echo "make-bed freq freq-v1 freq-x recode recode-transposed sum-geno-x raw-illumina test-covar" ;;
@@ -22,7 +22,7 @@ _gcta64_subcommands() {
     esac
 }
 
-_gcta64_options() {
+_gcta_options() {
     local command="$1"
     local action="$2"
     local common="--help --config --out --threads --verbose --bfile --mbfile --keep --remove --extract --exclude --chr --autosome --autosome-num --maf --max-maf --update-ref-allele --update-freq"
@@ -72,7 +72,7 @@ _gcta64_options() {
     esac
 }
 
-_gcta64() {
+_gcta() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
     local prev="${COMP_WORDS[COMP_CWORD - 1]}"
 
@@ -89,18 +89,18 @@ _gcta64() {
         if [[ ${COMP_CWORD} -gt 2 && "${COMP_WORDS[2]}" != -* ]]; then
             action="${COMP_WORDS[2]}"
         fi
-        COMPREPLY=( $(compgen -W "$(_gcta64_options "$command" "$action")" -- "$cur") )
+        COMPREPLY=( $(compgen -W "$(_gcta_options "$command" "$action")" -- "$cur") )
         return
     fi
 
     if [[ ${COMP_CWORD} -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "$_gcta64_commands --help --version" -- "$cur") )
+        COMPREPLY=( $(compgen -W "$_gcta_commands --help --version" -- "$cur") )
         return
     fi
 
     if [[ ${COMP_CWORD} -eq 2 ]]; then
         local subcommands
-        subcommands="$(_gcta64_subcommands "${COMP_WORDS[1]}")"
+        subcommands="$(_gcta_subcommands "${COMP_WORDS[1]}")"
         COMPREPLY=( $(compgen -W "$subcommands --help" -- "$cur") )
         return
     fi
@@ -113,4 +113,4 @@ _gcta64() {
     COMPREPLY=( $(compgen -W "--help --config" -- "$cur") )
 }
 
-complete -F _gcta64 gcta64
+complete -F _gcta gcta

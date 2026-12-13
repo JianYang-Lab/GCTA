@@ -12,11 +12,11 @@ namespace cli {
 void print_version_banner();
 
 // Grouped top-level command list of the typed entry, printed by
-// `gcta64 --help`/`-h` after the version banner and before any log file is
+// `gcta --help`/`-h` after the version banner and before any log file is
 // opened.
 void print_root_help();
 
-// Script-friendly version line, printed by `gcta64 --version`/`-V` without
+// Script-friendly version line, printed by `gcta --version`/`-V` without
 // the version banner and before any log file is opened.
 void print_version();
 

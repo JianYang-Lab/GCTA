@@ -59,7 +59,7 @@ struct MlmaParseResult {
 };
 
 // Parses `mlma <action> ...` (argv[0] is the command word, as in
-// parse_mlma_command(argc - 1, argv + 1) for `gcta64 mlma ...`). Pure
+// parse_mlma_command(argc - 1, argv + 1) for `gcta mlma ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 MlmaParseResult parse_mlma_command(int argc, char* argv[]);
 

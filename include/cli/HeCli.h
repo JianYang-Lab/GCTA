@@ -47,7 +47,7 @@ struct HeParseResult {
 };
 
 // Parses `he <action> ...` (argv[0] is the command word, as in
-// parse_he_command(argc - 1, argv + 1) for `gcta64 he ...`). Pure
+// parse_he_command(argc - 1, argv + 1) for `gcta he ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 HeParseResult parse_he_command(int argc, char* argv[]);
 

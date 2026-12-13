@@ -30,7 +30,7 @@ EqtlParseResult parse_eqtl_command(int argc, char* argv[]) {
     }
 
     CLI::App app{is_erm ? "Expression relationship matrix construction" : "Expression conditional and joint analysis",
-                 is_erm ? "gcta64 erm" : "gcta64 ecojo"};
+                 is_erm ? "gcta erm" : "gcta ecojo"};
     std::string format = "binary";
     CLI::App* select = nullptr;
     CLI::App* blup = nullptr;

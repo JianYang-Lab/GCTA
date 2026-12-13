@@ -112,7 +112,7 @@ MrParseResult parse_mr_command(int argc, char* argv[]) {
     const bool is_gsmr = command.action_ == MrAction::Gsmr;
     CLI::App app{is_gsmr ? "Generalized summary-data-based Mendelian randomization"
                          : "Multi-trait conditional and joint analysis of GWAS summary data",
-                 is_gsmr ? "gcta64 gsmr" : "gcta64 mtcojo"};
+                 is_gsmr ? "gcta gsmr" : "gcta mtcojo"};
     add_out_option(app, command.runtime_);
     add_genotype_input_options(app, command.input_);
     if (is_gsmr) {

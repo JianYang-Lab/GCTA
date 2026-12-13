@@ -149,7 +149,7 @@ std::string typo_suggestion(const std::string& command) {
         }
     }
     if (best_command == nullptr || best_distance > 2 || best_distance >= command.size()) return "";
-    return "\nDid you mean 'gcta64 " + std::string(best_command) + "'?";
+    return "\nDid you mean 'gcta " + std::string(best_command) + "'?";
 }
 
 // One hint for the first retired command spelling, plus the flag-only
@@ -166,8 +166,8 @@ std::string retired_flag_hint(const std::vector<std::string>& tokens) {
             }
             if (hint.empty()) {
                 const std::string replacement(mapping.replacement_);
-                hint = "\nHint: raw flag '" + token + "' was retired; use 'gcta64 " + replacement +
-                       "' (see 'gcta64 " + replacement + " --help').";
+                hint = "\nHint: raw flag '" + token + "' was retired; use 'gcta " + replacement +
+                       "' (see 'gcta " + replacement + " --help').";
             }
         }
     }
@@ -190,7 +190,7 @@ void print_version_banner() {
 }
 
 void print_root_help() {
-    std::cout << "Usage: gcta64 <command> [options]\n"
+    std::cout << "Usage: gcta <command> [options]\n"
                  "\n"
                  "Genotype data and relationship matrices:\n"
                  "  grm build|convert|write|merge|align|prune-big-k|pca [pcs]|cutoff|singleton <cutoff>|unify|subtract [options]\n"
@@ -239,7 +239,7 @@ void print_root_help() {
 }
 
 void print_version() {
-    std::cout << "gcta64 " << GCTA_VERSION << "\n";
+    std::cout << "gcta " << GCTA_VERSION << "\n";
 }
 
 std::string unknown_command_hint(const std::string& command, int argc, char* argv[]) {
@@ -253,13 +253,13 @@ std::string unknown_command_hint(const std::string& command, int argc, char* arg
 
 int run_next(int argc, char* argv[]) {
     if (argc < 2) {
-        LOGGER.m(0, "Error: gcta64 requires a command; run gcta64 --help for the top-level commands");
+        LOGGER.m(0, "Error: gcta requires a command; run gcta --help for the top-level commands");
         return 2;
     }
     const std::string command = argv[1];
     if (command == "--config" || command.rfind("--config=", 0) == 0) {
         LOGGER.m(0, "Error: --config requires a command and action; for example "
-                    "'gcta64 grm build --config cfg.toml'");
+                    "'gcta grm build --config cfg.toml'");
         return 2;
     }
     if (command == "cojo") return run_next_cojo(argc, argv);
@@ -281,7 +281,7 @@ int run_next(int argc, char* argv[]) {
     if (command == "gsmr" || command == "mtcojo") return run_next_mr(argc, argv);
     if (command == "erm" || command == "ecojo") return run_next_eqtl(argc, argv);
     LOGGER.m(0, "Error: unknown command '" + command +
-                    "'; run gcta64 --help for the top-level commands" +
+                    "'; run gcta --help for the top-level commands" +
                     unknown_command_hint(command, argc, argv));
     return 2;
 }

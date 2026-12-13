@@ -3,7 +3,7 @@
 """Smoke and argv regression tests for the GCTA MCP server.
 
 The MCP server at `.opencode/gcta-mcp/server.py` drives the typed GCTA CLI
-(``gcta64 <command> [options]``).  The retired raw-flag CLI is gone, so this
+(``gcta <command> [options]``).  The retired raw-flag CLI is gone, so this
 test has two jobs:
 
 1. Capture the argv of every analysis tool and check it against the typed
@@ -1461,7 +1461,7 @@ def test_argv_construction(server):
     empty = json.loads(server.gcta_run("   "))
     assert "error" in empty
 
-    # gcta_check must exercise `gcta64 --help` rather than only stat the file.
+    # gcta_check must exercise `gcta --help` rather than only stat the file.
     server.GCTA_BINARY_PATH = sys.executable
     server._executor.binary_path = sys.executable
     check = json.loads(server.gcta_check())
@@ -1554,7 +1554,7 @@ def test_smoke(server, gcta, data, work):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--gcta", required=True, help="gcta64 binary under test")
+    parser.add_argument("--gcta", required=True, help="gcta binary under test")
     parser.add_argument("--data", required=True, help="tests/data directory")
     parser.add_argument("--work", required=True, help="scratch working directory")
     parser.add_argument("--scenario", default="smoke", help="scenario name (only 'smoke' is used)")

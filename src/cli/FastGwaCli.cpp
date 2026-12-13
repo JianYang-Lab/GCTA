@@ -88,7 +88,7 @@ FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]) {
     // explicit spellings are value-checked below.
     command.input_.max_maf_ = 0.5;
 
-    CLI::App app{"fastGWA genome-wide association analyses", "gcta64 fastgwa"};
+    CLI::App app{"fastGWA genome-wide association analyses", "gcta fastgwa"};
     app.require_subcommand(1);
 
     auto* lr = app.add_subcommand("lr", "fastGWA linear regression association analysis");

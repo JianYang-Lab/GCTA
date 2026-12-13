@@ -2,7 +2,7 @@
 
 """Genotype decoding regression against the typed data actions.
 
-The v2 streaming writers are reached only through `gcta64 data freq` and
+The v2 streaming writers are reached only through `gcta data freq` and
 `data recode-transposed`; the frequency and transposed-recode products are
 checked against independent per-marker formulas, at 1 and 4 threads.
 """

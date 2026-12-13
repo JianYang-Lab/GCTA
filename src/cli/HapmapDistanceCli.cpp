@@ -12,7 +12,7 @@ HapmapDistanceParseResult parse_hapmap_distance_command(int argc, char* argv[]) 
     HapmapDistanceParseResult result;
     HapmapDistanceCommand& command = result.command_;
 
-    CLI::App app{"Create genetic distances from HapMap genetic maps", "gcta64 hapmap-distance"};
+    CLI::App app{"Create genetic distances from HapMap genetic maps", "gcta hapmap-distance"};
     app.add_option("map-prefix", command.map_prefix_, "HapMap genetic map filename prefix")->required();
     app.add_option("--bfile", command.input_.bfile_, "PLINK binary fileset prefix")->required();
     add_out_option(app, command.runtime_);

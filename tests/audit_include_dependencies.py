@@ -4,7 +4,7 @@
 Source paths map to the architecture-owned module targets by directory,
 family, workflow membership, the six legacy per-source targets and the
 linalg layer -- not by basename. The declared link graph is read from every
-project-owned CMake file, including the real gcta64 composition, so
+project-owned CMake file, including the real gcta composition, so
 main.cpp is checked like any other translation unit.
 
 Calls into the inline wrappers of the math backend are held to the same
@@ -126,7 +126,7 @@ LINALG_OPERATORS = {
 
 def module_for_source(relative):
     if relative == "src/main.cpp":
-        return "gcta64"
+        return "gcta"
     if relative in LEGACY_SOURCES:
         return LEGACY_SOURCES[relative]
     if relative in WORKFLOW_SOURCES:
@@ -201,7 +201,7 @@ def source_targets(source):
 def header_owners(source, targets):
     modules_by_stem = defaultdict(set)
     for path, module in targets.items():
-        if module != "gcta64":
+        if module != "gcta":
             modules_by_stem[path.stem].add(module)
 
     owners = {}

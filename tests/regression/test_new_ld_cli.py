@@ -3,7 +3,7 @@
 """Differential tests for the typed `ld` command tree.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 ld ...` invocation of the same analysis and compares the
+`gcta ld ...` invocation of the same analysis and compares the
 primary artifacts byte for byte. A numeric `.ld` table that differs after the
 exact compare falls back to a whole-table numeric compare at written precision;
 binary artifacts keep the exact requirement. Logs and console output are not

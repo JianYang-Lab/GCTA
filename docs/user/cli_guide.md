@@ -1,6 +1,6 @@
 # CLI guide
 
-This is the user-facing entry point for the `gcta64` command line. Analyses are
+This is the user-facing entry point for the `gcta` command line. Analyses are
 selected by a command (and usually a subcommand), not by a raw `--flag`
 trigger. The pinned legacy reference binary is kept only for verification; the
 [CLI family specifications](../adr/0003-typed-cli-family-specifications.md)
@@ -10,11 +10,11 @@ errors.
 ## Invocation
 
 ```text
-gcta64 <command> [subcommand] [positionals] [options]
-gcta64 --help
-gcta64 <command> --help
-gcta64 <command> <subcommand> --help
-gcta64 <command> [subcommand] <positionals> --config <file>
+gcta <command> [subcommand] [positionals] [options]
+gcta --help
+gcta <command> --help
+gcta <command> <subcommand> --help
+gcta <command> [subcommand] <positionals> --config <file>
 ```
 
 - Command words and option names are lower-kebab-case (`load-model`,
@@ -47,9 +47,9 @@ threads = 4
 ```
 
 ```sh
-gcta64 reml univariate --config reml.toml
-gcta64 reml --config reml.toml univariate   # option before the action
-gcta64 reml univariate --config reml.toml --threads 8  # CLI wins
+gcta reml univariate --config reml.toml
+gcta reml --config reml.toml univariate   # option before the action
+gcta reml univariate --config reml.toml --threads 8  # CLI wins
 ```
 
 The option may appear before or after the action. Keys without a section apply
@@ -61,17 +61,17 @@ leading `--`; flags take `true`/`false`.
 Bash and Zsh completion definitions live in `scripts/completions/`:
 
 ```sh
-source scripts/completions/gcta64.bash
+source scripts/completions/gcta.bash
 ```
 
 ```zsh
 autoload -Uz compinit && compinit
-source scripts/completions/gcta64.zsh
+source scripts/completions/gcta.zsh
 ```
 
 ## Command tree
 
-`gcta64 <command> --help` and `gcta64 <command> <subcommand> --help` list the
+`gcta <command> --help` and `gcta <command> <subcommand> --help` list the
 options of one action.
 
 | Family | Commands | What they do |
@@ -184,19 +184,19 @@ retired spelling and the current binary accepts the replacement.
 
 ```sh
 # GRM from PLINK genotypes, then univariate REML
-gcta64 grm build --bfile data/geno --out out/grm --threads 4
-gcta64 reml univariate --grm out/grm --pheno data/pheno.txt --out out/reml --threads 4
+gcta grm build --bfile data/geno --out out/grm --threads 4
+gcta reml univariate --grm out/grm --pheno data/pheno.txt --out out/reml --threads 4
 
 # fastGWA MLM with a precomputed sparse GRM
-gcta64 fastgwa mlm --bfile data/geno --grm-sparse out/sparse \
+gcta fastgwa mlm --bfile data/geno --grm-sparse out/sparse \
     --pheno data/pheno.txt --mpheno 1 --out out/fastgwa --threads 4
 
 # COJO model selection
-gcta64 cojo select --bfile data/geno --summary-file data/summary.ma --out out/cojo
+gcta cojo select --bfile data/geno --summary-file data/summary.ma --out out/cojo
 
 # BGEN to PLINK
-gcta64 data make-bed --bgen data/chr1.bgen --sample data/chr1.sample --out out/chr1
+gcta data make-bed --bgen data/chr1.bgen --sample data/chr1.sample --out out/chr1
 
 # ACAT over gene and SNP lists; --out/--out-file is the exact output file
-gcta64 acat --gene-list data/genes.txt --snp-list data/snps.txt --out out/acat.csv
+gcta acat --gene-list data/genes.txt --snp-list data/snps.txt --out out/acat.csv
 ```

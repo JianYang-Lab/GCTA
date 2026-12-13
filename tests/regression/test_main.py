@@ -68,7 +68,7 @@ def check_root_help(gcta, work):
         directory = work / name
         result = invoke(gcta, directory, name, [flag])
         assert result.returncode == 0, f"{flag}: expected exit 0, got {result.returncode}:\n{result.stdout}"
-        assert "Usage: gcta64 <command> [options]" in result.stdout, result.stdout
+        assert "Usage: gcta <command> [options]" in result.stdout, result.stdout
         assert "cojo select|joint" in result.stdout, result.stdout
         assert "reml univariate" in result.stdout, result.stdout
         assert "erm --efile <expression-file>" in result.stdout, result.stdout
@@ -92,7 +92,7 @@ def check_version(gcta, work):
         assert result.returncode == 0, f"{flag}: expected exit 0, got {result.returncode}:\n{result.stdout}"
         lines = result.stdout.splitlines()
         assert len(lines) == 1, f"{flag}: expected exactly one line:\n{result.stdout}"
-        assert lines[0].startswith("gcta64 ") and len(lines[0].split()) == 2, (
+        assert lines[0].startswith("gcta ") and len(lines[0].split()) == 2, (
             f"{flag}: unexpected version line: {lines[0]}"
         )
         assert "Genome-wide Complex Trait Analysis" not in result.stdout, f"{flag} printed the banner"
@@ -106,8 +106,8 @@ def check_legacy_hints(gcta, work, toy):
     result = invoke(gcta, directory, "legacy_flag_hint", ["--bfile", toy, "--make-grm"])
     assert result.returncode == 2, f"legacy flag hint exited with {result.returncode}:\n{result.stdout}"
     assert "Error: unknown command '--bfile'" in result.stdout, result.stdout
-    assert "Hint: raw flag '--make-grm' was retired; use 'gcta64 grm build'" in result.stdout, result.stdout
-    assert "(see 'gcta64 grm build --help')." in result.stdout, result.stdout
+    assert "Hint: raw flag '--make-grm' was retired; use 'gcta grm build'" in result.stdout, result.stdout
+    assert "(see 'gcta grm build --help')." in result.stdout, result.stdout
     logs = list(directory.glob("*.log"))
     assert not logs, f"legacy flag hint created log files: {logs}"
 
@@ -122,7 +122,7 @@ def check_legacy_hints(gcta, work, toy):
     result = invoke(gcta, directory, "typo_hint", ["fastgaw", "lr", "--bfile", toy])
     assert result.returncode == 2, f"typo hint exited with {result.returncode}:\n{result.stdout}"
     assert "Error: unknown command 'fastgaw'" in result.stdout, result.stdout
-    assert "Did you mean 'gcta64 fastgwa'?" in result.stdout, result.stdout
+    assert "Did you mean 'gcta fastgwa'?" in result.stdout, result.stdout
     logs = list(directory.glob("*.log"))
     assert not logs, f"typo hint created log files: {logs}"
 
@@ -201,7 +201,7 @@ def main():
         work,
         "no_arguments",
         [],
-        "Error: gcta64 requires a command; run gcta64 --help for the top-level commands",
+        "Error: gcta requires a command; run gcta --help for the top-level commands",
     )
     expect_usage_error(args.gcta, work, "unknown_command", ["not-an-option"], "Error: unknown command 'not-an-option'")
     expect_usage_error(args.gcta, work, "retired_next", ["next"], "Error: unknown command 'next'")

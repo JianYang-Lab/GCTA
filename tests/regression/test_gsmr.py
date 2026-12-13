@@ -2,7 +2,7 @@
 
 """GSMR regression on the typed `gsmr` command.
 
-`gcta64 gsmr <exposure-list> <outcome-list>` carries the direction, HEIDI,
+`gcta gsmr <exposure-list> <outcome-list>` carries the direction, HEIDI,
 effect-plot and sample-overlap surface; the bxy tables, effect plots and
 pleiotropic-SNP artifacts keep their independent formulas. The absorbed
 `--gsmr-snp` alias and the invalid sample-overlap value are typed usage

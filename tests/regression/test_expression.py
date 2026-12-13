@@ -2,8 +2,8 @@
 
 """Expression (ERM) and eCOJO regression on the typed command tree.
 
-`gcta64 erm` carries the standardized/centered/individual algorithms and gz
-output; `gcta64 ecojo select|blup` carries the selection and BLUP analyses.
+`gcta erm` carries the standardized/centered/individual algorithms and gz
+output; `gcta ecojo select|blup` carries the selection and BLUP analyses.
 The ERM and eCOJO products keep their independent formulas; file-content and
 write failures keep the workflow diagnostics at runtime, while out-of-range
 algorithm values are parse-time usage rejections.

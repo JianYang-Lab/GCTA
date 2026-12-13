@@ -100,7 +100,7 @@ void run_ld_matrix_command(const cli::LdCommand& command) {
 
 int cli::run_next_grm(int argc, char* argv[]) {
     if (argc < 2 || std::string(argv[1]) != "grm") {
-        LOGGER.m(0, "Error: grm requires a command: gcta64 grm <command> [options]");
+        LOGGER.m(0, "Error: grm requires a command: gcta grm <command> [options]");
         return 2;
     }
     const cli::GrmParseResult parsed = cli::parse_grm_command(argc - 1, argv + 1);

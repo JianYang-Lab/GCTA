@@ -72,7 +72,7 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     GrmParseResult result;
     GrmCommand& command = result.command_;
 
-    CLI::App app{"GRM construction and input operations", "gcta64 grm"};
+    CLI::App app{"GRM construction and input operations", "gcta grm"};
     app.require_subcommand(1);
     std::string input_format = "binary";
     std::string output_format = "binary";

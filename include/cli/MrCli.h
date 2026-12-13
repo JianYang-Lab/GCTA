@@ -50,7 +50,7 @@ struct MrParseResult {
 
 // Parses `gsmr <exposure-list> <outcome-list> ...` or
 // `mtcojo <trait-list> ...` (argv[0] is the command word, as in
-// parse_mr_command(argc - 1, argv + 1) for `gcta64 gsmr ...`). Pure
+// parse_mr_command(argc - 1, argv + 1) for `gcta gsmr ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 MrParseResult parse_mr_command(int argc, char* argv[]);
 

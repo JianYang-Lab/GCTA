@@ -37,7 +37,7 @@ if(installed_archives)
     message(FATAL_ERROR "Static archives installed under lib:\n${installed_archives}")
 endif()
 
-set(installed_gcta "${install_root}${GCTA_INSTALL_TEST_PREFIX}/bin/gcta64")
+set(installed_gcta "${install_root}${GCTA_INSTALL_TEST_PREFIX}/bin/gcta")
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH --unset=DYLD_LIBRARY_PATH
         "${installed_gcta}"

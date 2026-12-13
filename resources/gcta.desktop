@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=gcta64
-Exec=gcta64
+Name=gcta
+Exec=gcta
 Type=Application
 Categories=Utility;
-Icon=gcta64
+Icon=gcta

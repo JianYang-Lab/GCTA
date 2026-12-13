@@ -43,9 +43,9 @@ strip build/Release/installed/usr/lib/libmkl_vml_avx2.so.2
 strip build/Release/installed/usr/lib/libmkl_vml_def.so.2
 
 "${LINUX_DEPLOY_BIN}" --appdir build/Release/installed \
-    --executable build/Release/installed/usr/bin/gcta64 \
-    --desktop-file build/Release/installed/usr/share/applications/gcta64.desktop \
-    --icon-file build/Release/installed/usr/share/icons/hicolor/256x256/apps/gcta64.png
+    --executable build/Release/installed/usr/bin/gcta \
+    --desktop-file build/Release/installed/usr/share/applications/gcta.desktop \
+    --icon-file build/Release/installed/usr/share/icons/hicolor/256x256/apps/gcta.png
 
 # appimagetool needs network access; provide it through the build environment.
 "${APP_IMAGE_TOOL_BIN}" build/Release/installed --runtime-file "${APP_IMAGE_RUNTIME_FILE}"

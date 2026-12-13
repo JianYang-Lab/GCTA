@@ -1,6 +1,6 @@
 # Typed CLI family specifications
 
-**Status: implemented.** Every command in this file is a typed `gcta64` entry; the raw `--flag` interface has been removed from the binary. The pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`, see [Differential reference binary](../development/dev.md#differential-reference-binary)) keeps the retired spellings only as the historical oracle of the differential tests. Typed runs are pinned to the reference's primary artifacts byte for byte, except for the deviations recorded in this file and in [Known issues](../development/known_issues.md); each command maps onto the options of the existing workflow or module under new names, and the typed CLI adds no scientific behavior beyond those documented deviations.
+**Status: implemented.** Every command in this file is a typed `gcta` entry; the raw `--flag` interface has been removed from the binary. The pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`, see [Differential reference binary](../development/dev.md#differential-reference-binary)) keeps the retired spellings only as the historical oracle of the differential tests. Typed runs are pinned to the reference's primary artifacts byte for byte, except for the deviations recorded in this file and in [Known issues](../development/known_issues.md); each command maps onto the options of the existing workflow or module under new names, and the typed CLI adds no scientific behavior beyond those documented deviations.
 
 The machine-readable companion is `tests/cli_capability_ledger.json`, with one entry per ledger family named in the headings (commands, option ranges and defaults, the complete legacy-flag mapping, legacy interactions and ctest anchors). `tests/audit_cli_capability_ledger.py` (`ctest -R cli.capability_ledger.audit`) audits it and requires every command spelling of a family to appear here. The user-facing command tree and legacy-flag migration table are in the [CLI guide](../user/cli_guide.md); the "Legacy mapping" lines below summarize the retired triggers and modifiers of each family, and the ledger holds the complete mapping.
 
@@ -43,10 +43,10 @@ PLINK input read through the legacy `GenotypeData` loader requires numeric `.bim
 
 ## COJO (`cojo`)
 
-    gcta64 cojo select [options]
-    gcta64 cojo joint [options]
-    gcta64 cojo cond <snp-list> [options]
-    gcta64 cojo sblup <lambda> [options]
+    gcta cojo select [options]
+    gcta cojo joint [options]
+    gcta cojo cond <snp-list> [options]
+    gcta cojo sblup <lambda> [options]
 
 Input: exactly one of `--bfile`/`--mbfile`, the shared sample, marker, region and single-SNP, frequency-update and thread options, and `--summary-file <file>` (the legacy `--cojo-file`) and `--out` on every action. The runner fills `COJOWorkflow::Options` directly, including the summary-statistics frequency check of `--diff-freq`.
 
@@ -89,15 +89,15 @@ Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Orac
 
 ## Data (`data`)
 
-    gcta64 data make-bed [options]
-    gcta64 data freq [options]
-    gcta64 data freq-v1 [options]
-    gcta64 data freq-x [options]
-    gcta64 data recode [options]
-    gcta64 data recode-transposed [options]
-    gcta64 data sum-geno-x [options]
-    gcta64 data raw-illumina <file-list> <summary> [options]
-    gcta64 data test-covar <template> [options]
+    gcta data make-bed [options]
+    gcta data freq [options]
+    gcta data freq-v1 [options]
+    gcta data freq-x [options]
+    gcta data recode [options]
+    gcta data recode-transposed [options]
+    gcta data sum-geno-x [options]
+    gcta data raw-illumina <file-list> <summary> [options]
+    gcta data test-covar <template> [options]
 
 `--out` is required. Every genotype-backed action takes exactly one source and the shared filters (`--chr` takes one value, or an inclusive range on `make-bed`, `freq`, `freq-x` and `recode-transposed`, with the upper end at most `autosome-num + 4`). The actions call the v2 `Geno` module, the shared `GenotypeData` loaders and writers, or `raw_illumina::convert` directly.
 
@@ -142,17 +142,17 @@ Tests: `cli.data_cli`, `cli.typed_data.artifacts`, `cli.typed_data.errors`, `cov
 
 ## GRM (`grm_build`, `grm_input`, `grm_v2`)
 
-    gcta64 grm build [options]
-    gcta64 grm convert --grm <prefix> --out <prefix> [options]
-    gcta64 grm write (--grm <prefix> | --mgrm <list>) --out <prefix> [options]
-    gcta64 grm merge --mgrm <list> --out <prefix> [options]
-    gcta64 grm align --mgrm <list> --out <prefix> [options]
-    gcta64 grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]
-    gcta64 grm pca [pcs] (--grm <prefix> | --mgrm <list>) --out <prefix> [options]
-    gcta64 grm cutoff --grm <prefix> --grm-cutoff <x> --out <prefix> [options]
-    gcta64 grm singleton <cutoff> --grm <prefix> --out <prefix> [options]
-    gcta64 grm unify --mgrm <list> --out <prefix> [options]
-    gcta64 grm subtract --mgrm <list> --out <prefix> [options]
+    gcta grm build [options]
+    gcta grm convert --grm <prefix> --out <prefix> [options]
+    gcta grm write (--grm <prefix> | --mgrm <list>) --out <prefix> [options]
+    gcta grm merge --mgrm <list> --out <prefix> [options]
+    gcta grm align --mgrm <list> --out <prefix> [options]
+    gcta grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]
+    gcta grm pca [pcs] (--grm <prefix> | --mgrm <list>) --out <prefix> [options]
+    gcta grm cutoff --grm <prefix> --grm-cutoff <x> --out <prefix> [options]
+    gcta grm singleton <cutoff> --grm <prefix> --out <prefix> [options]
+    gcta grm unify --mgrm <list> --out <prefix> [options]
+    gcta grm subtract --mgrm <list> --out <prefix> [options]
 
 `--out` is required and `--threads` is accepted on every action. Every action that reads GRM files takes exactly one of `--grm` or `--mgrm`; both or neither is a parse-time error. The ledger spellings of the two positional commands are `grm pca <pcs>` (the count is optional) and `grm singleton <cutoff>`.
 
@@ -243,8 +243,8 @@ Tests: `cli.grm_cli`, `cli.grm_input_cli`, `cli.typed_grm.artifacts`, `cli.typed
 
 ## REML (`reml_univariate`, `reml_bivariate`)
 
-    gcta64 reml univariate [options]
-    gcta64 reml bivariate <traits> [options]
+    gcta reml univariate [options]
+    gcta reml bivariate <traits> [options]
 
 `<traits>` is optional: no positions analyses traits 1 and 2, exactly like the bare legacy `--reml-bivar`; `reml bivariate 3 1` analyses columns 3 and 1. When given, exactly two integers `>= 1` and different are accepted; one position, equal positions or a non-positive position is a usage error.
 
@@ -306,8 +306,8 @@ Tests: `cli.reml_cli`, `cli.typed_reml.univariate`, `cli.typed_reml.bivariate`, 
 
 ## HE regression (`he`)
 
-    gcta64 he univariate [options]
-    gcta64 he bivariate <traits> [options]
+    gcta he univariate [options]
+    gcta he bivariate <traits> [options]
 
 Input: exactly one of `--grm`/`--mgrm`, read as binary GRM streams only: there is no `--input-format` and the gz spellings are rejected. Required: `--out` and `--pheno`. Also accepted: `--keep`, `--remove`, `--threads`, and `--mpheno <n>` (integer `>= 1`, default 1) on the univariate action only. The bivariate trait pair follows the REML rule and `he bivariate` rejects `--mpheno`. The runner calls `he_analysis::run_univariate` or `he_analysis::run_bivariate` with `grm_file_`/`multi_grm_`, `phenotype_file_`, `selected_trait_`/`second_trait_` (default 1 and 2), the filters and the output prefix.
 
@@ -321,8 +321,8 @@ Tests: `cli.he_cli`, `cli.typed_he.artifacts`, `cli.typed_he.errors`. Oracles: `
 
 ## MLMA (`mlma`)
 
-    gcta64 mlma model [options]
-    gcta64 mlma loco [options]
+    gcta mlma model [options]
+    gcta mlma loco [options]
 
 Input: exactly one genotype source (`--bfile`, `--mbfile` or a MACH/BEAGLE dosage pair) and required `--out` and `--pheno`. MLMA needs hard calls: a dosage source parses but fails at runtime with the explicit hard-call diagnostic (the reference crashed). The GRM input is optional, at most one of `--grm`/`--mgrm` with `--input-format`: without it the workflow constructs the GRM from the loaded PLINK genotypes, exactly like the legacy runs. Shared slices: the genotype filters (`--keep`/`--remove` are the genotype-side filters), `--mpheno` (default 1), `--qcovar` and `--covar`. The solver slice (`RemlSolverScope::Mlma`) registers the REML solver options `--algorithm`, `--maxit`, `--priors`, `--priors-var`, `--fixed-var`, `--no-constrain`, `--within-family`, `--inversion`, `--diag-adj`, `--diag-mul`, `--force-converge`, `--allow-no-converge` and `--amzvc` with the same ranges and defaults as REML.
 
@@ -348,11 +348,11 @@ Tests: `cli.mlma_cli`, `cli.typed_mlma.artifacts`, `cli.typed_mlma.errors`. Orac
 
 ## fastGWA (`fastgwa`)
 
-    gcta64 fastgwa lr [options]
-    gcta64 fastgwa mlm [options]
-    gcta64 fastgwa exact [options]
-    gcta64 fastgwa binary [options]
-    gcta64 fastgwa load-model <model-prefix> [options]
+    gcta fastgwa lr [options]
+    gcta fastgwa mlm [options]
+    gcta fastgwa exact [options]
+    gcta fastgwa binary [options]
+    gcta fastgwa load-model <model-prefix> [options]
 
 Input: exactly one source (`--bfile`, `--mbfile`, `--bgen`/`--mbgen` with `--sample`, `--pfile`, `--bpfile`, `--mpfile` or `--mbpfile`) and required `--out`. CLI11 fills a typed command mapped onto `FastFAM::Options` and the typed `Pheno`/`Marker`/`Geno`/`Covar` readers; no static v2 registration is used.
 
@@ -422,13 +422,13 @@ Tests: `cli.fastgwa_cli`, `cli.typed_fastgwa.artifacts`, `cli.typed_fastgwa.erro
 
 ## LD (`ld`)
 
-    gcta64 ld matrix [options]
-    gcta64 ld blocks <snp-list> [options]
-    gcta64 ld prune <rsq> [options]
-    gcta64 ld score [options]
-    gcta64 ld score-multi <set-list> [options]
-    gcta64 ld score-region [size] [options]
-    gcta64 ld max-rsq [options]
+    gcta ld matrix [options]
+    gcta ld blocks <snp-list> [options]
+    gcta ld prune <rsq> [options]
+    gcta ld score [options]
+    gcta ld score-multi <set-list> [options]
+    gcta ld score-region [size] [options]
+    gcta ld max-rsq [options]
 
 `--out` is required. All actions accept the shared filters; `maf_given_` and `max_maf_given_` record whether `--maf`/`--max-maf` were given, because v2 `Geno` treats an explicit `--maf 0` differently from omission. Windows are given in kb and converted to bp exactly once: the runner for the six `LDWorkflow` actions and the `LD` module for `matrix`.
 
@@ -457,12 +457,12 @@ Tests: `cli.ld_cli`, `cli.typed_ld.artifacts`, `cli.typed_ld.errors`. Oracles: `
 
 ## Population genetics and PC (`population_pc`)
 
-    gcta64 paa <ancestral-file> [options]
-    gcta64 ibc [--all] [options]
-    gcta64 fst --subpopulation-file <file> [options]
-    gcta64 pc load <pc-file> [options]
-    gcta64 pc project <project-file> <pc-count> [options]
-    gcta64 gwas-adj-pc <pc-file> <list-file> [options]
+    gcta paa <ancestral-file> [options]
+    gcta ibc [--all] [options]
+    gcta fst --subpopulation-file <file> [options]
+    gcta pc load <pc-file> [options]
+    gcta pc project <project-file> <pc-count> [options]
+    gcta gwas-adj-pc <pc-file> <list-file> [options]
 
 Input: exactly one of `--bfile`/`--mbfile` (a MACH/BEAGLE dosage pair is also accepted on `fst`; `paa` and `ibc` stay PLINK-only), the shared filters and `--threads`, and required `--out`. The commands call `PopulationWorkflow`, `PCProjectWorkflow` or `PCAdjustWorkflow` directly.
 
@@ -484,12 +484,12 @@ Tests: `cli.population_cli`, `cli.typed_population_pc.artifacts`, `cli.typed_pop
 
 ## fastBAT, mBAT and ACAT (`bat`, `acat`)
 
-    gcta64 fastbat gene <ma> <gene-list> [options]
-    gcta64 fastbat set <ma> <set-list> [options]
-    gcta64 fastbat segment <ma> [size] [options]
-    gcta64 mbat gene <ma> <gene-list> [options]
-    gcta64 mbat set <ma> <set-list> [options]
-    gcta64 acat --gene-list <file> --snp-list <file> --out <filename> [options]
+    gcta fastbat gene <ma> <gene-list> [options]
+    gcta fastbat set <ma> <set-list> [options]
+    gcta fastbat segment <ma> [size] [options]
+    gcta mbat gene <ma> <gene-list> [options]
+    gcta mbat set <ma> <set-list> [options]
+    gcta acat --gene-list <file> --snp-list <file> --out <filename> [options]
 
 fastBAT and mBAT: required `--out`, exactly one of `--bfile`/`--mbfile`, and the shared sample, marker, frequency-update and thread options. `<ma>`, `<gene-list>` and `<set-list>` are existing files. The typed runner sets `SBATWorkflow`/`MBATWorkflow` options directly, including the summary-statistics frequency check of `--diff-freq`, and never passes through COJO fields.
 
@@ -526,8 +526,8 @@ Tests: `cli.bat_cli`, `cli.typed_bat.artifacts`, `cli.typed_bat.errors`. Oracles
 
 ## GSMR and mtCOJO (`mr`)
 
-    gcta64 gsmr <exposure-list> <outcome-list> [options]
-    gcta64 mtcojo <trait-list> [options]
+    gcta gsmr <exposure-list> <outcome-list> [options]
+    gcta mtcojo <trait-list> [options]
 
 Input: exactly one of `--bfile`/`--mbfile` (the PLINK fileset is the LD reference panel, read through the shared v2 loader; BGEN and PLINK2 panels are usage errors) and required `--out`. `--update-sex` is not registered because the analyses never read sex. Every list line is `<trait-name> <summary-file> [population-prevalence [sample-prevalence]]`; the first line of the mtCOJO list is the target trait. The parser fills the analysis-layer `MROptions` directly and the runner calls `run_gsmr_analysis`/`run_mtcojo_analysis`.
 
@@ -564,9 +564,9 @@ Tests: `cli.mr_cli`, `cli.typed_mr.artifacts`, `cli.typed_mr.errors`. Oracles: `
 
 ## Expression: ERM and eCOJO (`erm`, `ecojo`)
 
-    gcta64 erm --efile <expression-file> [options]
-    gcta64 ecojo select <summary-file> [options]
-    gcta64 ecojo blup <summary-file> <lambda> [options]
+    gcta erm --efile <expression-file> [options]
+    gcta ecojo select <summary-file> [options]
+    gcta ecojo blup <summary-file> <lambda> [options]
 
 Both commands require `--out` and accept `--threads`. The parser fills local `ErmOptions`/`EcojoOptions` and the runner calls `run_erm_analysis`/`run_ecojo_analysis`.
 
@@ -583,8 +583,8 @@ Tests: `cli.eqtl_cli`, `cli.typed_eqtl.artifacts`, `cli.typed_eqtl.errors`. Orac
 
 ## Simulation (`simulation`)
 
-    gcta64 simu qt [options]
-    gcta64 simu cc <cases> <controls> [options]
+    gcta simu qt [options]
+    gcta simu cc <cases> <controls> [options]
 
 Input: exactly one of `--bfile`, `--mbfile` or a MACH/BEAGLE dosage pair (the shared `GenotypeData` loader; BGEN/PGEN is not part of this family), the shared filters, and required `--out` and `--causal <file>`. The runner invokes `GWASSimulationWorkflow` directly.
 
@@ -611,7 +611,7 @@ Tests: `cli.simulation_cli`, `cli.typed_simu.artifacts`, `cli.typed_simu.errors`
 
 ## SNP BLUP (`blup_snp`)
 
-    gcta64 blup-snp <indi-blup-file> --out <prefix>
+    gcta blup-snp <indi-blup-file> --out <prefix>
         (--bfile <prefix> | --mbfile <list> | --dosage-mach <dose> <info>
         | --dosage-mach-gz <dose> <info> | --dosage-beagle <dose> <info>) [options]
 
@@ -628,7 +628,7 @@ Tests: `cli.blup_snp_cli`, `cli.typed_blup_snp.artifacts`, `cli.typed_blup_snp.e
 
 ## HapMap genetic distance (`hapmap_distance`)
 
-    gcta64 hapmap-distance <map-prefix> --bfile <prefix> --out <prefix> [options]
+    gcta hapmap-distance <map-prefix> --bfile <prefix> --out <prefix> [options]
 
 An independent bypass, not a `simu` action and not a genotype workflow: the runner calls `genetic_distance::read_plink_bim(<bfile>.bim)` and then `genetic_distance::write_hap_map(...)` with the same algorithm and file naming as the legacy early return. It does not construct `GenotypeData`, read FAM/BED data or apply genotype filters.
 

@@ -4,8 +4,8 @@
 
 The typed command tree is the only in-tree entry. Every artifacts row runs
 its retired raw spelling on the pinned legacy reference binary (--reference
-or GCTA_LEGACY_REFERENCE) and the `gcta64 data ...` invocation on the
-current gcta64, comparing the primary artifacts byte for byte, gzip outputs
+or GCTA_LEGACY_REFERENCE) and the `gcta data ...` invocation on the
+current gcta, comparing the primary artifacts byte for byte, gzip outputs
 included. Without a reference the old side is skipped with an explicit
 notice and only the typed side runs. Logs and console output are not
 compared, but key pairs additionally assert that the new run routed to the

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Artifact and error-contract tests for typed `gcta64 erm` and `gcta64 ecojo`.
+"""Artifact and error-contract tests for typed `gcta erm` and `gcta ecojo`.
 
 Artifact scenarios use the existing typed runners and their numerical oracles,
 then compare equivalent typed invocations byte for byte; they do not invoke the

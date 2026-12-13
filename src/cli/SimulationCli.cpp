@@ -58,7 +58,7 @@ SimulationParseResult parse_simulation_command(int argc, char* argv[]) {
     SimulationParseResult result;
     SimulationCommand& command = result.command_;
 
-    CLI::App app{"GWAS simulation from real genotypes", "gcta64 simu"};
+    CLI::App app{"GWAS simulation from real genotypes", "gcta simu"};
     app.require_subcommand(1);
 
     DosageOptionValues dosage_values;

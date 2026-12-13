@@ -133,9 +133,9 @@ if [[ "${PLATFORM}" == "Darwin" ]]; then
     # build tree; llvm-cov ignores Mach-O inputs without coverage mapping.
     # Only the first binary is positional: any further positional argument is
     # treated as a source filter, so the others must be passed with --object.
-    COVERAGE_OBJECTS=("${BUILD}/gcta64")
+    COVERAGE_OBJECTS=("${BUILD}/gcta")
     while IFS= read -r candidate; do
-        if [[ "${candidate}" != "${BUILD}/gcta64" ]] && [[ "$(file -b "${candidate}")" == Mach-O* ]]; then
+        if [[ "${candidate}" != "${BUILD}/gcta" ]] && [[ "$(file -b "${candidate}")" == Mach-O* ]]; then
             COVERAGE_OBJECTS+=("${candidate}")
         fi
     done < <(find "${BUILD}" -type f -perm -100)

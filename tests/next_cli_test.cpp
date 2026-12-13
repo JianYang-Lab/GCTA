@@ -39,7 +39,7 @@ std::string capture(void (*action)()) {
 
 std::string unknown_command_hint_for(const std::string& command,
                                      const std::vector<std::string>& arguments) {
-    std::vector<std::string> tokens = {"gcta64"};
+    std::vector<std::string> tokens = {"gcta"};
     tokens.insert(tokens.end(), arguments.begin(), arguments.end());
     std::vector<char*> argv;
     argv.reserve(tokens.size());
@@ -49,7 +49,7 @@ std::string unknown_command_hint_for(const std::string& command,
 
 void check_root_help() {
     const std::string help = capture(cli::print_root_help);
-    expect_contains(help, "Usage: gcta64 <command> [options]");
+    expect_contains(help, "Usage: gcta <command> [options]");
     expect_contains(help, "cojo select|joint");
     expect_contains(help, "reml univariate");
     expect_contains(help, "erm --efile <expression-file>");
@@ -72,14 +72,14 @@ void check_root_help() {
 }
 
 void check_version() {
-    const std::string expected = std::string("gcta64 ") + GCTA_VERSION + "\n";
+    const std::string expected = std::string("gcta ") + GCTA_VERSION + "\n";
     check(capture(cli::print_version) == expected, "version line differs: " + expected);
 }
 
 void check_retired_flag_hints() {
     const std::string grm_hint =
-        "\nHint: raw flag '--make-grm' was retired; use 'gcta64 grm build' "
-        "(see 'gcta64 grm build --help').";
+        "\nHint: raw flag '--make-grm' was retired; use 'gcta grm build' "
+        "(see 'gcta grm build --help').";
     check(unknown_command_hint_for("--bfile", {"--bfile", "toy", "--make-grm"}) == grm_hint,
           "retired --make-grm hint differs");
     check(unknown_command_hint_for("--make-grm", {"--make-grm"}) == grm_hint,
@@ -87,12 +87,12 @@ void check_retired_flag_hints() {
     check(unknown_command_hint_for("--make-grm", {"--make-grm", "--pca"}) == grm_hint,
           "first retired command spelling should win");
     check(unknown_command_hint_for("greml", {"greml"}) ==
-              "\nHint: raw flag 'greml' was retired; use 'gcta64 reml univariate' "
-              "(see 'gcta64 reml univariate --help').",
+              "\nHint: raw flag 'greml' was retired; use 'gcta reml univariate' "
+              "(see 'gcta reml univariate --help').",
           "retired greml hint differs");
     check(unknown_command_hint_for("fastBAT", {"fastBAT"}) ==
-              "\nHint: raw flag 'fastBAT' was retired; use 'gcta64 fastbat gene' "
-              "(see 'gcta64 fastbat gene --help').",
+              "\nHint: raw flag 'fastBAT' was retired; use 'gcta fastbat gene' "
+              "(see 'gcta fastbat gene --help').",
           "retired fastBAT hint differs");
 
     const std::string thread_hint = "\nHint: raw flag '--thread-num' was retired; use '--threads'.";
@@ -106,10 +106,10 @@ void check_retired_flag_hints() {
 
 void check_typo_suggestions() {
     check(unknown_command_hint_for("fastgaw", {"fastgaw", "lr"}) ==
-              "\nDid you mean 'gcta64 fastgwa'?",
+              "\nDid you mean 'gcta fastgwa'?",
           "fastgaw suggestion differs");
     check(unknown_command_hint_for("fastbatt", {"fastbatt", "gene"}) ==
-              "\nDid you mean 'gcta64 fastbat'?",
+              "\nDid you mean 'gcta fastbat'?",
           "fastbatt suggestion differs");
     check(unknown_command_hint_for("not-an-option", {"not-an-option"}).empty(),
           "not-an-option unexpectedly got a suggestion");
@@ -126,7 +126,7 @@ std::vector<char*> make_argv(std::vector<std::string>& tokens) {
 }
 
 void check_config_without_command() {
-    std::vector<std::string> tokens = {"gcta64", "--config", "cfg.toml"};
+    std::vector<std::string> tokens = {"gcta", "--config", "cfg.toml"};
     std::vector<char*> argv = make_argv(tokens);
     check(cli::run_next(static_cast<int>(argv.size()), argv.data()) == 2,
           "--config without a command must exit 2");

@@ -93,7 +93,7 @@ Accelerate defines `EIGEN_USE_BLAS`. The scope is set in
 [cmake/GCTAPlatform.cmake](../../cmake/GCTAPlatform.cmake); do not add per-target
 Eigen backend definitions.
 
-Project libraries, `gcta64` and tests enable `-Wshadow` through
+Project libraries, `gcta` and tests enable `-Wshadow` through
 `gcta_enable_project_warnings`; third-party code stays exempt. Tests and
 regression scripts register with `gcta_add_unit_test`/`gcta_add_regression_test`
 in [tests/cmake](../../tests/cmake). A focused test links the archives it needs;
@@ -204,14 +204,14 @@ benchmarks never run alongside other work.
 ### Differential reference binary
 
 The reference is built from `2357c4a` (Release, Linux x86-64, GCC 16.2). On the
-original Linux development host it is cached outside the repo at
-`/home/kai/.cache/gcta-reference-2357c4a/gcta64`; other hosts should point
+original Linux development host it is cached outside the repo as the executable
+in `/home/kai/.cache/gcta-reference-2357c4a/`; other hosts should point
 `GCTA_LEGACY_REFERENCE` to a persistent local rebuild, not a file under `/tmp`.
 
 A rebuild is not bit-identical because it embeds its build timestamp; compare it
 through the differential suite or verify a specific reference binary with
 `GCTA_REFERENCE_SHA256`. Rebuild by checking out `2357c4a` in a separate
-worktree, configuring with `-DGCTA_BUILD_TESTING=OFF`, building `gcta64` and
+worktree, configuring with `-DGCTA_BUILD_TESTING=OFF`, building the executable and
 confirming the differential suite. Do not replace it with another commit's
 binary.
 

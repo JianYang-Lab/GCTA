@@ -4,7 +4,7 @@
 # frontend dependency with gcta_linalg. The CPU
 # backend is not linked here: backend selection belongs to the final
 # application graph, not to individual analysis libraries — gcta_cli
-# carries gcta_linalg_cpu and the gcta64 composition resolves the
+# carries gcta_linalg_cpu and the gcta composition resolves the
 # link-time choice.
 #
 # GCTA_GRM_SYRK is a build-time choice of the GRM builder alone: the

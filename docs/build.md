@@ -19,7 +19,7 @@ git submodule update --init
 
 CPM fetches the remaining pinned dependencies listed in `cmake/GCTADependencies.cmake`. On Linux and macOS the executable links the system `libz` because gzip artifacts must stay byte-identical to the differential reference. Linux always requires Intel MKL, including on AArch64; macOS uses Apple's Accelerate framework.
 
-The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation. The build writes the executable to `build/Release/gcta64` (`build/Release/gcta64.exe` on Windows).
+The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation. The build writes the executable to `build/Release/gcta` (`build/Release/gcta.exe` on Windows).
 
 ## Configure and build
 
@@ -38,9 +38,9 @@ cmake -DCMAKE_BUILD_TYPE=Release -G Ninja -B build/Release -S .
 cmake --build build/Release -j8
 ```
 
-Configure with `-DGCTA_ENABLE_CUDA=ON` (Linux/Windows with the CUDA Toolkit, `cuBLAS` and `cuSOLVER`) to compile the optional NVIDIA GPU backend for `gcta::linalg` (selectable at run time with `--device cuda`, e.g. on `gcta64 grm build`). The default remains `GCTA_ENABLE_CUDA=OFF` with zero CUDA dependencies; macOS rejects `GCTA_ENABLE_CUDA=ON` at configure time. On macOS, `GCTA_ENABLE_METAL=ON` is enabled by default using the built-in `Metal` and `MetalPerformanceShaders` frameworks (`--device metal` accelerates FP32 operators on `grm build`, `ld matrix`, `ld score`, and `ld prune`; pass `-DGCTA_ENABLE_METAL=OFF` to build the stub instead). Non-macOS hosts reject `GCTA_ENABLE_METAL=ON`.
+Configure with `-DGCTA_ENABLE_CUDA=ON` (Linux/Windows with the CUDA Toolkit, `cuBLAS` and `cuSOLVER`) to compile the optional NVIDIA GPU backend for `gcta::linalg` (selectable at run time with `--device cuda`, e.g. on `gcta grm build`). The default remains `GCTA_ENABLE_CUDA=OFF` with zero CUDA dependencies; macOS rejects `GCTA_ENABLE_CUDA=ON` at configure time. On macOS, `GCTA_ENABLE_METAL=ON` is enabled by default using the built-in `Metal` and `MetalPerformanceShaders` frameworks (`--device metal` accelerates FP32 operators on `grm build`, `ld matrix`, `ld score`, and `ld prune`; pass `-DGCTA_ENABLE_METAL=OFF` to build the stub instead). Non-macOS hosts reject `GCTA_ENABLE_METAL=ON`.
 
-Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to register the differential tests against a reference binary. `GCTA_REQUIRE_REFERENCE=ON` turns a missing or nonexistent reference into a configure error. See [Differential reference binary](development/dev.md#differential-reference-binary) for the pinned reference's policy, checksum verification and rebuild instructions.
+Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta>` to register the differential tests against a reference binary. `GCTA_REQUIRE_REFERENCE=ON` turns a missing or nonexistent reference into a configure error. See [Differential reference binary](development/dev.md#differential-reference-binary) for the pinned reference's policy, checksum verification and rebuild instructions.
 
 ## Tests and gates
 

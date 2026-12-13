@@ -5,7 +5,7 @@
 
 set(GCTA_TEST_DATA "${CMAKE_CURRENT_SOURCE_DIR}/data")
 set(GCTA_TEST_REGRESSION "${CMAKE_CURRENT_SOURCE_DIR}/regression")
-set(GCTA_LEGACY_REFERENCE "" CACHE FILEPATH "Reference gcta64 for differential tests")
+set(GCTA_LEGACY_REFERENCE "" CACHE FILEPATH "Reference gcta for differential tests")
 option(GCTA_REQUIRE_REFERENCE "Fail configure when GCTA_LEGACY_REFERENCE is unset or missing" OFF)
 set(GCTA_REFERENCE_SHA256 "" CACHE STRING "Expected SHA256 of GCTA_LEGACY_REFERENCE (empty disables verification)")
 
@@ -83,7 +83,7 @@ function(gcta_add_regression_test test_name script scenario label)
     add_test(
         NAME ${test_name}
         COMMAND ${Python3_EXECUTABLE} "${test_script}"
-            --gcta $<TARGET_FILE:gcta64>
+            --gcta $<TARGET_FILE:gcta>
             --data "${GCTA_TEST_DATA}"
             --work "${CMAKE_CURRENT_BINARY_DIR}/output/${test_name}"
             --scenario ${scenario}

@@ -1,8 +1,8 @@
-#compdef gcta64
-# Zsh completion for the typed gcta64 command line.
+#compdef gcta
+# Zsh completion for the typed gcta command line.
 # Install by adding scripts/completions to $fpath, then run compinit.
 
-_gcta64_commands=(
+_gcta_commands=(
     'acat:ACAT gene-based aggregation'
     'blup-snp:Predict SNP effects from individual BLUPs'
     'cojo:COJO conditional and joint analysis'
@@ -28,7 +28,7 @@ _gcta64_commands=(
     'simu:GWAS simulation'
 )
 
-_gcta64_actions() {
+_gcta_actions() {
     case "$1" in
         cojo) _values 'cojo action' select joint cond sblup ;;
         data) _values 'data action' make-bed freq freq-v1 freq-x recode recode-transposed sum-geno-x raw-illumina test-covar ;;
@@ -46,7 +46,7 @@ _gcta64_actions() {
     esac
 }
 
-_gcta64() {
+_gcta() {
     local context state line
     typeset -A opt_args
 
@@ -59,7 +59,7 @@ _gcta64() {
 
     case "$state" in
         command)
-            _describe -t commands 'gcta64 command' _gcta64_commands
+            _describe -t commands 'gcta command' _gcta_commands
             ;;
         argument)
             case "$words[1]" in
@@ -89,7 +89,7 @@ _gcta64() {
                 *)
                     case "$words[1]" in
                         cojo|data|ecojo|fastbat|fastgwa|grm|he|ld|mbat|mlma|pc|reml|simu)
-                            _gcta64_actions "$words[1]"
+                            _gcta_actions "$words[1]"
                             ;;
                     esac
                     _arguments \
@@ -107,8 +107,8 @@ _gcta64() {
 if [[ ${ZSH_EVAL_CONTEXT} == *:file ]]; then
     # Sourced from a shell startup file: register the function explicitly.
     if (( $+functions[compdef] )); then
-        compdef _gcta64 gcta64
+        compdef _gcta gcta
     fi
 else
-    _gcta64 "$@"
+    _gcta "$@"
 fi

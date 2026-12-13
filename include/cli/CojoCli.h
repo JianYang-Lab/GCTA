@@ -59,7 +59,7 @@ struct CojoParseResult {
 };
 
 // Parses `cojo <action> ...` (argv[0] is the command word, as in
-// parse_cojo_command(argc - 1, argv + 1) for `gcta64 cojo ...`). Pure
+// parse_cojo_command(argc - 1, argv + 1) for `gcta cojo ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 CojoParseResult parse_cojo_command(int argc, char* argv[]);
 

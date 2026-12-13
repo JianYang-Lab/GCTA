@@ -97,10 +97,10 @@ ctest --test-dir "${BUILD}" --output-on-failure --no-tests=error -j "${JOBS}" \
 unset LD_PRELOAD
 LSAN_WORK="${BUILD}/output/lsan"
 mkdir -p "${LSAN_WORK}"
-LSAN_WRAPPER="${BUILD}/gcta64-lsan"
+LSAN_WRAPPER="${BUILD}/gcta-lsan"
 cat > "${LSAN_WRAPPER}" <<EOF
 #!/bin/sh
-LD_PRELOAD="${ASAN_LIBRARY}" ASAN_OPTIONS="detect_leaks=${DETECT_LEAKS}:abort_on_error=1:allocator_may_return_null=1" exec "${BUILD}/gcta64" "\$@"
+LD_PRELOAD="${ASAN_LIBRARY}" ASAN_OPTIONS="detect_leaks=${DETECT_LEAKS}:abort_on_error=1:allocator_may_return_null=1" exec "${BUILD}/gcta" "\$@"
 EOF
 chmod +x "${LSAN_WRAPPER}"
 

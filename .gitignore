@@ -13,7 +13,7 @@ compile_commands.json
 *[Bb]uild*/
 *[Rr]elease*/
 *[Dd]ebug*/
-/gcta64-package/
+/gcta-package/
 [Bb]in/
 [Oo]bj/
 [Xx]86/

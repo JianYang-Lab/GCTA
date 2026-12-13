@@ -92,7 +92,7 @@ struct LdParseResult {
 };
 
 // Parses `ld <action> ...` (argv[0] is the command word, as in
-// parse_ld_command(argc - 1, argv + 1) for `gcta64 ld ...`). Pure
+// parse_ld_command(argc - 1, argv + 1) for `gcta ld ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 LdParseResult parse_ld_command(int argc, char* argv[]);
 

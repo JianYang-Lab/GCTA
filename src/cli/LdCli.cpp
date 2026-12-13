@@ -236,7 +236,7 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     LdParseResult result;
     LdCommand& command = result.command_;
 
-    CLI::App app{"LD structure analyses: blocks, pruning, LD scores and the LD matrix", "gcta64 ld"};
+    CLI::App app{"LD structure analyses: blocks, pruning, LD scores and the LD matrix", "gcta ld"};
     app.require_subcommand(1);
 
     DosageOptionValues values;

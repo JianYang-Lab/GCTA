@@ -62,7 +62,7 @@ struct RemlParseResult {
 };
 
 // Parses `reml <action> ...` (argv[0] is the command word, as in
-// parse_reml_command(argc - 1, argv + 1) for `gcta64 reml ...`). Pure
+// parse_reml_command(argc - 1, argv + 1) for `gcta reml ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 RemlParseResult parse_reml_command(int argc, char* argv[]);
 

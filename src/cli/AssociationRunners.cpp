@@ -41,8 +41,8 @@ std::string expand_fastgwa_file_list(const std::string& flag, const std::string&
 int cli::run_next_cojo(int argc, char* argv[]) {
     if (argc < 2 || std::string(argv[1]) != "cojo") {
         LOGGER.m(0, "Error: cojo requires a command: "
-                    "gcta64 cojo select|joint [options] | gcta64 cojo cond <snplist> "
-                    "[options] | gcta64 cojo sblup <lambda> [options]");
+                    "gcta cojo select|joint [options] | gcta cojo cond <snplist> "
+                    "[options] | gcta cojo sblup <lambda> [options]");
         return 2;
     }
     const cli::CojoParseResult parsed = cli::parse_cojo_command(argc - 1, argv + 1);
@@ -112,7 +112,7 @@ void run_cojo_command(const cli::CojoCommand& command) {
 int cli::run_next_mlma(int argc, char* argv[]) {
     if (argc < 2 || std::string(argv[1]) != "mlma") {
         LOGGER.m(0, "Error: mlma requires a command: "
-                    "gcta64 mlma model [options] | gcta64 mlma loco [options]");
+                    "gcta mlma model [options] | gcta mlma loco [options]");
         return 2;
     }
     const cli::MlmaParseResult parsed = cli::parse_mlma_command(argc - 1, argv + 1);
@@ -192,8 +192,8 @@ void run_mlma_command(const cli::MlmaCommand& command) {
 int cli::run_next_fastgwa(int argc, char* argv[]) {
     if (argc < 2 || std::string(argv[1]) != "fastgwa") {
         LOGGER.m(0, "Error: fastgwa requires a command: "
-                    "gcta64 fastgwa lr|mlm|exact|binary [options] | "
-                    "gcta64 fastgwa load-model <model-prefix> [options]");
+                    "gcta fastgwa lr|mlm|exact|binary [options] | "
+                    "gcta fastgwa load-model <model-prefix> [options]");
         return 2;
     }
     const cli::FastGwaParseResult parsed = cli::parse_fastgwa_command(argc - 1, argv + 1);

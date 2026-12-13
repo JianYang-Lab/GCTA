@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Artifact and error-contract tests for typed `gcta64 gsmr`/`gcta64 mtcojo`.
+"""Artifact and error-contract tests for typed `gcta gsmr`/`gcta mtcojo`.
 
 Artifact scenarios use the existing typed GSMR/mtCOJO runners and their
 numerical oracles, then repeat the equivalent typed invocation in the same

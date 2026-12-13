@@ -79,7 +79,7 @@ int cli::run_next_eqtl(int argc, char* argv[]) {
 
 int cli::run_next_simu(int argc, char* argv[]) {
     if (argc < 2 || std::string(argv[1]) != "simu") {
-        LOGGER.m(0, "Error: simu requires a command: gcta64 simu qt|cc [options]");
+        LOGGER.m(0, "Error: simu requires a command: gcta simu qt|cc [options]");
         return 2;
     }
     const cli::SimulationParseResult parsed = cli::parse_simulation_command(argc - 1, argv + 1);

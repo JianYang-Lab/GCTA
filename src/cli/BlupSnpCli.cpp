@@ -15,7 +15,7 @@ BlupSnpParseResult parse_blup_snp_command(int argc, char* argv[]) {
     BlupSnpParseResult result;
     BlupSnpCommand& command = result.command_;
 
-    CLI::App app{"Predict SNP effects from individual BLUP solutions", "gcta64 blup-snp"};
+    CLI::App app{"Predict SNP effects from individual BLUP solutions", "gcta blup-snp"};
     app.add_option("indi-blup-file", command.indi_blup_file_, "File of individual BLUP solutions")
         ->required()
         ->check(CLI::ExistingFile);

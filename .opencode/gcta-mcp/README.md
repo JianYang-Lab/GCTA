@@ -2,10 +2,10 @@
 
 Expose GCTA functionality to AI tools (Claude, Codex, opencode, etc.) via the MCP (Model Context Protocol) protocol, enabling users to invoke various GCTA analysis functions through natural language conversations.
 
-Analysis tools run the GCTA command line (`gcta64 <command> [options]`); the
-retired raw-flag spelling (`gcta64 --bfile ... --make-grm ...`) is no longer
+Analysis tools run the GCTA command line (`gcta <command> [options]`); the
+retired raw-flag spelling (`gcta --bfile ... --make-grm ...`) is no longer
 accepted by the binary. `gcta_help`, `gcta_list_files` and `gcta_read_file` are
-local helpers, and `gcta_check` only runs `gcta64 --help`.
+local helpers, and `gcta_check` only runs `gcta --help`.
 
 ## Directory Structure and Defaults
 
@@ -14,7 +14,7 @@ CMake Release binary and source root by default:
 
 ```
 GCTA/
-├── build/Release/gcta64
+├── build/Release/gcta
 ├── .opencode/gcta-mcp/
 │   ├── server.py
 │   ├── pyproject.toml
@@ -28,7 +28,7 @@ directory. In that layout, the defaults remain `../gcta` relative to
 `server.py` and the package root as the working directory.
 
 `GCTA_BINARY_PATH` and `GCTA_WORK_DIR` override the binary path and the
-working directory. The server does not build GCTA; build `gcta64` first or
+working directory. The server does not build GCTA; build `gcta` first or
 point it at an existing binary.
 
 ## Installation
@@ -55,11 +55,11 @@ Follow the [build instructions](../../docs/build.md), then verify the
 command-line entry:
 
 ```bash
-build/Release/gcta64 --help
+build/Release/gcta --help
 ```
 
 The help output prints the version banner and then contains
-`Usage: gcta64 <command> [options]`.
+`Usage: gcta <command> [options]`.
 
 ### 3. Verify
 
@@ -126,7 +126,7 @@ Edit `~/.codex/config.json`:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `GCTA_BINARY_PATH` | Path to the GCTA binary | `build/Release/gcta64` in the source tree; `../gcta` in a release package |
+| `GCTA_BINARY_PATH` | Path to the GCTA binary | `build/Release/gcta` in the source tree; `../gcta` in a release package |
 | `GCTA_WORK_DIR` | Working directory for analysis subprocesses, binary checks and test-data checks | Source or release package root |
 | `GCTA_TIMEOUT` | Execution timeout (seconds) | `3600` |
 
@@ -159,7 +159,7 @@ local file helpers:
 |------|---------|----------|
 | `gcta_run` | any | Generic execution (arbitrary argument string) |
 | `gcta_help` | - | Local documentation by topic |
-| `gcta_check` | `gcta64 --help` | Check GCTA configuration and the command tree |
+| `gcta_check` | `gcta --help` | Check GCTA configuration and the command tree |
 | `gcta_make_grm` | `grm build` | Build GRM (Genetic Relationship Matrix) |
 | `gcta_reml` | `reml univariate` | REML analysis (estimate variance components/heritability) |
 | `gcta_bivariate_reml` | `reml bivariate` | Bivariate REML (estimate genetic correlation) |
@@ -199,7 +199,7 @@ Once configured, use natural language requests in AI tools:
 
 ## Technical Details
 
-- The source-tree default is the CMake target `gcta64`; its linkage and runtime
+- The source-tree default is the CMake target `gcta`; its linkage and runtime
   requirements are determined by the selected GCTA build configuration and
   dependencies, not by this MCP service.
 - The MCP service uses the Python `mcp` 1.x FastMCP API; both dependency

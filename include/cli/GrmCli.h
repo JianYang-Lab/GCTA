@@ -83,7 +83,7 @@ struct GrmParseResult {
 };
 
 // Parses `grm <action> ...` (argv[0] is the command word, as in
-// parse_grm_command(argc - 1, argv + 1) for `gcta64 grm ...`). Pure
+// parse_grm_command(argc - 1, argv + 1) for `gcta grm ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 GrmParseResult parse_grm_command(int argc, char* argv[]);
 

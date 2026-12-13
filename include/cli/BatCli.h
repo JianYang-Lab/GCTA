@@ -70,7 +70,7 @@ struct BatParseResult {
 };
 
 // Parses `fastbat|mbat|acat <action> ...` (argv[0] is the command word, as in
-// parse_bat_command(argc - 1, argv + 1) for `gcta64 fastbat ...`). Pure
+// parse_bat_command(argc - 1, argv + 1) for `gcta fastbat ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 BatParseResult parse_bat_command(int argc, char* argv[]);
 
