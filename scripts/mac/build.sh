@@ -47,7 +47,8 @@ cp "${EXECUTABLE_PATH}" "${PACKAGE_DIR}/${APP_NAME}"
 echo "[3/5] 修复 dylib 路径并重签..."
 # The package is flat: the executable and every bundled library sit in the
 # same directory, and @executable_path finds them without a launcher script.
-dylibbundler -od -b \
+# Do not use -od here: it erases the destination, including the executable.
+dylibbundler -b \
     -x "${PACKAGE_DIR}/${APP_NAME}" \
     -d "${PACKAGE_DIR}" \
     -p @executable_path \
