@@ -27,6 +27,7 @@
 #include "infra/bit_ops.hpp"
 #include "infra/file_utils.h"
 #include "infra/Logger.h"
+#include "infra/aligned_memory.h"
 #include "infra/numeric_backend.h"
 #include "infra/popcount.hpp"
 
@@ -106,6 +107,18 @@ uint64_t fill_inter_zero(uint64_t value) {
 
 using Halfword = uint32_t;
 const uintptr_t k1_lu = (uintptr_t)1;
+
+namespace {
+
+// Pgenlib's VecW accesses require vector-width alignment: 32 bytes in AVX2
+// builds. new uintptr_t[] only guarantees 16, so allocate the sample masks on
+// a cache line.
+void allocate_sample_mask(uintptr_t** mask, std::size_t alignment, std::size_t bytes) {
+    const int ret = infra::aligned_alloc(reinterpret_cast<void**>(mask), alignment, bytes);
+    if (ret) LOGGER.e(0, "can't allocate enough memory to read genotype.");
+}
+
+} // namespace
 
 std::map<std::string, std::string> Geno::options_;
 std::map<std::string, double> Geno::options_d_;
@@ -579,16 +592,19 @@ void Geno::pre_geno_double_bed() {
     }
 
     mask_ptr_size_ = PgenReader::GetSubsetMaskSize(raw_sample_ct);
-    keep_mask_ptr_ = new uintptr_t[mask_ptr_size_];
-    keep_mask_inter_ptr_ = new uintptr_t[mask_ptr_size_];
+    const std::size_t mask_bytes = static_cast<std::size_t>(mask_ptr_size_) * sizeof(uintptr_t);
+    const std::size_t mask_alignment = infra::cache_line_size();
+
+    allocate_sample_mask(&keep_mask_ptr_, mask_alignment, mask_bytes);
+    allocate_sample_mask(&keep_mask_inter_ptr_, mask_alignment, mask_bytes);
     PgenReader::SetSampleSubsets(sample_keep_index_, raw_sample_ct, keep_mask_ptr_, keep_mask_inter_ptr_);
 
-    sex_mask_ptr_ = new uintptr_t[mask_ptr_size_];
-    sex_mask_inter_ptr_ = new uintptr_t[mask_ptr_size_];
+    allocate_sample_mask(&sex_mask_ptr_, mask_alignment, mask_bytes);
+    allocate_sample_mask(&sex_mask_inter_ptr_, mask_alignment, mask_bytes);
     PgenReader::SetSampleSubsets(keep_sex_index_, raw_sample_ct, sex_mask_ptr_, sex_mask_inter_ptr_);
 
-    male_mask_ptr_ = new uintptr_t[mask_ptr_size_];
-    male_mask_inter_ptr_ = new uintptr_t[mask_ptr_size_];
+    allocate_sample_mask(&male_mask_ptr_, mask_alignment, mask_bytes);
+    allocate_sample_mask(&male_mask_inter_ptr_, mask_alignment, mask_bytes);
     PgenReader::SetSampleSubsets(keep_male_index_, raw_sample_ct, male_mask_ptr_, male_mask_inter_ptr_);
 
     // for missing pointer size of 1 genotype
@@ -1253,13 +1269,13 @@ void Geno::set_grm_mode(bool grm, bool dominace) {
 
 void Geno::end_geno_double_bed() {
     delete async_buf64_;
-    delete[] keep_mask_ptr_;
-    delete[] keep_mask_inter_ptr_;
+    infra::aligned_free(keep_mask_ptr_);
+    infra::aligned_free(keep_mask_inter_ptr_);
 
-    delete[] sex_mask_ptr_;
-    delete[] sex_mask_inter_ptr_;
-    delete[] male_mask_ptr_;
-    delete[] male_mask_inter_ptr_;
+    infra::aligned_free(sex_mask_ptr_);
+    infra::aligned_free(sex_mask_inter_ptr_);
+    infra::aligned_free(male_mask_ptr_);
+    infra::aligned_free(male_mask_inter_ptr_);
 }
 
 void Geno::end_geno_double() {
