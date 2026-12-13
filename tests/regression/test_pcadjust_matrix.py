@@ -6,7 +6,9 @@ The focused gwas-adj-pc scenario exercises the overlapping fixture and the
 5%-limit failures.  This matrix drives the non-fatal QC branches: one SNP
 without any allele frequency, one SNP with a large reference-frequency
 difference and one SNP with missing standard error, each below the legacy 5%
-limit, plus negative phenotypic-variance diagnostics. The retired raw
+limit, plus negative phenotypic-variance diagnostics. A typed-only scenario
+reverses the first reference marker to pin K19; the pinned reference shares
+that defect, so the reversed run is not byte-compared. The retired raw
 spelling runs on the pinned legacy reference binary when one is configured
 via --reference or GCTA_LEGACY_REFERENCE and its artifacts must match the
 typed run byte for byte, skipped with a notice otherwise.
@@ -69,7 +71,14 @@ def compare_pc_adjust_artifacts(legacy_prefix, typed_prefix):
             assert legacy_path.read_bytes() == typed_path.read_bytes(), f"Artifact mismatch for {suffix}"
 
 
-SCENARIOS = ("nonfatal_qc", "negative_variance", "missing_metafile", "repeatability", "gz_inputs")
+SCENARIOS = (
+    "nonfatal_qc",
+    "reference_index_zero",
+    "negative_variance",
+    "missing_metafile",
+    "repeatability",
+    "gz_inputs",
+)
 SAMPLE_COUNT = 8
 MARKER_COUNT = 30
 
@@ -181,6 +190,60 @@ def scenario_nonfatal_qc(gcta, work):
     assert PC_ADJUST_MISSING_FREQUENCY_ERROR not in console
 
 
+def scenario_reference_index_zero(gcta, work):
+    """Reverse the first reference marker; the pinned reference shares K19.
+
+    The first marker is monomorphic in the reference sample, and the BIM swap
+    relabels its homozygous calls.  The reference then treats A as the fixed
+    allele (its A1 is G, frequency 0), so the summaries declare the same A
+    allele fixed at frequency 1.  A run that recognises reference index 0
+    aligns the summaries to G, flips frequency and effect, and keeps the SNP.
+    """
+    work = Path(work)
+    prefix, pcs, target, covariate, rows, covariate_rows = make_fixture(work)
+    rows[0] = ("rs0", "A", "G", "1", rows[0][4], rows[0][5], rows[0][6], rows[0][7])
+    covariate_rows[0] = (
+        "rs0",
+        "A",
+        "G",
+        "1",
+        covariate_rows[0][4],
+        covariate_rows[0][5],
+        covariate_rows[0][6],
+        covariate_rows[0][7],
+    )
+    write_summary(target, rows)
+    write_summary(covariate, covariate_rows)
+    bim_path = Path(f"{prefix}.bim")
+    bim_lines = bim_path.read_text(encoding="utf-8").splitlines()
+    fields = bim_lines[0].split()
+    fields[4], fields[5] = fields[5], fields[4]
+    bim_lines[0] = " ".join(fields)
+    bim_path.write_text("\n".join(bim_lines) + "\n", encoding="utf-8")
+
+    # The pinned legacy binary shares K19, so this scenario has no reference
+    # comparison even when GCTA_LEGACY_REFERENCE is configured.
+    output = run_pc_adjust(gcta, work, "index-zero", prefix, pcs, target, covariate)
+    for suffix in (".badsnps", ".freq.badsnps", ".miss_freq.badsnps"):
+        assert not Path(f"{output}{suffix}").exists(), f"Unexpected {suffix}"
+    table = read_table(f"{output}.pcadj.cma")
+    assert table[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bzx"]
+    assert {row[0] for row in table[1:]} == {f"rs{index}" for index in range(MARKER_COUNT)}
+    rs0 = next(row for row in table[1:] if row[0] == "rs0")
+    target_beta = float(rows[0][4])
+    target_se = float(rows[0][5])
+    assert rs0[1:3] == ["G", "A"]
+    assert math.isclose(float(rs0[3]), 0.0, abs_tol=1e-12)
+    assert math.isclose(float(rs0[4]), -target_beta, rel_tol=1e-6, abs_tol=1e-9)
+    assert math.isclose(float(rs0[5]), target_se, rel_tol=1e-6, abs_tol=1e-9)
+    assert math.isclose(float(rs0[6]), normal_pvalue(target_beta / target_se), rel_tol=1e-5, abs_tol=1e-8)
+    # Its centered reference genotype column is zero, so it has no LD partners
+    # and its PC-adjusted effect equals the aligned summary effect.
+    assert math.isclose(float(rs0[8]), -target_beta, rel_tol=1e-6, abs_tol=1e-9)
+    assert math.isclose(float(rs0[9]), 0.0, abs_tol=1e-12)
+    print("Passed PC-adjust reference index zero scenario")
+
+
 def scenario_negative_variance(gcta, work):
     work = Path(work)
     prefix, pcs, target, covariate, rows, covariate_rows = make_fixture(work)
@@ -262,6 +325,7 @@ def main():
     work = Path(args.work).resolve()
     {
         "nonfatal_qc": scenario_nonfatal_qc,
+        "reference_index_zero": scenario_reference_index_zero,
         "negative_variance": scenario_negative_variance,
         "missing_metafile": scenario_missing_metafile,
         "repeatability": scenario_repeatability,

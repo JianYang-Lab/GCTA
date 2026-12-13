@@ -232,7 +232,7 @@ std::vector<std::string> summary_file::remove_bad_snps(
         std::vector<std::string> allele_buf;
         const auto iter = plink_snp_name_map.find(snp_name[snp_remain[i]]);
         if (iter != plink_snp_name_map.end()) snp_indx = iter->second;
-        if (snp_indx > 0) {
+        if (snp_indx >= 0) {
             allele_buf.push_back(snp_ref_a1[snp_indx]);
             allele_buf.push_back(snp_ref_a2[snp_indx]);
         } else {

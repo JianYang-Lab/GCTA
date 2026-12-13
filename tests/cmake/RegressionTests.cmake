@@ -407,6 +407,7 @@ foreach(scenario IN ITEMS
 endforeach()
 
 gcta_add_regression_test(workflow.pcadjust_qc test_pcadjust_matrix.py nonfatal_qc integration REFERENCE)
+gcta_add_regression_test(workflow.pcadjust_reference_index_zero test_pcadjust_matrix.py reference_index_zero integration)
 gcta_add_regression_test(workflow.pcadjust_negative_variance test_pcadjust_matrix.py negative_variance integration)
 gcta_add_regression_test(error.pcadjust_missing_metafile test_pcadjust_matrix.py missing_metafile integration)
 gcta_add_regression_test(workflow.pcadjust.gz_inputs test_pcadjust_matrix.py gz_inputs integration)

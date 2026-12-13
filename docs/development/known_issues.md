@@ -13,7 +13,6 @@ many of the defects below.
 |---|---|---|---|
 | K9 | The bivariate HE regression compares list positions, not GRM individuals, in its cross-trait diagonal correction; this is pinned legacy behavior, exercised by `analysis.he_matrix.bivar_missing`, `analysis.he_matrix.bivar_multigrm` and the differential in `cli.typed_he.artifacts` | `src/analysis/he/HEBivariate.cpp` | `tests/regression/test_he_matrix.py`, `tests/regression/test_new_he_cli.py` |
 | K14 | A 64-byte PgenReader allocation leaks and is not suppressed; fastGWA is excluded from the selected LSan drivers listed under [Regression requirements](dev.md#regression-requirements) because every BED fastGWA run reports this leak (recipe below) | `third_party/Pgenlib/PgenReader.cpp` (`PgenReader::Load()`) | Sanitizer gate |
-| K19 | `SummaryFile.cpp` uses the same `snp_indx > 0` test fixed in MTCOJO (K8), so a reference SNP at index 0 is treated as not found | `src/data/summary/SummaryFile.cpp` | code review during the K8 fix, 2026-12 |
 | K21 | The pinned legacy reference crashes (SIGSEGV in `FastFAM::process_fam_reg`, reading GLMM/SPA state that model loading never initializes) on the burden second step (`--load-model --burden --set-list`) built from an LR/MLM/exact `--model-only` save; the GLMM (`binary`) chain is valid and is the oracle. The typed command fails those models with a clean runtime error instead of reproducing the crash | `src/analysis/fastgwa/FastFAM.cpp` (reference build `2357c4a`) | burden adjudication, 2026-12; pinned by `analysis.fastgwa_matrix.burden_features` |
 | K22 | PGEN X-chromosome GRM construction drifted scientifically between HEAD and the pinned reference: the typed `grm build --pfile ... --xchr` matches HEAD raw, not the reference. The X scenario is pinned by the independent numerical oracle and must not be forced to a pinned byte comparison; BGEN X and the other BGEN/PGEN builds keep the normal reference differentials | X-chromosome GRM construction (reference build `2357c4a`) | production adjudication of the BGEN/PGEN typed inputs, 2026-12; pinned by `cli.typed_grm.v2_artifacts` pgen X oracle row |
 | K26 | `grm_manipulation::dosage_compensate` scales `matrix(i, j)` while testing `sex[keep[i]] * sex[keep[j]]`, so with `--keep`/`--remove` (which run before the subset) it scales the top-left block of the GRM instead of the kept entries; the pinned reference shares this across `grm write`, univariate and bivariate REML | `src/analysis/grm/GRMManipulation.cpp` | code review during the bivariate adjustment fix, 2026-12 |
@@ -306,6 +305,15 @@ These are intentional for compatibility with the pinned reference binary.
   `tests/genotype_matrix_test.cpp`). BED input was never affected, and a
   20-command differential shows that the recorded runs had all received
   cleared memory, so no baseline moves.
+- K19: `summary_file::remove_bad_snps` used `snp_indx > 0` after initialising
+  the index to -9, so a reference SNP found at index 0 took the not-found
+  branch and kept the study alleles, frequency and effect sign (the same defect
+  K8 fixed in the MTCOJO copy). It now accepts every non-negative index. The
+  pinned reference shares the defect, so `workflow.pcadjust_reference_index_zero`
+  reverses the first BIM marker of the PC-adjust fixture and checks the aligned
+  G/A alleles, frequency 0, flipped effect and the zero PC-adjusted effect of
+  its monomorphic reference column, without a byte comparison;
+  `tests/summary_file_test.cpp` covers the reference branch for both precisions.
 - K15: the retired raw `--ld-step` option set an `ld_search_` field that no
   dispatch read. The file that defined it (`src/cli/LegacyLdOptions.cpp`) was
   deleted with the raw-flag parser, and `gcta64 ld` now rejects `--ld-step` as

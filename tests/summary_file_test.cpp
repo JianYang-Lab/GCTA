@@ -754,19 +754,22 @@ bool test_bad_snp_reference_index_zero(const std::string& precision) {
     const auto result = fixture.run(1, 1, outfile.string());
 
     bool ok = check_strings(result, {}, label + " result");
-    ok = check(fixture.snp_b_(0, 1) == static_cast<Scalar>(0.5),
+    // The reference pair (G/A) is reversed, so the covariate flips and the
+    // unfilled target is restored from the reference pair and the flipped
+    // covariate frequency.
+    ok = check(fixture.snp_b_(0, 1) == static_cast<Scalar>(-0.5),
                label + " beta") &&
          ok;
-    ok = check(fixture.snp_freq_(0, 1) == static_cast<Scalar>(0.25),
+    ok = check(fixture.snp_freq_(0, 1) == static_cast<Scalar>(0.75),
                label + " frequency") &&
          ok;
-    ok = check(fixture.snp_a1_[1][0] == "A" && fixture.snp_a2_[1][0] == "G",
+    ok = check(fixture.snp_a1_[1][0] == "G" && fixture.snp_a2_[1][0] == "A",
                label + " alleles") &&
          ok;
-    ok = check(fixture.snp_a1_[0][0] == "A" && fixture.snp_a2_[0][0] == "G",
+    ok = check(fixture.snp_a1_[0][0] == "G" && fixture.snp_a2_[0][0] == "A",
                label + " restored alleles") &&
          ok;
-    ok = check(fixture.snp_freq_(0, 0) == static_cast<Scalar>(0.25),
+    ok = check(fixture.snp_freq_(0, 0) == static_cast<Scalar>(0.75),
                label + " restored frequency") &&
          ok;
     ok = check(!std::filesystem::exists(outfile.string() + ".badsnps"),
