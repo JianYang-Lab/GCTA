@@ -162,7 +162,7 @@ def check_v2_pair(
         threads=threads,
         thread_flag="--threads",
     )
-    if reference is None:
+    if not reference:
         print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
         return None, new_prefix
     old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads)
@@ -1508,7 +1508,7 @@ def check_operations(gcta, work, reference=None):
         ("next", ["--mgrm", merge_list, "--keep", merge_keep, "--remove", remove]),
     ):
         name = f"unify_{side}"
-        if side == "legacy" and reference is None:
+        if side == "legacy" and not reference:
             print("SKIP: unify: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
             unified.append(None)
             continue
