@@ -5891,6 +5891,22 @@
               "default": false,
               "config": "no_adjust_covariates_ (merges the legacy --mlma-no-adj-covar and --mlma-no-preadj-covar spellings, which set one field)"
             },
+            "--device": {
+              "values": [
+                "cpu",
+                "cuda",
+                "metal"
+              ],
+              "default": "cpu",
+              "config": "device_ -> MLMAWorkflow::Options::association_context_.backend; cpu stays the default and cuda/metal run the batched FP32 association scan"
+            },
+            "--gpu-id": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "gpu_id_ -> MLMAWorkflow::Options::association_context_.device_id; requires --device cuda or --device metal"
+            },
             "--algorithm": {
               "values": [
                 0,
@@ -6169,6 +6185,22 @@
               ],
               "default": false,
               "config": "no_adjust_covariates_ (merges the legacy --mlma-no-adj-covar and --mlma-no-preadj-covar spellings, which set one field)"
+            },
+            "--device": {
+              "values": [
+                "cpu",
+                "cuda",
+                "metal"
+              ],
+              "default": "cpu",
+              "config": "device_ -> MLMAWorkflow::Options::association_context_.backend; cpu stays the default and cuda/metal run the batched FP32 association scan"
+            },
+            "--gpu-id": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "gpu_id_ -> MLMAWorkflow::Options::association_context_.device_id; requires --device cuda or --device metal"
             },
             "--algorithm": {
               "values": [

@@ -37,14 +37,20 @@ selecting the `gcta::linalg` backend at run time.
   warning for every such inversion).
 - **Precision policy**: strict IEEE FP32 CUDA math (`CUBLAS_PEDANTIC_MATH`,
   disabling TF32 and automatic precision reduction) applies to the FP32
-  kernels, such as the dense and partitioned FP32 accumulation in `grm build`
-  and sliding-window correlation in `ld matrix` (`compute_ld_window`), so they
-  satisfy the same numerical tolerances as the CPU operators. The FP64
-  operators (`cholesky_inverse`, `symmetric_eigen`) run in double precision on
-  CUDA through cuSOLVER rather than a reduced precision path.
+  kernels, such as the dense and partitioned FP32 accumulation in `grm build`,
+  sliding-window correlation in `ld matrix` (`compute_ld_window`) and the
+  batched association scan in `mlma model` and `mlma loco`, so they satisfy the
+  same numerical tolerances as the CPU operators. The FP64 operators
+  (`cholesky_inverse`, `symmetric_eigen`) run in double precision on CUDA
+  through cuSOLVER rather than a reduced precision path.
 - **Validation**: Because GPU floating-point reduction order differs from host
   MKL, CUDA paths are validated by per-operator and workflow numerical
   tolerances rather than byte-identity against the CPU reference binary.
+- **Association scan**: `mlma model` and `mlma loco` carry the same
+  `ExecutionContext`. `--device cpu` keeps the pinned per-marker
+  `cblas_sgemv`/`cblas_sgemm` path byte-identical; a GPU backend copies `Vi`
+  once as a column-major FP32 matrix and projects each marker sub-batch with
+  one `gemm<float>`, then computes the same per-marker statistics on the host.
 
 ## Consequences
 

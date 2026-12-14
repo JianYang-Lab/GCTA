@@ -18,6 +18,8 @@
 #include "infra/Logger.h"
 #include "infra/file_utils.h"
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <cmath>
 #include <iostream>
 #include <map>
@@ -34,6 +36,22 @@ std::string expand_fastgwa_file_list(const std::string& flag, const std::string&
     std::map<std::string, std::string> expanded;
     add_m_file_lists_option("files", suffix, flag, input, expanded);
     return expanded.at("files");
+}
+
+gcta_linalg::BackendKind parse_backend(const std::string& device) {
+    if (device == "cuda") return gcta_linalg::BackendKind::Cuda;
+    if (device == "metal") return gcta_linalg::BackendKind::Metal;
+    return gcta_linalg::BackendKind::Cpu;
+}
+
+gcta_linalg::ExecutionContext association_execution_context(const cli::MlmaCommand& command) {
+    gcta_linalg::ExecutionContext context;
+    context.backend = parse_backend(command.device_);
+    context.device_id = command.gpu_id_;
+    // Rejecting the device here keeps the runner ahead of its genotype read:
+    // a rejected device leaves only the log behind.
+    gcta_linalg::require_backend(context);
+    return context;
 }
 
 } // namespace
@@ -146,6 +164,10 @@ void run_mlma_command(const cli::MlmaCommand& command) {
     // autosome/chromosome interaction of the legacy validation.
     apply_next_autosome(loader);
 
+    // The association-scan backend is fixed before any data is read, so an
+    // unusable device fails with the log only, like the other GPU commands.
+    const gcta_linalg::ExecutionContext association_context = association_execution_context(command);
+
     GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);
     if (!command.dosage_.dose_file_.empty()) {
         // The raw --mlma dispatch accepted the dosage sources, but the
@@ -183,6 +205,7 @@ void run_mlma_command(const cli::MlmaCommand& command) {
     options.force_converge_ = command.solver_.force_converge_;
     options.no_converge_ = command.solver_.no_converge_;
     options.allow_constrained_run_ = command.solver_.allow_constrained_run_;
+    options.association_context_ = association_context;
 
     MLMAWorkflow workflow(std::move(genotype_data), std::move(options));
     if (command.action_ == cli::MlmaAction::Loco) workflow.run_loco();

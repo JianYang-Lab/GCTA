@@ -263,14 +263,15 @@ void MLMAWorkflow::run() {
         };
         mlma::CovariateInput<Scalar> association_input{
             association_phenotypes.data(), inverse_v, covariates, covariate_count, sample_count, marker_count,
-            read_block, inverse};
+            read_block, inverse, options_.association_context_};
         mlma::Result<Scalar> association = mlma::run_with_covariates<Scalar>(association_input);
         beta = std::move(association.beta_);
         se = std::move(association.se_);
         pval = std::move(association.pval_);
     } else {
         mlma::Input<Scalar> association_input{
-            association_phenotypes.data(), inverse_v, sample_count, marker_count, read_block};
+            association_phenotypes.data(), inverse_v, sample_count, marker_count, read_block,
+            options_.association_context_};
         mlma::Result<Scalar> association = mlma::run<Scalar>(association_input);
         beta = std::move(association.beta_);
         se = std::move(association.se_);
@@ -482,7 +483,8 @@ void MLMAWorkflow::run_loco() {
                                             };
                                             mlma::CovariateInput<Scalar> association_input{
                                                 association_phenotypes.data(), inverse_v, covariates, covariate_count,
-                                                current_sample_count, marker_count, read_block, inverse};
+                                                current_sample_count, marker_count, read_block, inverse,
+                                                options_.association_context_};
                                             mlma::Result<Scalar> association =
                                                 mlma::run_with_covariates<Scalar>(association_input);
                                             beta = std::move(association.beta_);
@@ -490,7 +492,8 @@ void MLMAWorkflow::run_loco() {
                                             pval = std::move(association.pval_);
                                         } else {
                                             mlma::Input<Scalar> association_input{
-                                                association_phenotypes.data(), inverse_v, current_sample_count, marker_count, read_block};
+                                                association_phenotypes.data(), inverse_v, current_sample_count, marker_count, read_block,
+                                                options_.association_context_};
                                             mlma::Result<Scalar> association = mlma::run<Scalar>(association_input);
                                             beta = std::move(association.beta_);
                                             se = std::move(association.se_);

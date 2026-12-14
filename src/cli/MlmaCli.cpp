@@ -49,6 +49,11 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
         add_reml_solver_options(*action, command.solver_, lrt_drop, RemlSolverScope::Mlma);
         action->add_flag("--no-adjust-covariates", command.no_adjust_covariates_,
                          "Skip the covariate pre-adjustment of the phenotype");
+        action->add_option("--device", command.device_,
+                           "Compute device for the association scan: cpu, cuda or metal")
+            ->check(CLI::IsMember({"cpu", "cuda", "metal"}));
+        action->add_option("--gpu-id", command.gpu_id_, "GPU device index (used with --device cuda or metal)")
+            ->check(CLI::NonNegativeNumber);
         add_threads_option(*action, command.runtime_);
     }
 
@@ -152,6 +157,10 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     }
     if (error.empty() && diag_mul->count() > 0 && !std::isfinite(command.solver_.diagonal_multiplier_)) {
         error = "--diag-mul must be a finite value";
+    }
+    if (error.empty() && given_count(*used, "--gpu-id") > 0 && command.device_ != "cuda" &&
+        command.device_ != "metal") {
+        error = "--gpu-id requires --device cuda or --device metal";
     }
     if (!error.empty()) {
         result.exit_code_ = 2;

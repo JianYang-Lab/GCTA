@@ -44,6 +44,12 @@ struct MlmaCommand {
     std::string subtract_grm_file_;
     bool inbred_ = false;
     bool no_adjust_covariates_ = false;
+
+    // Association-scan device: the shared --device/--gpu-id spelling of the
+    // typed families. cpu (the default) keeps the pinned CPU code path; cuda
+    // and metal run the batched FP32 scan.
+    std::string device_ = "cpu";
+    int gpu_id_ = 0;
 };
 
 // Result of parsing one `mlma` command line. should_run_ is false for

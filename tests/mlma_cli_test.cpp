@@ -155,6 +155,9 @@ void check_defaults() {
     check(!command.no_adjust_covariates_, "defaults: covariate adjustment on");
     check(command.runtime_.threads_ == 0, "defaults: threads follow the environment");
     check(command.runtime_.out_ == "out", "defaults: out");
+    // The association-scan device: cpu keeps the pinned CPU code path.
+    check(command.device_ == "cpu", "defaults: cpu association device");
+    check(command.gpu_id_ == 0, "defaults: gpu id 0");
     // Fields without a new-CLI option keep their unset sentinels: no
     // likelihood-ratio, bending, prediction or output-trigger state leaks in.
     check(!command.solver_.no_likelihood_ratio_test_, "defaults: no LRT state");
@@ -230,6 +233,22 @@ void check_explicit_mapping(const TempFiles& files) {
         parse({"mlma", "loco", "--bfile", "data", "--pheno", pheno_text, "--out", "out"});
     check(loco_parse.should_run_ && loco_parse.command_.action_ == cli::MlmaAction::Loco,
           "explicit: the loco action maps onto Loco");
+
+    // Both actions take the association-scan device spelling.
+    for (const std::string action : {"model", "loco"}) {
+        const cli::MlmaParseResult cpu = parse(
+            {"mlma", action, "--bfile", "data", "--pheno", pheno_text, "--out", "out", "--device", "cpu"});
+        check(cpu.should_run_ && cpu.command_.device_ == "cpu" && cpu.command_.gpu_id_ == 0,
+              "explicit: " + action + " device cpu: " + cpu.error_message_);
+        const cli::MlmaParseResult cuda = parse({"mlma", action, "--bfile", "data", "--pheno", pheno_text,
+                                                 "--out", "out", "--device", "cuda", "--gpu-id", "2"});
+        check(cuda.should_run_ && cuda.command_.device_ == "cuda" && cuda.command_.gpu_id_ == 2,
+              "explicit: " + action + " device cuda: " + cuda.error_message_);
+        const cli::MlmaParseResult metal = parse({"mlma", action, "--bfile", "data", "--pheno", pheno_text,
+                                                  "--out", "out", "--device", "metal", "--gpu-id", "1"});
+        check(metal.should_run_ && metal.command_.device_ == "metal" && metal.command_.gpu_id_ == 1,
+              "explicit: " + action + " device metal: " + metal.error_message_);
+    }
 }
 
 void check_usage_errors(const TempFiles& files) {
@@ -334,6 +353,16 @@ void check_usage_errors(const TempFiles& files) {
     expect_usage_error("loco input-format without grm",
                        {"mlma", "loco", "--bfile", "data", "--input-format", "gz", "--pheno", pheno_text,
                         "--out", "out"});
+    // The association-scan device rules.
+    expect_usage_error("device invalid", extend(base_arguments(), {"--device", "tpu"}));
+    expect_usage_error("gpu-id negative", extend(base_arguments(), {"--device", "cuda", "--gpu-id", "-1"}));
+    expect_usage_error("gpu-id with default device", extend(base_arguments(), {"--gpu-id", "1"}));
+    expect_usage_error("gpu-id with cpu", extend(base_arguments(), {"--device", "cpu", "--gpu-id", "1"}));
+    expect_usage_error("loco gpu-id with cpu",
+                       extend({"mlma", "loco", "--bfile", "data", "--pheno", pheno_text, "--out", "out"},
+                              {"--device", "cpu", "--gpu-id", "0"}));
+    expect_usage_error("gpu-id not a number",
+                       extend(base_arguments(), {"--device", "cuda", "--gpu-id", "x"}));
 
     // The accepted spellings with real files stay valid.
     const cli::MlmaParseResult filters =
@@ -450,6 +479,8 @@ void check_help() {
     check(model.help_text_.find("--keep") != std::string::npos, "model help: lists --keep");
     check(model.help_text_.find("--out") != std::string::npos, "model help: lists --out");
     check(model.help_text_.find("--threads") != std::string::npos, "model help: lists --threads");
+    check(model.help_text_.find("--device") != std::string::npos, "model help: lists --device");
+    check(model.help_text_.find("--gpu-id") != std::string::npos, "model help: lists --gpu-id");
     // The REML-only and disabled spellings stay out of the help.
     check(model.help_text_.find("--no-lrt") == std::string::npos, "model help: no --no-lrt");
     check(model.help_text_.find("--bending") == std::string::npos, "model help: no --bending");

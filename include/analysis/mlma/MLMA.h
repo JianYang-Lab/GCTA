@@ -1,5 +1,7 @@
 #pragma once
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <Eigen/Dense>
 
 #include <functional>
@@ -72,6 +74,7 @@ struct Input {
     int sample_count_;
     int marker_count_;
     const BlockReader& read_block_;
+    gcta_linalg::ExecutionContext execution_context_ = {};
 };
 
 template <typename Scalar>
@@ -84,6 +87,7 @@ struct CovariateInput {
     int marker_count_;
     const BlockReader& read_block_;
     const Inverse& invert_;
+    gcta_linalg::ExecutionContext execution_context_ = {};
 };
 
 template <typename Scalar>

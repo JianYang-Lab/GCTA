@@ -146,14 +146,14 @@ Each command accepts only the options its help lists. The shared slices are:
 - **Phenotypes and covariates.** `--pheno <file>`, the 1-based `--mpheno <n>`
   column, and `--qcovar`/`--covar` where the analysis supports them.
 - **Accelerator.** `--device <cpu|cuda|metal>` (default `cpu`; `metal` on
-  `grm build`, `ld matrix`, `ld score` and `ld prune`, `cuda` also on `grm pca`
-  and `reml`) and `--gpu-id <n>` (default `0`, requires `--device cuda` or
-  `--device metal`) enable GPU acceleration. An unknown device or `--gpu-id`
-  with CPU is a usage error (exit 2, no log). A build without that backend, an
-  unusable device or an out-of-range id fails at runtime (exit 1, log only)
-  instead of falling back to the CPU. The one exception is `reml` on CUDA: a
-  non-positive-definite V is inverted with LU on the CPU, with a warning in the
-  log.
+  `grm build`, `ld matrix`, `ld score`, `ld prune`, `mlma model` and
+  `mlma loco`, `cuda` also on `grm pca` and `reml`) and `--gpu-id <n>`
+  (default `0`, requires `--device cuda` or `--device metal`) enable GPU
+  acceleration. An unknown device or `--gpu-id` with CPU is a usage error
+  (exit 2, no log). A build without that backend, an unusable device or an
+  out-of-range id fails at runtime (exit 1, log only) instead of falling back
+  to the CPU. The one exception is `reml` on CUDA: a non-positive-definite V
+  is inverted with LU on the CPU, with a warning in the log.
 
 ## Legacy flag mapping
 

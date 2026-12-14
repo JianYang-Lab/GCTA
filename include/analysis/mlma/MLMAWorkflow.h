@@ -4,6 +4,8 @@
 
 #include "data/individual/GenotypeData.h"
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <string>
 #include <vector>
 
@@ -34,6 +36,7 @@ class MLMAWorkflow : public GenotypeData {
         bool force_converge_ = false;
         bool no_converge_ = false;
         bool allow_constrained_run_ = false;
+        gcta_linalg::ExecutionContext association_context_;
     };
 
     MLMAWorkflow(GenotypeData&& data, Options options);

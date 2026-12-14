@@ -331,12 +331,15 @@ Input: exactly one genotype source (`--bfile`, `--mbfile` or a MACH/BEAGLE dosag
 | `--subtract-grm <prefix>` | GRM prefix | unset | `subtract_grm_file_`; requires `--grm`, rejects `--mgrm` |
 | `--inbred` | flag | off | `inbred_` (inbred diagonal of the constructed GRM); rejected beside `--grm`/`--mgrm` |
 | `--no-adjust-covariates` | flag | off | `no_adjust_covariates_` |
+| `--device <cpu\|cuda\|metal>` | `cpu`, `cuda`, `metal` | `cpu` | `association_context_.backend` (`cpu` keeps the pinned per-marker `cblas_sgemv`/`cblas_sgemm` path; `cuda`/`metal` run the batched FP32 association scan) |
+| `--gpu-id <n>` | integer ≥ 0 | `0` | `association_context_.device_id` (requires `--device cuda` or `--device metal`) |
 
 - `--priors-var` and `--fixed-var` are mutually exclusive. `--subtract-grm` requires `--grm` and rejects `--mgrm` (legacy enforced both rules at runtime); `--input-format` is rejected without a GRM input.
 - `--inbred` has no legacy MLMA equivalent: the legacy dispatch always ran the GRM construction for `--make-grm-inbred`, so the option is pinned by a typed-side smoke run rather than a byte comparison.
 - `--no-adjust-covariates` replaces `--mlma-no-adj-covar` and `--mlma-no-preadj-covar`, which set the same field; it only takes effect with a covariate input.
 - The legacy "disabled in this analysis" warning surface is removed by omission: `--gxe`, `--update-sex`, `--grm-adj`, `--dc`, `--grm-cutoff`, `--reml-est-fix`, `--reml-est-fix-varcov`, `--reml-pred-rand`, `--cvblup`, the likelihood-ratio pair, `--bending`, `--diag-one`, `--prevalence`, `--gxqe` and `--res-diag` are not registered and are usage errors.
 - `mlma loco` constructs one leave-one-chromosome-out GRM per chromosome when no GRM input is given; a genotype set with a single chromosome keeps the legacy runtime error with exit 1.
+- `--device cuda|metal` is checked when the command starts, before the genotypes are read; an unsupported build, a host without a device or an out-of-range `--gpu-id` exits 1 with the log only. `--device cpu` (the default) keeps the legacy per-marker `cblas_sgemv`/`cblas_sgemm` path byte-identical to the pinned reference.
 - Both actions register the shared single-SNP and region filters. The four region windows are usage errors with a dosage source (the dosage loader has no marker table); `--extract-snp`/`--exclude-snp` stay available there.
 - Both actions apply the shared dosage rules: `--imput-rsq` and `--update-imput-rsq` are usage errors without a dosage source, and `--chr` and `--autosome` are usage errors with one. A dosage source without those filters still fails at runtime with the hard-call diagnostic.
 

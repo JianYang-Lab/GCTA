@@ -6,6 +6,9 @@
 
 #include "infra/Logger.h"
 
+#include "linalg/Gemm.h"
+#include "linalg/MatrixView.hpp"
+
 #include <Eigen/Dense>
 
 #include <algorithm>
@@ -184,8 +187,174 @@ void mlma::subtract_grm(Matrix<Scalar>& base, const Eigen::MatrixXf& base_n,
     }
 }
 
+namespace {
+
+// The device scan needs the inverse-variance matrix in column-major storage,
+// which is the same layout the floating-point views expect. Taking it clears
+// the Eigen source exactly like the legacy path, so both routes free it at the
+// same point of the run.
+template <typename InputType>
+Eigen::MatrixXf take_inverse_variance(const InputType& input) {
+    const unsigned long num_indi = input.sample_count_;
+    Eigen::MatrixXf inverse_variance(num_indi, num_indi);
+    #pragma omp parallel for
+    for (unsigned long i = 0; i < num_indi; i++) {
+        for (unsigned long j = 0; j < num_indi; j++) inverse_variance(i, j) = input.inverse_variance_(i, j);
+    }
+    input.inverse_variance_.resize(0, 0);
+    return inverse_variance;
+}
+
+// Markers per sub-batch: the projected genotype panel of one GEMM is bounded
+// by 64 MiB and by 1024 markers, so a device staging buffer stays small while
+// one read block still amortizes the per-call overhead.
+int device_batch_cap(unsigned long num_indi) {
+    return std::max<int>(
+        1, std::min<int>(1024, static_cast<int>((64ULL * 1024 * 1024) /
+                                                (std::max<std::size_t>(1, num_indi) * sizeof(float)))));
+}
+
+// Batched association scan on a GPU backend: one GEMM per sub-batch replaces
+// the per-marker gemv of the pinned CPU path. Only the projection is batched;
+// the per-marker statistics below keep the CPU path's arithmetic order.
+template <typename Scalar>
+mlma::Result<Scalar> run_batched_device(const mlma::Input<Scalar>& input) {
+    const int max_block_size = 10000;
+    const unsigned long num_indi = input.sample_count_;
+    const unsigned long num_marker = input.marker_count_;
+    const auto marker_total = static_cast<int>(num_marker);
+    const Eigen::MatrixXf inverse_variance = take_inverse_variance(input);
+    const Eigen::Map<const Eigen::VectorXf> pheno_vec(input.phenotype_, num_indi);
+    const int batch_cap = device_batch_cap(num_indi);
+    Eigen::MatrixXf inverse_variance_design(num_indi, std::min<int>(batch_cap, marker_total));
+
+    mlma::Result<Scalar> result;
+    result.beta_.resize(num_marker);
+    result.se_ = mlma::Vector<Scalar>::Zero(num_marker);
+    result.pval_ = mlma::Vector<Scalar>::Constant(num_marker, 2.0);
+    LOGGER << "\nRunning association tests for " << num_marker << " SNPs ..." << std::endl;
+
+    const gcta_linalg::ConstMatrixView<float> inverse_variance_view(inverse_variance);
+    for (int block_start = 0; block_start < marker_total; block_start += max_block_size) {
+        const int block_size = std::min(max_block_size, marker_total - block_start);
+        const Eigen::MatrixXf block = input.read_block_(block_start, block_size);
+        for (int sub_start = 0; sub_start < block_size; sub_start += batch_cap) {
+            const int sub_cols = std::min(batch_cap, block_size - sub_start);
+            const gcta_linalg::ConstMatrixView<float> genotype_view(
+                block.data() + static_cast<Eigen::Index>(sub_start) * block.outerStride(), block.rows(), sub_cols,
+                block.outerStride());
+            const gcta_linalg::MatrixView<float> design_view(
+                inverse_variance_design.data(), inverse_variance_design.rows(), sub_cols,
+                inverse_variance_design.outerStride());
+            gcta_linalg::gemm<float>(input.execution_context_, inverse_variance_view, genotype_view, design_view);
+            for (int local = 0; local < sub_cols; local++) {
+                const Eigen::Index marker = static_cast<Eigen::Index>(block_start + sub_start + local);
+                const float info = block.col(sub_start + local).dot(inverse_variance_design.col(local));
+                const float score = pheno_vec.dot(inverse_variance_design.col(local));
+                result.se_[marker] = 1.0 / info;
+                result.beta_[marker] = result.se_[marker] * score;
+                if (result.se_[marker] > 1.0e-30) {
+                    result.se_[marker] = std::sqrt(result.se_[marker]);
+                    const double chisq = result.beta_[marker] / result.se_[marker];
+                    result.pval_[marker] = distributions::chi_square_upper_sentinel(chisq * chisq, 1);
+                }
+            }
+        }
+    }
+    return result;
+}
+
+// Covariate-adjusted counterpart: XtViX and XtViy are precomputed once, so a
+// sub-batch only adds the SNP columns before inverting the small information
+// matrix per marker.
+template <typename Scalar>
+mlma::Result<Scalar> run_with_covariates_batched_device(const mlma::CovariateInput<Scalar>& input) {
+    const int max_block_size = 10000;
+    const unsigned long num_indi = input.sample_count_;
+    const unsigned long num_marker = input.marker_count_;
+    const int covariate_count = input.covariate_count_;
+    const int column_count = covariate_count + 1;
+    const auto marker_total = static_cast<int>(num_marker);
+    const Eigen::MatrixXf inverse_variance = take_inverse_variance(input);
+    const Eigen::Map<const Eigen::VectorXf> pheno_vec(input.phenotype_, num_indi);
+    const int batch_cap = device_batch_cap(num_indi);
+
+    Eigen::MatrixXf fixed_effects(num_indi, covariate_count);
+    for (unsigned long i = 0; i < num_indi; i++) {
+        for (int j = 0; j < covariate_count; j++) fixed_effects(i, j) = input.fixed_effects_(i, j);
+    }
+    const gcta_linalg::ConstMatrixView<float> inverse_variance_view(inverse_variance);
+    Eigen::MatrixXf inverse_variance_fixed_effects(num_indi, covariate_count);
+    if (covariate_count > 0) {
+        const gcta_linalg::ConstMatrixView<float> fixed_effects_view(fixed_effects);
+        const gcta_linalg::MatrixView<float> inverse_variance_fixed_effects_view(
+            inverse_variance_fixed_effects.data(), inverse_variance_fixed_effects.rows(),
+            inverse_variance_fixed_effects.cols(), inverse_variance_fixed_effects.outerStride());
+        gcta_linalg::gemm<float>(input.execution_context_, inverse_variance_view, fixed_effects_view,
+                                 inverse_variance_fixed_effects_view);
+    }
+    const Eigen::MatrixXf fixed_effects_information = fixed_effects.transpose() * inverse_variance_fixed_effects;
+    const Eigen::VectorXf fixed_effects_score = inverse_variance_fixed_effects.transpose() * pheno_vec;
+    Eigen::MatrixXf inverse_variance_design(num_indi, std::min<int>(batch_cap, marker_total));
+
+    mlma::Result<Scalar> result;
+    result.beta_.resize(num_marker);
+    result.se_ = mlma::Vector<Scalar>::Zero(num_marker);
+    result.pval_ = mlma::Vector<Scalar>::Constant(num_marker, 2.0);
+    LOGGER << "\nRunning association tests for " << num_marker << " SNPs ..." << std::endl;
+
+    std::vector<float> covariate_information(static_cast<std::size_t>(column_count) * column_count);
+    std::vector<float> covariate_score(column_count);
+    for (int block_start = 0; block_start < marker_total; block_start += max_block_size) {
+        const int block_size = std::min(max_block_size, marker_total - block_start);
+        const Eigen::MatrixXf block = input.read_block_(block_start, block_size);
+        for (int sub_start = 0; sub_start < block_size; sub_start += batch_cap) {
+            const int sub_cols = std::min(batch_cap, block_size - sub_start);
+            const gcta_linalg::ConstMatrixView<float> genotype_view(
+                block.data() + static_cast<Eigen::Index>(sub_start) * block.outerStride(), block.rows(), sub_cols,
+                block.outerStride());
+            const gcta_linalg::MatrixView<float> design_view(
+                inverse_variance_design.data(), inverse_variance_design.rows(), sub_cols,
+                inverse_variance_design.outerStride());
+            gcta_linalg::gemm<float>(input.execution_context_, inverse_variance_view, genotype_view, design_view);
+            const Eigen::MatrixXf genotype_information =
+                fixed_effects.transpose() * inverse_variance_design.leftCols(sub_cols);
+            for (int local = 0; local < sub_cols; local++) {
+                const Eigen::Index marker = static_cast<Eigen::Index>(block_start + sub_start + local);
+                for (int row = 0; row < covariate_count; row++) {
+                    for (int col = 0; col < covariate_count; col++) {
+                        covariate_information[row * column_count + col] = fixed_effects_information(row, col);
+                    }
+                    covariate_information[row * column_count + covariate_count] = genotype_information(row, local);
+                    covariate_information[covariate_count * column_count + row] = genotype_information(row, local);
+                }
+                covariate_information[covariate_count * column_count + covariate_count] =
+                    block.col(sub_start + local).dot(inverse_variance_design.col(local));
+                if (!input.invert_(column_count, covariate_information.data())) LOGGER.e(0, "Xt_Vi_X is not invertible.");
+                for (int row = 0; row < covariate_count; row++) covariate_score[row] = fixed_effects_score[row];
+                covariate_score[covariate_count] = pheno_vec.dot(inverse_variance_design.col(local));
+                double beta = 0.0;
+                for (int k = 0; k < column_count; k++) {
+                    beta += covariate_information[covariate_count * column_count + k] * covariate_score[k];
+                }
+                result.beta_[marker] = beta;
+                result.se_[marker] = covariate_information[covariate_count * column_count + covariate_count];
+                if (result.se_[marker] > 1.0e-30) {
+                    result.se_[marker] = std::sqrt(result.se_[marker]);
+                    const double chisq = result.beta_[marker] / result.se_[marker];
+                    result.pval_[marker] = distributions::chi_square_upper_sentinel(chisq * chisq, 1);
+                }
+            }
+        }
+    }
+    return result;
+}
+
+} // namespace
+
 template <typename Scalar>
 mlma::Result<Scalar> mlma::run(const Input<Scalar>& input) {
+    if (input.execution_context_.backend != gcta_linalg::BackendKind::Cpu) return run_batched_device(input);
     const int max_block_size = 10000;
     const unsigned long num_indi = input.sample_count_;
     const unsigned long num_marker = input.marker_count_;
@@ -240,6 +409,9 @@ mlma::Result<Scalar> mlma::run(const Input<Scalar>& input) {
 
 template <typename Scalar>
 mlma::Result<Scalar> mlma::run_with_covariates(const CovariateInput<Scalar>& input) {
+    if (input.execution_context_.backend != gcta_linalg::BackendKind::Cpu) {
+        return run_with_covariates_batched_device(input);
+    }
     const int max_block_size = 10000;
     const unsigned long num_indi = input.sample_count_;
     const unsigned long num_marker = input.marker_count_;
