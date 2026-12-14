@@ -66,6 +66,17 @@ fi
 # checked at its real bounds.
 CMAKE_ARGS+=("-DCMAKE_CXX_FLAGS=-D_GLIBCXX_ASSERTIONS")
 
+# Sanitizer builds emit large temporary assembly files that can exhaust a small
+# or quota-limited /tmp tmpfs; keep them beside the build tree unless the
+# caller selected TMPDIR explicitly.
+SANITIZER_TMPDIR=""
+if [[ -z "${TMPDIR:-}" ]]; then
+    mkdir -p "$(dirname "${BUILD}")"
+    SANITIZER_TMPDIR="$(mktemp -d "$(dirname "${BUILD}")/.gcta-sanitizer-tmp.XXXXXX")"
+    export TMPDIR="${SANITIZER_TMPDIR}"
+    trap 'rm -rf "${SANITIZER_TMPDIR}"' EXIT
+fi
+
 if [[ -n "${1:-}" ]]; then
     cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo \

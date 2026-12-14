@@ -94,6 +94,17 @@ validate_build_directory() {
 validate_build_directory "${BUILD}"
 
 cmake -E remove_directory "${BUILD}"
+# Instrumented builds emit large temporary assembly files and gcov intermediates
+# that can exhaust a small or quota-limited /tmp tmpfs; keep them beside (not
+# inside) the build tree so gcovr/find scans of ${BUILD} never pick up test
+# temp files, unless the caller selected TMPDIR explicitly.
+COVERAGE_TMPDIR=""
+if [[ -z "${TMPDIR:-}" ]]; then
+    mkdir -p "$(dirname "${BUILD}")"
+    COVERAGE_TMPDIR="$(mktemp -d "$(dirname "${BUILD}")/.gcta-coverage-tmp.XXXXXX")"
+    export TMPDIR="${COVERAGE_TMPDIR}"
+    trap 'rm -rf "${COVERAGE_TMPDIR}"' EXIT
+fi
 if [[ -n "${1:-}" ]]; then
     # The ${name+...} guard keeps an empty CMAKE_ARGS (no MKL_DIR, no reference)
     # legal under set -u: Apple's bash 3.2 reports an empty array as unbound.
