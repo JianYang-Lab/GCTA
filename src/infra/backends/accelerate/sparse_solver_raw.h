@@ -4,6 +4,14 @@ namespace infra {
 namespace accelerate_sparse {
 
 struct FactorHandle;
+struct SymbolicHandle;
+
+SymbolicHandle* analyze_ldlt_double(int dim, const long* col_starts, const int* row_indices);
+void destroy_symbolic(SymbolicHandle* handle);
+FactorHandle* factor_ldlt_double(int dim, const long* col_starts, const int* row_indices, const double* values);
+FactorHandle* factor_ldlt_symbolic_double(const SymbolicHandle* symbolic, int dim, const long* col_starts,
+                                          const int* row_indices, const double* values);
+void extract_ldlt_diagonal_double(const FactorHandle* handle, int dim, double* diagonal);
 
 FactorHandle* factor_double(int dim, const long* col_starts, const int* row_indices, const double* values);
 void destroy_double(FactorHandle* handle);

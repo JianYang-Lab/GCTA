@@ -26,6 +26,7 @@
 #include "data/individual/Pheno.h"
 
 #include "infra/numeric_backend.h"
+#include "infra/sparse_solver.h"
 
 #include <Eigen/Dense>
 #include <Eigen/IterativeLinearSolvers>
@@ -179,7 +180,7 @@ class FastFAM {
 
     // REML
     std::vector<SpMat, Eigen::aligned_allocator<SpMat>> components_;
-    void log_lreml(const Eigen::Ref<const Eigen::VectorXd> pheno_values, const std::vector<double>& varcomp, double& log_l, double* hinv = nullptr);
+    void log_lreml(const Eigen::Ref<const Eigen::VectorXd> pheno_values, const std::vector<double>& varcomp, double& log_l, double* hinv = nullptr, const infra::SparseSymbolicPattern* symbolic_pattern = nullptr);
 
     void load_model();
 
@@ -236,7 +237,7 @@ class FastFAM {
 
     static bool covar_glm(const Eigen::VectorXd& pheno_vec, const Eigen::MatrixXd& covar, Eigen::Ref<Eigen::VectorXd> fixed_effects, int max_iter = 200, double thresh = 1e-6);
     void init_binary(const SpMat& fam);
-    Eigen::SimplicialLDLT<SpMat> solver_v_;
+    infra::SparseLdltSolver solver_v_;
     Eigen::MatrixXd inverse_variance_covariates_;
     Eigen::MatrixXd fixed_effect_estimator_;
     Eigen::VectorXd mu_;
@@ -251,7 +252,7 @@ class FastFAM {
     void calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
     void get_x(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
     bool bin_grid_reml(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixed_effects, int max_iter, double threshold);
-    double bin_log_l(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix);
+    double bin_log_l(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix, const infra::SparseSymbolicPattern* symbolic_pattern = nullptr);
 
     void output_res_spa(const std::vector<uint8_t>& is_valids, const std::vector<uint32_t> marker_index);
     std::unique_ptr<float[]> test_statistic_;

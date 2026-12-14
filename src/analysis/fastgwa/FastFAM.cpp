@@ -1372,7 +1372,7 @@ double FastFAM::mcreml(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
     return h2;
 }
 
-void FastFAM::log_lreml(const Eigen::Ref<const Eigen::VectorXd> pheno_values, const std::vector<double>& varcomp, double& log_l, double* hinv) {
+void FastFAM::log_lreml(const Eigen::Ref<const Eigen::VectorXd> pheno_values, const std::vector<double>& varcomp, double& log_l, double* hinv, const infra::SparseSymbolicPattern* symbolic_pattern) {
     int n_comp = varcomp.size();
     int sample_count = components_[0].cols();
 
@@ -1381,16 +1381,22 @@ void FastFAM::log_lreml(const Eigen::Ref<const Eigen::VectorXd> pheno_values, co
         covariance_matrix += varcomp[j] * components_[j];
     }
 
-    Eigen::SimplicialLDLT<SpMat> v_ldlt_solver;
-    v_ldlt_solver.compute(covariance_matrix);
-    if (v_ldlt_solver.info() != Eigen::Success) {
+    infra::SparseLdltSolver v_ldlt_solver;
+    const bool factored = symbolic_pattern != nullptr ? v_ldlt_solver.factorize(*symbolic_pattern, covariance_matrix)
+                                                      : v_ldlt_solver.compute(covariance_matrix);
+    if (!factored) {
         LOGGER.e(0, "the V matrix is not invertible.");
     }
 
-    Eigen::VectorXd diagonal = v_ldlt_solver.vectorD();
-    double logdet_v = diagonal.array().log().sum();
+    double logdet_v;
+    if (!v_ldlt_solver.log_determinant(logdet_v)) {
+        LOGGER.e(0, "the V matrix is not invertible.");
+    }
 
-    Eigen::MatrixXd solved_covariates = v_ldlt_solver.solve(covar_); // n*c
+    Eigen::MatrixXd solved_covariates;
+    if (!v_ldlt_solver.solve(covar_, solved_covariates)) {
+        LOGGER.e(0, "the V matrix is not invertible.");
+    }
 
     Eigen::MatrixXd xt_vi_x = covar_.transpose() * solved_covariates; // c*c
     INVmethod method = INVmethod::InvFqr;
@@ -1403,7 +1409,10 @@ void FastFAM::log_lreml(const Eigen::Ref<const Eigen::VectorXd> pheno_values, co
     Eigen::MatrixXd b_proj_t = solved_covariates * xt_vi_x;   // n*c
     Eigen::VectorXd b2 = b_proj_t.transpose() * pheno_values; // c*1
     Eigen::VectorXd resi = pheno_values - covar_ * b2;        // n*1
-    Eigen::VectorXd py = v_ldlt_solver.solve(resi);
+    Eigen::VectorXd py;
+    if (!v_ldlt_solver.solve(resi, py)) {
+        LOGGER.e(0, "the V matrix is not invertible.");
+    }
 
     log_l = -0.5 * (logdet_v + logdet_xt_vi_x + pheno_values.dot(py));
 
@@ -1416,7 +1425,11 @@ void FastFAM::log_lreml(const Eigen::Ref<const Eigen::VectorXd> pheno_values, co
         Eigen::MatrixXd hi(n_comp, n_comp);
         for (int i = 0; i < n_comp; i++) {
             Eigen::VectorXd cur_a_py = a_py.col(i);
-            Eigen::VectorXd cvec = v_ldlt_solver.solve(cur_a_py) - solved_covariates * (b_proj_t.transpose() * cur_a_py);
+            Eigen::VectorXd solved_a_py;
+            if (!v_ldlt_solver.solve(cur_a_py, solved_a_py)) {
+                LOGGER.e(0, "the V matrix is not invertible.");
+            }
+            Eigen::VectorXd cvec = solved_a_py - solved_covariates * (b_proj_t.transpose() * cur_a_py);
             hi(i, i) = 0.5 * cur_a_py.dot(cvec);
             for (int j = 0; j < i; j++) {
                 hi(j, i) = 0.5 * a_py.col(j).dot(cvec);
@@ -1445,6 +1458,10 @@ double FastFAM::sp_reml(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<cons
     components_[1].setIdentity();
 
     double variance_phenotypic = pheno_values.array().square().sum() / (sample_count - 1);
+
+    SpMat pattern_matrix = components_[0] + components_[1];
+    infra::SparseSymbolicPattern symbolic_pattern;
+    const bool has_pattern = symbolic_pattern.analyze(pattern_matrix);
 
     std::vector<int> trails = {101, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16};
     double max_variance_genetic = variance_phenotypic * options_d_["h2_limit"];
@@ -1484,7 +1501,7 @@ double FastFAM::sp_reml(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<cons
                 varcomp[0] = start + i * step;
                 varcomp[1] = variance_phenotypic - varcomp[0];
                 double log_l;
-                log_lreml(pheno_values, varcomp, log_l);
+                log_lreml(pheno_values, varcomp, log_l, nullptr, has_pattern ? &symbolic_pattern : nullptr);
                 varcomps[i] = varcomp[0];
                 log_ls[i] = log_l;
             }
@@ -1581,7 +1598,7 @@ double FastFAM::sp_reml(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<cons
     std::vector<double> varcomp(n_comp);
     varcomp[0] = variance_genetic;
     varcomp[1] = variance_residual;
-    log_lreml(pheno_values, varcomp, log_l, hinv.data());
+    log_lreml(pheno_values, varcomp, log_l, hinv.data(), has_pattern ? &symbolic_pattern : nullptr);
 
     LOGGER << "logL: " << log_l << std::endl;
 
@@ -1625,6 +1642,10 @@ double FastFAM::sp_reml_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<
 
     double variance_phenotypic = pheno_values.array().square().sum() / (sample_count - 1);
 
+    SpMat pattern_matrix = components_[0] + components_[1];
+    infra::SparseSymbolicPattern symbolic_pattern;
+    const bool has_pattern = symbolic_pattern.analyze(pattern_matrix);
+
     std::vector<int> trails = {101, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16};
     double max_variance_genetic = variance_phenotypic * options_d_["h2_limit"];
     double start = 0;
@@ -1663,7 +1684,7 @@ double FastFAM::sp_reml_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<
                 varcomp[0] = start + i * step;
                 varcomp[1] = variance_phenotypic - varcomp[0];
                 double log_l;
-                log_lreml(pheno_values, varcomp, log_l);
+                log_lreml(pheno_values, varcomp, log_l, nullptr, has_pattern ? &symbolic_pattern : nullptr);
                 varcomps[i] = varcomp[0];
                 log_ls[i] = log_l;
             }
@@ -1760,7 +1781,7 @@ double FastFAM::sp_reml_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<
     std::vector<double> varcomp(n_comp);
     varcomp[0] = variance_genetic;
     varcomp[1] = variance_residual;
-    log_lreml(pheno_values, varcomp, log_l, hinv.data());
+    log_lreml(pheno_values, varcomp, log_l, hinv.data(), has_pattern ? &symbolic_pattern : nullptr);
 
     LOGGER << "logL: " << log_l << std::endl;
 
@@ -3281,21 +3302,24 @@ double var_vector(const Eigen::Ref<Eigen::VectorXd> vec) {
     return (vec_mean.dot(vec_mean) / (vec.size() - 1));
 }
 
-double FastFAM::bin_log_l(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix) {
+double FastFAM::bin_log_l(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix, const infra::SparseSymbolicPattern* symbolic_pattern) {
     SpMat covariance_matrix = weight_matrix + cur_tao * fam;
-    Eigen::SimplicialLDLT<SpMat> v_ldlt_solver;
-    v_ldlt_solver.compute(covariance_matrix);
-    if (v_ldlt_solver.info() != Eigen::Success) {
+    infra::SparseLdltSolver v_ldlt_solver;
+    const bool factored = symbolic_pattern != nullptr ? v_ldlt_solver.factorize(*symbolic_pattern, covariance_matrix)
+                                                      : v_ldlt_solver.compute(covariance_matrix);
+    if (!factored) {
         LOGGER.e(0, "the V matrix is not invertible.");
     }
 
-    Eigen::MatrixXd solved_covariates = v_ldlt_solver.solve(design_matrix); // n*c
-    if (v_ldlt_solver.info() != Eigen::Success) {
+    Eigen::MatrixXd solved_covariates;
+    if (!v_ldlt_solver.solve(design_matrix, solved_covariates)) {
         LOGGER.e(0, "the ViX matrix is not invertible.");
     }
 
-    Eigen::VectorXd diagonal = v_ldlt_solver.vectorD();
-    double logdet_v = diagonal.array().log().sum();
+    double logdet_v;
+    if (!v_ldlt_solver.log_determinant(logdet_v)) {
+        LOGGER.e(0, "the V matrix is not invertible.");
+    }
 
     auto xt_vx_solver = (design_matrix.transpose() * solved_covariates).colPivHouseholderQr();
     if (!xt_vx_solver.isInvertible()) {
@@ -3304,7 +3328,11 @@ double FastFAM::bin_log_l(double cur_tao, const SpMat& fam, const SpMat& weight_
     double logdet_xt_vx = xt_vx_solver.logAbsDeterminant();
 
     Eigen::MatrixXd coefficient_estimator = xt_vx_solver.solve(solved_covariates.transpose()); // c*n
-    Eigen::VectorXd py = v_ldlt_solver.solve(response) - solved_covariates * (coefficient_estimator * response);
+    Eigen::VectorXd solved_response;
+    if (!v_ldlt_solver.solve(response, solved_response)) {
+        LOGGER.e(0, "the V matrix is not invertible.");
+    }
+    Eigen::VectorXd py = solved_response - solved_covariates * (coefficient_estimator * response);
 
     return (-0.5 * (logdet_v + logdet_xt_vx + response.dot(py)));
 }
@@ -3330,18 +3358,24 @@ bool FastFAM::bin_grid_reml(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixed_
 
     double cur_tao = options_d_["tao_start"] * var_vector(working_response);
 
+    // One symbolic factorization covers the whole REML grid: every covariance
+    // matrix is a numeric combination of the same weight_matrix + fam pattern.
+    SpMat pattern_matrix = weight_matrix + fam;
+    infra::SparseSymbolicPattern symbolic_pattern;
+    symbolic_pattern.analyze(pattern_matrix);
+
     {
         // test the tao val
 
         weight_matrix.diagonal() = inverse_binomial_variance;
         SpMat covariance_matrix = weight_matrix + cur_tao * fam;
-        solver_v_.compute(covariance_matrix);
-
-        if (solver_v_.info() != Eigen::Success) {
+        if (!solver_v_.factorize(symbolic_pattern, covariance_matrix)) {
             LOGGER.e(0, "can't invert the V matrix!");
         }
 
-        inverse_variance_covariates_ = solver_v_.solve(covar_); // n*c
+        if (!solver_v_.solve(covar_, inverse_variance_covariates_)) { // n*c
+            LOGGER.e(0, "can't invert the V matrix!");
+        }
 
         auto xt_vx_solver = (covar_.transpose() * inverse_variance_covariates_).colPivHouseholderQr();
         if (!xt_vx_solver.isInvertible()) {
@@ -3349,7 +3383,10 @@ bool FastFAM::bin_grid_reml(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixed_
         }
 
         fixed_effect_estimator_ = xt_vx_solver.solve(inverse_variance_covariates_.transpose()); // c*n
-        Eigen::VectorXd inverse_variance_working_response = solver_v_.solve(working_response);
+        Eigen::VectorXd inverse_variance_working_response;
+        if (!solver_v_.solve(working_response, inverse_variance_working_response)) {
+            LOGGER.e(0, "can't invert the V matrix!");
+        }
 
         fixed_effects = fixed_effect_estimator_ * working_response;
         xa_b = working_response.array() - inverse_binomial_variance.array() * (inverse_variance_working_response - inverse_variance_covariates_ * fixed_effects).array();
@@ -3471,7 +3508,7 @@ bool FastFAM::bin_grid_reml(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixed_
                 const numeric_backend::ScopedSingleThreadBlas blas_guard;
                 double tao_value = start + i * step;
                 varcomps[i] = tao_value;
-                log_ls[i] = bin_log_l(tao_value, fam, weight_matrix, working_response, covar_);
+                log_ls[i] = bin_log_l(tao_value, fam, weight_matrix, working_response, covar_, &symbolic_pattern);
             }
 
             double max_log_likelihood = -1e300;
@@ -3538,13 +3575,13 @@ bool FastFAM::bin_grid_reml(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixed_
             num_ab_tol = 0;
         }
         SpMat covariance_matrix = weight_matrix + cur_tao * fam;
-        solver_v_.compute(covariance_matrix);
-
-        if (solver_v_.info() != Eigen::Success) {
+        if (!solver_v_.factorize(symbolic_pattern, covariance_matrix)) {
             LOGGER.e(0, "can't invert the V matrix.");
         }
 
-        inverse_variance_covariates_ = solver_v_.solve(covar_); // n*c
+        if (!solver_v_.solve(covar_, inverse_variance_covariates_)) { // n*c
+            LOGGER.e(0, "can't invert the V matrix.");
+        }
 
         auto xt_vx_solver = (covar_.transpose() * inverse_variance_covariates_).colPivHouseholderQr();
         if (!xt_vx_solver.isInvertible()) {
@@ -3552,7 +3589,10 @@ bool FastFAM::bin_grid_reml(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixed_
         }
 
         fixed_effect_estimator_ = xt_vx_solver.solve(inverse_variance_covariates_.transpose()); // c*n
-        Eigen::VectorXd inverse_variance_working_response = solver_v_.solve(working_response);
+        Eigen::VectorXd inverse_variance_working_response;
+        if (!solver_v_.solve(working_response, inverse_variance_working_response)) {
+            LOGGER.e(0, "can't invert the V matrix.");
+        }
 
         fixed_effects = fixed_effect_estimator_ * working_response;
         xa_b = working_response.array() - inverse_binomial_variance.array() * (inverse_variance_working_response - inverse_variance_covariates_ * fixed_effects).array();
@@ -3599,15 +3639,15 @@ bool FastFAM::bin_grid_reml(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixed_
     // for
     weight_matrix.diagonal() = inverse_binomial_variance;
     SpMat covariance_matrix = weight_matrix + cur_tao * fam;
-    solver_v_.compute(covariance_matrix);
-
-    tao_val_ = cur_tao;
-
-    if (solver_v_.info() != Eigen::Success) {
+    if (!solver_v_.factorize(symbolic_pattern, covariance_matrix)) {
         LOGGER.e(0, "can't invert the V matrix.");
     }
 
-    inverse_variance_covariates_ = solver_v_.solve(covar_); // n*c
+    tao_val_ = cur_tao;
+
+    if (!solver_v_.solve(covar_, inverse_variance_covariates_)) { // n*c
+        LOGGER.e(0, "can't invert the V matrix.");
+    }
 
     auto xt_vx_solver = (covar_.transpose() * inverse_variance_covariates_).colPivHouseholderQr();
     if (!xt_vx_solver.isInvertible()) {
@@ -3705,7 +3745,11 @@ void FastFAM::bin_grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& 
             if (item.valid_) {
                 Eigen::Map<Eigen::VectorXd> cur_geno(item.geno_.data(), num_indi_);
                 if (b_precise_covar_) condition_covar_bin_reg(cur_geno);
-                Eigen::VectorXd pg = solver_v_.solve(cur_geno) - inverse_variance_covariates_ * (fixed_effect_estimator_ * cur_geno);
+                Eigen::VectorXd solved_geno;
+                if (!solver_v_.solve(cur_geno, solved_geno)) {
+                    LOGGER.e(0, "the V matrix is not invertible.");
+                }
+                Eigen::VectorXd pg = solved_geno - inverse_variance_covariates_ * (fixed_effect_estimator_ * cur_geno);
                 Eigen::VectorXd wg = d_wp_.cwiseProduct(cur_geno);
                 double gamma_value = cur_geno.dot(pg) / cur_geno.dot(wg);
                 grammar_gamma_estimates_[index_cur_marker] = gamma_value;
@@ -3744,6 +3788,13 @@ void FastFAM::bin_grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& 
 
         Eigen::MatrixXd correction = inverse_variance_covariates_ * (fixed_effect_estimator_ * xcur);
 
+        // One batched solve for the whole block instead of one solve per marker.
+        Eigen::MatrixXd rhs_batch = xcur;
+        Eigen::MatrixXd solved_batch;
+        if (!solver_v_.solve(rhs_batch, solved_batch)) {
+            LOGGER.e(0, "the V matrix is not invertible.");
+        }
+
         for (int j = 0; j < cur_size; j++) {
             int i = start + j;
             int index_cur_marker = num_grammar_markers_ + i;
@@ -3751,7 +3802,7 @@ void FastFAM::bin_grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& 
             if (!is_valids[i]) {
                 continue;
             }
-            Eigen::VectorXd pg = solver_v_.solve(xcur.col(j)) - correction.col(j);
+            Eigen::VectorXd pg = solved_batch.col(j) - correction.col(j);
             const double* x_col = xcur.col(j).data();
             double numerator = 0, denominator = 0;
             for (uint32_t row = 0; row < num_indi_; row++) {

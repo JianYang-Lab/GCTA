@@ -427,7 +427,7 @@ gcta_add_unit_test(infra.numeric_backend numeric_backend_test
     LABELS backend backend-${GCTA_MATH_BACKEND})
 
 gcta_add_unit_test(infra.sparse_solver sparse_solver_test
-    LIBRARIES gcta_infra Eigen3::Eigen
+    LIBRARIES gcta_infra Eigen3::Eigen OpenMP::OpenMP_CXX
     MATH
     LABELS backend backend-${GCTA_MATH_BACKEND})
 
