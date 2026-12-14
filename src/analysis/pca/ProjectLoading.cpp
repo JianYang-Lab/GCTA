@@ -171,6 +171,7 @@ void project_loading::project(const std::string& loading_prefix, const std::stri
 
         #pragma omp parallel
         {
+            const numeric_backend::ScopedSingleThreadBlas blas_guard;
             Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> genotypes(marker_count, block_capacity);
 
             #pragma omp for schedule(static, 1)
@@ -196,8 +197,8 @@ void project_loading::project(const std::string& loading_prefix, const std::stri
                                                                     genotypes.outerStride());
                 gcta_linalg::MatrixView<T> output_view(pcs.data() + block_start, block_size, output_count,
                                                        pcs.outerStride());
-                // Vendor BLAS keeps its process threading (MKL_NUM_THREADS and
-                // equivalents) and may run in every block thread.
+                // Each worker pins BLAS to one thread above so block products
+                // do not oversubscribe the OpenMP team.
                 gcta_linalg::gemm(gcta_linalg::ExecutionContext{}, genotype_view, loading_view, output_view,
                                   gcta_linalg::Transpose::Yes, gcta_linalg::Transpose::Yes);
                 LOGGER << std::to_string(block_start + block_size) + "\r" << std::flush;

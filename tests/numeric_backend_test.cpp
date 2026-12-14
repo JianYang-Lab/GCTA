@@ -58,17 +58,40 @@ bool check_blas_products() {
 
 int main() {
     numeric_backend::initialize();
+    numeric_backend::set_num_threads(0);
+    if (!check_blas_products()) return fail("clamped single-thread BLAS products failed");
+
     numeric_backend::set_num_threads(1);
     if (!check_blas_products()) return fail("single-thread BLAS products failed");
+#if defined(EIGEN_USE_MKL_ALL)
+    if (MKL_Get_Max_Threads() != 1 || MKL_Get_Dynamic() != 0) {
+        return fail("MKL single-thread configuration did not take effect");
+    }
+#endif
 
     numeric_backend::set_num_threads(4);
     if (!check_blas_products()) return fail("multi-thread BLAS products failed");
+#if defined(EIGEN_USE_MKL_ALL)
+    if (MKL_Get_Max_Threads() != 4 || MKL_Get_Dynamic() != 0) {
+        return fail("MKL multi-thread configuration did not take effect");
+    }
+#endif
 
     {
         const numeric_backend::ScopedSingleThreadBlas guard;
+#if defined(EIGEN_USE_MKL_ALL)
+        if (MKL_Set_Num_Threads_Local(1) != 1) {
+            return fail("ScopedSingleThreadBlas did not pin MKL local threads to 1");
+        }
+#endif
         if (!check_blas_products()) return fail("scoped single-thread BLAS products failed");
     }
 
+#if defined(EIGEN_USE_MKL_ALL)
+    if (MKL_Set_Num_Threads_Local(0) != 0) {
+        return fail("ScopedSingleThreadBlas did not restore previous MKL local thread state");
+    }
+#endif
     if (!check_blas_products()) return fail("post-scope BLAS products failed");
 
 #if defined(__APPLE__)

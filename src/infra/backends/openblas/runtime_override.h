@@ -11,4 +11,5 @@
 // error on every platform, including those without the override.
 namespace numeric_backend::detail {
 void apply_runtime_override();
-}
+void set_override_num_threads(int num_threads);
+} // namespace numeric_backend::detail

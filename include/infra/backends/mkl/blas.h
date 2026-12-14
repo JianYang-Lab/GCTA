@@ -63,15 +63,22 @@ inline void syrk_call(const char* uplo, const char* trans, const BlasIndex* orde
     ::dsyrk(uplo, trans, order, inner, alpha, input, lda, beta, output, ldc);
 }
 
-// MKL respects the surrounding OpenMP nesting policy directly, so no
-// per-thread BLAS toggle is needed inside an OpenMP parallel region.
+// Pin the calling thread's MKL work to one thread while an enclosing OpenMP
+// parallel region already owns concurrency, and restore the previous
+// thread-local limit (0 = process default) on scope exit.
 class ScopedSingleThreadBlas {
   public:
-    ScopedSingleThreadBlas() = default;
-    ~ScopedSingleThreadBlas() = default;
+    ScopedSingleThreadBlas() : previous_threads_(::MKL_Set_Num_Threads_Local(1)) {
+    }
+    ~ScopedSingleThreadBlas() {
+        ::MKL_Set_Num_Threads_Local(previous_threads_);
+    }
 
     ScopedSingleThreadBlas(const ScopedSingleThreadBlas&) = delete;
     ScopedSingleThreadBlas& operator=(const ScopedSingleThreadBlas&) = delete;
+
+  private:
+    int previous_threads_;
 };
 
 } // namespace numeric_backend

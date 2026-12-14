@@ -9,5 +9,8 @@ namespace detail {
 void apply_runtime_override() {
 }
 
+void set_override_num_threads(int) {
+}
+
 } // namespace detail
 } // namespace numeric_backend

@@ -1473,15 +1473,19 @@ double FastFAM::sp_reml(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<cons
         std::vector<double> varcomps(n_trails);
         std::vector<double> log_ls(n_trails);
 
-        #pragma omp parallel for
-        for (int i = 0; i < n_trails; i++) {
-            std::vector<double> varcomp(n_comp);
-            varcomp[0] = start + i * step;
-            varcomp[1] = variance_phenotypic - varcomp[0];
-            double log_l;
-            log_lreml(pheno_values, varcomp, log_l);
-            varcomps[i] = varcomp[0];
-            log_ls[i] = log_l;
+        #pragma omp parallel
+        {
+            const numeric_backend::ScopedSingleThreadBlas blas_guard;
+            #pragma omp for
+            for (int i = 0; i < n_trails; i++) {
+                std::vector<double> varcomp(n_comp);
+                varcomp[0] = start + i * step;
+                varcomp[1] = variance_phenotypic - varcomp[0];
+                double log_l;
+                log_lreml(pheno_values, varcomp, log_l);
+                varcomps[i] = varcomp[0];
+                log_ls[i] = log_l;
+            }
         }
 
         double max_log_likelihood = -1e300;
@@ -1648,15 +1652,19 @@ double FastFAM::sp_reml_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<
         std::vector<double> varcomps(n_trails);
         std::vector<double> log_ls(n_trails);
 
-        #pragma omp parallel for
-        for (int i = 0; i < n_trails; i++) {
-            std::vector<double> varcomp(n_comp);
-            varcomp[0] = start + i * step;
-            varcomp[1] = variance_phenotypic - varcomp[0];
-            double log_l;
-            log_lreml(pheno_values, varcomp, log_l);
-            varcomps[i] = varcomp[0];
-            log_ls[i] = log_l;
+        #pragma omp parallel
+        {
+            const numeric_backend::ScopedSingleThreadBlas blas_guard;
+            #pragma omp for
+            for (int i = 0; i < n_trails; i++) {
+                std::vector<double> varcomp(n_comp);
+                varcomp[0] = start + i * step;
+                varcomp[1] = variance_phenotypic - varcomp[0];
+                double log_l;
+                log_lreml(pheno_values, varcomp, log_l);
+                varcomps[i] = varcomp[0];
+                log_ls[i] = log_l;
+            }
         }
 
         double max_log_likelihood = -1e300;

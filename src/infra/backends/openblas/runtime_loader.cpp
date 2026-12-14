@@ -20,7 +20,17 @@ namespace detail {
 
 namespace {
 
+using OpenblasSetNumThreadsFunc = void (*)(int);
+
 void* openblas_handle = nullptr;
+OpenblasSetNumThreadsFunc openblas_set_num_threads = nullptr;
+int configured_threads = 0;
+
+void apply_openblas_threads() {
+    if (openblas_set_num_threads && configured_threads > 0) {
+        openblas_set_num_threads(configured_threads);
+    }
+}
 
 bool is_amd() {
     unsigned int eax, ebx, ecx, edx;
@@ -45,13 +55,20 @@ bool load_openblas() {
         return false;
     }
     openblas_handle = handle;
+    openblas_set_num_threads = reinterpret_cast<OpenblasSetNumThreadsFunc>(dlsym(handle, "openblas_set_num_threads"));
     dsyrk = openblas_dsyrk;
     dgemm = openblas_dgemm;
     current_name = "OPENBLAS";
+    apply_openblas_threads();
     return true;
 }
 
 } // namespace
+
+void set_override_num_threads(int num_threads) {
+    configured_threads = num_threads;
+    apply_openblas_threads();
+}
 
 // Honors GCTA_NUMERIC_BACKEND: "openblas" rebinds dsyrk/dgemm to a dlopened
 // OpenBLAS, anything else keeps the MKL binding selected at link time.

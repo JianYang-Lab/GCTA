@@ -56,6 +56,7 @@ RuntimeScope::RuntimeScope(const RuntimeOptions& runtime) : verbose_(runtime.ver
         }
     }
     infra::set_environment("OMP_NUM_THREADS", std::to_string(thread_num));
+    omp_set_dynamic(0);
     omp_set_num_threads(thread_num);
     numeric_backend::set_num_threads(thread_num);
 
