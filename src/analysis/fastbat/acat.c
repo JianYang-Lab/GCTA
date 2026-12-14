@@ -21,9 +21,6 @@
 #include <corecrt_math_defines.h>
 #endif
 
-#define BETA_DENSITY(x, a, b) \
-    (((gsl_sf_gamma(a + b)) / (gsl_sf_gamma(a) * gsl_sf_gamma(b))) * pow((x), a - 1.0) * pow(1.0 - (x), b - 1.0))
-
 #define PCAUCHY(x) \
     ((1.0L / M_PI) * atan((x - 0L) / 1.0L) + 0.5L)
 
@@ -346,6 +343,10 @@ structure_snp_data(struct HashNode* hash_dt, const char* snp_list_name, bool hea
         }
     }
 
+    /* Beta(1, 25) and Beta(0.5, 0.5) normalizing constants do not depend on af. */
+    const double beta_norm_1_25 = gsl_sf_gamma(1.0 + 25.0) / (gsl_sf_gamma(1.0) * gsl_sf_gamma(25.0));
+    const double beta_norm_half = gsl_sf_gamma(0.5 + 0.5) / (gsl_sf_gamma(0.5) * gsl_sf_gamma(0.5));
+
     while (fgets(line_buffer, LINE_BUFFER_LEN, f_in) != NULL) {
         j = 0;
         k = 0;
@@ -396,7 +397,9 @@ structure_snp_data(struct HashNode* hash_dt, const char* snp_list_name, bool hea
             new = (struct SnpNode*)malloc(sizeof(struct SnpNode));
             new->next_ = NULL;
             new->snp_pos_ = snp_pos;
-            new->weight_ = pow(BETA_DENSITY(af, 1, 25) / BETA_DENSITY(af, 0.5, 0.5), 2);
+            const double density_1_25 = beta_norm_1_25 * pow(af, 1.0 - 1.0) * pow(1.0 - af, 25.0 - 1.0);
+            const double density_half = beta_norm_half * pow(af, 0.5 - 1.0) * pow(1.0 - af, 0.5 - 1.0);
+            new->weight_ = pow(density_1_25 / density_half, 2);
             new->p_value_ = p_value;
 
             if (hash_dt[chrom_hash].snp_dt_ == NULL) {
