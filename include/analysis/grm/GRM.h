@@ -46,7 +46,7 @@ class GRM {
         infra::aligned_free(grm_);
         infra::aligned_free(pair_snp_counts_);
         infra::aligned_free(std_geno_);
-        if (sub_miss_) delete[] sub_miss_;
+        infra::aligned_free(sub_miss_);
         if (geno_) delete geno_;
     };
 

@@ -193,7 +193,7 @@ void LD::run(Geno& geno, Marker& marker) {
         const std::size_t carry_size = static_cast<std::size_t>(carry_num_marker) * num_indi_;
         if (batch_size > batch_capacity) {
             double* allocated = nullptr;
-            if (infra::aligned_alloc(reinterpret_cast<void**>(&allocated), 64, batch_size * sizeof(double)) != 0) {
+            if (infra::aligned_alloc(reinterpret_cast<void**>(&allocated), infra::cache_line_size(), batch_size * sizeof(double)) != 0) {
                 LOGGER.e(0, "can't allocate enough memory to read genotype.");
             }
             AlignedDoubles grown(allocated);

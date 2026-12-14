@@ -9,21 +9,24 @@
 #include <utility>
 #include <vector>
 
+#if defined(__ARM_NEON) && (!defined(__BYTE_ORDER__) || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+#include <arm_neon.h>
+#endif
+
 namespace bed_file {
 namespace {
 
-constexpr int SAMPLES_PER_CHUNK = 32;
 constexpr int SAMPLES_PER_WORD = 64;
-constexpr int CHUNKS_PER_WORD = SAMPLES_PER_WORD / SAMPLES_PER_CHUNK;
 
 // The readers fetch a bounded run of marker rows at once and keep the output
 // planes unchanged. A chunk holds at most MAX_WHOLE_ROW_CHUNK_BYTES bytes so
 // its buffer is independent of file size.
 constexpr std::size_t MAX_WHOLE_ROW_CHUNK_BYTES = 4 * 1024 * 1024;
 constexpr int MAX_WHOLE_ROW_CHUNK_ROWS = 8192;
-// expand_row loads the last 8-byte word of a row whole, so rows packed without
-// padding need this many bytes after the last row.
-constexpr std::size_t ROW_TAIL_PADDING = sizeof(std::uint64_t) - 1;
+// The NEON decoder loads 16 bytes at a time and the scalar decoder 8, so the
+// load that covers a row's last sample can reach this many bytes past the row;
+// the chunk buffer keeps that much room after its last row.
+constexpr std::size_t ROW_TAIL_PADDING = 15;
 
 bool keeps_every_sample(const std::vector<int>& individual_mask, int individual_count,
                         int retained_individual_count) {
@@ -40,6 +43,53 @@ bool little_endian() {
     std::memcpy(&first_byte, &one, sizeof(first_byte));
     return first_byte == 1;
 }
+
+#if defined(__ARM_NEON) && (!defined(__BYTE_ORDER__) || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+
+// Expands a whole row 16 bytes (64 samples) at a time. Each byte holds four
+// two-bit codes; the packing steps gather one plane's codes into a nibble per
+// byte and the unzip joins neighbouring nibbles into one byte, so bit k of
+// each packed word is sample k of that word. The row buffer is padded, so a
+// load may reach past the row's packed bytes; valid_mask clears the samples
+// the row does not have. The compile-time guard fixes the host's byte order,
+// so the scalar decoder's runtime flag is not used here.
+void expand_row(const std::uint8_t* row, int individual_count, bool /*little_endian_memory*/,
+                std::uint64_t* first_words, std::uint64_t* second_words) {
+    constexpr int BYTES_PER_WORD = SAMPLES_PER_WORD / 4;
+    const uint8x16_t even_bits = vdupq_n_u8(0x55);
+    const uint8x16_t pair_bits = vdupq_n_u8(0x33);
+    const uint8x16_t nibble_bits = vdupq_n_u8(0x0f);
+    const int word_count = (individual_count + SAMPLES_PER_WORD - 1) / SAMPLES_PER_WORD;
+    for (int word_index = 0; word_index < word_count; word_index++) {
+        const uint8x16_t raw = vld1q_u8(row + static_cast<std::size_t>(word_index) * BYTES_PER_WORD);
+        // even holds the codes' low bits (the second allele) and odd the high
+        // bits (the first allele) before the packing below.
+        uint8x16_t even = vandq_u8(raw, even_bits);
+        uint8x16_t odd = vandq_u8(vshrq_n_u8(raw, 1), even_bits);
+        even = vandq_u8(vorrq_u8(even, vsriq_n_u8(even, even, 1)), pair_bits);
+        odd = vandq_u8(vorrq_u8(odd, vsriq_n_u8(odd, odd, 1)), pair_bits);
+        even = vandq_u8(vorrq_u8(even, vsriq_n_u8(even, even, 2)), nibble_bits);
+        odd = vandq_u8(vorrq_u8(odd, vsriq_n_u8(odd, odd, 2)), nibble_bits);
+        const uint8x16_t packed_second = vsliq_n_u8(vuzp1q_u8(even, even), vuzp2q_u8(even, even), 4);
+        const uint8x16_t packed_first = vsliq_n_u8(vuzp1q_u8(odd, odd), vuzp2q_u8(odd, odd), 4);
+        const std::uint64_t first_bits = vget_lane_u64(vreinterpret_u64_u8(vget_low_u8(packed_first)), 0);
+        const std::uint64_t second_bits = vget_lane_u64(vreinterpret_u64_u8(vget_low_u8(packed_second)), 0);
+        const int samples_left =
+            std::min(SAMPLES_PER_WORD, individual_count - word_index * SAMPLES_PER_WORD);
+        // The mask keeps the code bits of the samples that exist, so the
+        // unused codes of a row's last byte stay 0.
+        const std::uint64_t valid_mask =
+            samples_left >= SAMPLES_PER_WORD ? ~std::uint64_t(0) : ((std::uint64_t(1) << samples_left) - 1);
+        // An allele is present when its bit is clear.
+        first_words[word_index] = (~first_bits) & valid_mask;
+        second_words[word_index] = (~second_bits) & valid_mask;
+    }
+}
+
+#else
+
+constexpr int SAMPLES_PER_CHUNK = 32;
+constexpr int CHUNKS_PER_WORD = SAMPLES_PER_WORD / SAMPLES_PER_CHUNK;
 
 // Expands eight bytes (32 samples) into 32 bits of each plane. In a byte the
 // even bits are the second alleles and the odd bits the first; a plane keeps
@@ -88,14 +138,9 @@ void expand_row(const std::uint8_t* row, int individual_count, bool little_endia
             const int samples_left = std::min(SAMPLES_PER_CHUNK, individual_count - sample_base);
             // The mask keeps the nibbles of the full bytes and, in the last byte
             // used, its lowest bits alone.
-            std::uint64_t valid_mask = 0;
-            for (int byte_index = 0; byte_index < SAMPLES_PER_CHUNK / 4; byte_index++) {
-                const int in_byte = samples_left - byte_index * 4;
-                if (in_byte <= 0) break;
-                const std::uint64_t sample_bits =
-                    in_byte >= 4 ? 0xf : static_cast<std::uint64_t>((1u << in_byte) - 1);
-                valid_mask |= sample_bits << (4 * byte_index);
-            }
+            const std::uint64_t valid_mask = samples_left >= SAMPLES_PER_CHUNK
+                                                 ? 0xFFFFFFFFULL
+                                                 : ((1ULL << samples_left) - 1);
             std::uint64_t raw = 0;
             std::memcpy(&raw, row + static_cast<std::size_t>(sample_base) / 4, sizeof(raw));
             std::uint64_t first_chunk = 0;
@@ -108,6 +153,8 @@ void expand_row(const std::uint8_t* row, int individual_count, bool little_endia
         second_words[word_index] = second_word;
     }
 }
+
+#endif
 
 // Decodes the retained samples of one packed row. Gathers 64 kept samples per
 // word, so unused bits after the last kept sample stay 0. In a byte the even

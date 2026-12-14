@@ -107,13 +107,15 @@ def check_oracle(gcta, work_dir, algorithm, markers=None):
 
 
 def check_missing(gcta, work_dir):
+    # Ten samples run both the four-wide vector loop and its scalar tail in
+    # the GRM N-matrix popcount; the oracle checks every pair's marker count.
     markers = [
-        [0, 1, None],
-        [2, 1, 0],
-        [0, None, 2],
-        [None, 2, 1],
-        [0, 0, 0],
-        [None, None, 1],
+        [0, 1, None, 2, 0, 1, 2, None, 1, 0],
+        [2, 1, 0, None, 1, 2, 0, 1, None, 2],
+        [0, None, 2, 1, 2, 0, None, 1, 2, 1],
+        [None, 2, 1, 0, 1, None, 2, 0, 1, 2],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [None, None, 1, 1, 2, 2, 0, 0, None, 1],
     ]
     for algorithm in (0, 1):
         check_oracle(gcta, Path(work_dir) / f"algorithm_{algorithm}", algorithm, markers)

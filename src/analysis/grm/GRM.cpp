@@ -49,6 +49,7 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <memory>
 #include <numeric>
 #include <ostream>
 #include <sstream>
@@ -58,6 +59,10 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 std::map<std::string, std::string> GRM::options_;
 std::map<std::string, double> GRM::options_d_;
@@ -802,7 +807,13 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker, gcta_linalg::ExecutionCon
     const int blas_marker_per_n = static_cast<int>(sizeof(uintptr_t)) * CHAR_BIT;
     blas_num_n_sample_block_ = (blas_num_total_ + blas_marker_per_n - 1) / blas_marker_per_n;
 
-    sub_miss_ = new uint32_t[index_keep_.size() + 64]();
+    const std::size_t sub_miss_count = index_keep_.size() + 64;
+    int ret_sub_miss = infra::aligned_alloc((void**)&sub_miss_, infra::cache_line_size(),
+                                            sub_miss_count * sizeof(uint32_t));
+    if (ret_sub_miss) {
+        LOGGER.e(0, "can't allocate enough memory to store the sample missing counts.");
+    }
+    memset(sub_miss_, 0, sub_miss_count * sizeof(uint32_t));
 
     // calculate each index in pair thread;
     int num_thread = omp_get_max_threads();
@@ -890,11 +901,33 @@ void accumulate_sample_missing_counts(uint32_t* sub_miss, const uintptr_t* sampl
 GCTA_GRM_POPCNT_CLONES
 void accumulate_pair_missing_counts(int grm_index_from, int grm_index_to, const uintptr_t* cur_cmask,
                                     uint32_t* pair_counts_pointer) {
+#if defined(__ARM_NEON)
+    static_assert(sizeof(uintptr_t) == sizeof(std::uint64_t), "NEON popcount reads uintptr_t masks as 64-bit words");
+#endif
     const uintptr_t* p_cmask1 = cur_cmask + grm_index_from;
     for (int index_pair1 = grm_index_from; index_pair1 != grm_index_to + 1; index_pair1++) {
         const uintptr_t* p_cmask2 = cur_cmask;
         uintptr_t cmask1 = *p_cmask1++;
         if (cmask1) {
+#if defined(__ARM_NEON)
+            const int pair_count = index_pair1 + 1;
+            const uint64x2_t mask1_vec = vdupq_n_u64(cmask1);
+            int j = 0;
+            for (; j + 4 <= pair_count; j += 4) {
+                const uint64x2_t both01 =
+                    vandq_u64(mask1_vec, vld1q_u64(reinterpret_cast<const std::uint64_t*>(p_cmask2 + j)));
+                const uint64x2_t both23 =
+                    vandq_u64(mask1_vec, vld1q_u64(reinterpret_cast<const std::uint64_t*>(p_cmask2 + j + 2)));
+                const uint8x16_t cnt01 = vcntq_u8(vreinterpretq_u8_u64(both01));
+                const uint8x16_t cnt23 = vcntq_u8(vreinterpretq_u8_u64(both23));
+                const uint32x4_t pop4 = vpaddlq_u16(vpaddlq_u8(vpaddq_u8(cnt01, cnt23)));
+                vst1q_u32(pair_counts_pointer + j, vaddq_u32(vld1q_u32(pair_counts_pointer + j), pop4));
+            }
+            for (; j < pair_count; j++) {
+                pair_counts_pointer[j] += static_cast<uint32_t>(infra::popcount64(cmask1 & p_cmask2[j]));
+            }
+            pair_counts_pointer += pair_count;
+#else
             for (int index_pair2 = 0; index_pair2 != index_pair1 + 1; index_pair2++) {
                 uintptr_t cmask2 = *p_cmask2++;
                 if (cmask2) {
@@ -905,6 +938,7 @@ void accumulate_pair_missing_counts(int grm_index_from, int grm_index_to, const 
                 }
                 pair_counts_pointer++;
             }
+#endif
         } else {
             pair_counts_pointer += index_pair1 + 1;
         }
@@ -975,7 +1009,19 @@ void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
         const int marker_per_n = sizeof(uintptr_t) * CHAR_BIT;
         int num_nblock = (cur_num_valid_markers + marker_per_n - 1) / marker_per_n;
         const int num_n_sample_block = blas_num_n_sample_block_;
-        auto* sample_miss = new uintptr_t[num_n_sample_block * marker_per_n];
+        // Four spare words keep a four-word vector load at the end of the
+        // block inside the allocation; the cache line alignment keeps the
+        // per-thread reads off split lines.
+        const std::size_t sample_miss_count =
+            static_cast<std::size_t>(num_n_sample_block) * marker_per_n + 4;
+        void* sample_miss_block = nullptr;
+        if (infra::aligned_alloc(&sample_miss_block, infra::cache_line_size(),
+                                 sample_miss_count * sizeof(uintptr_t)) != 0) {
+            LOGGER.e(0, "can't allocate enough memory to store the sample missing masks.");
+        }
+        std::unique_ptr<uintptr_t, decltype(&infra::aligned_free)> sample_miss_owner(
+            static_cast<uintptr_t*>(sample_miss_block), &infra::aligned_free);
+        uintptr_t* sample_miss = sample_miss_owner.get();
         for (int i = 0; i < num_nblock; i++) {
             int last_index = marker_per_n * (i + 1);
             int last_valid_index = last_index > cur_num_valid_markers ? cur_num_valid_markers : last_index;
@@ -1002,7 +1048,6 @@ void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
                 n_thread(index_pair.first, index_pair.second, sample_miss);
             }
         }
-        delete[] sample_miss;
     }
 
     num_valid_markers_ += cur_num_valid_markers;
