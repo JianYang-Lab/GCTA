@@ -1,6 +1,8 @@
 #include "infra/environment.h"
 #include "infra/numeric_backend.h"
 
+#include "backends/openblas/runtime_override.h"
+
 #include <cstdlib>
 #include <string>
 
@@ -35,6 +37,7 @@ void set_num_threads(int num_threads, bool) {
         infra::set_environment("VECLIB_MAXIMUM_THREADS", std::to_string(num_threads));
     }
     BLASSetThreading(num_threads <= 1 ? BLAS_THREADING_SINGLE_THREADED : BLAS_THREADING_MULTI_THREADED);
+    detail::set_override_num_threads(num_threads > 0 ? num_threads : 1);
 }
 
 } // namespace numeric_backend
