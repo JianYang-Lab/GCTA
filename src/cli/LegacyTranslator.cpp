@@ -783,8 +783,13 @@ LegacyTranslateResult translate_fastgwa(const std::string& program, const Legacy
     if (!model_prefix.empty()) result.argv_.push_back(model_prefix);
 
     static const std::map<std::string_view, const char*> INVERSE_FLAGS = {
-        {"--ldlt", "ldlt"},     {"--llt", "llt"},   {"--cg", "cg"},         {"--pardiso", "pardiso"},
-        {"--tcg", "tcg"},       {"--lscg", "lscg"}, {"--inv-t1", "inv-t1"},
+        {"--ldlt", "ldlt"},
+        {"--llt", "llt"},
+        {"--cg", "cg"},
+        {"--pardiso", "pardiso"},
+        {"--tcg", "tcg"},
+        {"--lscg", "lscg"},
+        {"--inv-t1", "inv-t1"},
     };
     int inverse_count = 0;
     std::string error;
@@ -1561,7 +1566,7 @@ LegacyTranslateResult translate_grm_build(const std::string& program, const Lega
     int part_triggers = 0;
 
     auto set_part = [&](const std::string& flag, const std::vector<std::string>& vals, bool dom,
-                        bool x) -> std::string {
+                        bool is_xchr) -> std::string {
         ++part_triggers;
         if (part_triggers > 1) {
             return "can't specify --make-grm-part, --make-grm-d-part or --make-grm-xchr-part together";
@@ -1571,7 +1576,7 @@ LegacyTranslateResult translate_grm_build(const std::string& program, const Lega
         }
         part_values = vals;
         if (dom) dominance = true;
-        if (x) xchr = true;
+        if (is_xchr) xchr = true;
         return "";
     };
 
