@@ -45,9 +45,31 @@ void write_ids(const std::string& output_prefix, const std::string& grm_file,
     const std::string id_file = output_prefix + ".grm.id";
     std::ofstream ids(id_file);
     if (!ids) LOGGER.e(0, "cannot open the file [" + id_file + "] to write.");
-    for (int sample : keep) ids << family_ids[sample] + "\t" + individual_ids[sample] << std::endl;
+    for (int sample : keep) ids << family_ids[sample] + "\t" + individual_ids[sample] << '\n';
     close_file(ids, id_file);
     LOGGER << "IDs for the GRM file [" + grm_file + "] have been saved in the file [" + id_file + "]." << std::endl;
+}
+
+// A read per element paid a sentry test and a virtual call for every float;
+// pull 1 MiB blocks instead. The element order is unchanged, so the accepted
+// files are the same, and the block that ends the file may be short.
+template <typename Matrix>
+void read_triangle(std::ifstream& stream, const std::string& filename, Matrix& target, int sample_count) {
+    std::vector<float> block(1 << 18);
+    std::size_t cursor = 0;
+    std::size_t buffered = 0;
+    for (int i = 0; i < sample_count; i++) {
+        for (int j = 0; j <= i; j++) {
+            if (cursor == buffered) {
+                stream.read(reinterpret_cast<char*>(block.data()), static_cast<std::streamsize>(block.size() * sizeof(float)));
+                buffered = static_cast<std::size_t>(stream.gcount()) / sizeof(float);
+                cursor = 0;
+                if (buffered == 0) LOGGER.e(0, "Is the size of the [" + filename + "] file incorrect?");
+            }
+            const float value = block[cursor++];
+            target(j, i) = target(i, j) = value;
+        }
+    }
 }
 
 dense_grm::MatrixData read_binary(const std::string& input_prefix, int sample_count, bool skip_counts) {
@@ -58,15 +80,7 @@ dense_grm::MatrixData read_binary(const std::string& input_prefix, int sample_co
     dense_grm::MatrixData data;
     data.matrix_.resize(sample_count, sample_count);
     LOGGER << "Reading the GRM from [" + matrix_filename + "]." << std::endl;
-    float value = 0.0;
-    for (int i = 0; i < sample_count; i++) {
-        for (int j = 0; j <= i; j++) {
-            if (!matrix_file.read(reinterpret_cast<char*>(&value), sizeof(float))) {
-                LOGGER.e(0, "Is the size of the [" + matrix_filename + "] file incorrect?");
-            }
-            data.matrix_(j, i) = data.matrix_(i, j) = value;
-        }
-    }
+    read_triangle(matrix_file, matrix_filename, data.matrix_, sample_count);
     matrix_file.close();
 
     if (!skip_counts) {
@@ -75,15 +89,7 @@ dense_grm::MatrixData read_binary(const std::string& input_prefix, int sample_co
         if (!count_file.is_open()) LOGGER.e(0, "cannot open the file [" + count_filename + "] to read.");
         data.counts_.resize(sample_count, sample_count);
         LOGGER << "Reading the number of SNPs for the GRM from [" + count_filename + "]." << std::endl;
-        value = 0.0;
-        for (int i = 0; i < sample_count; i++) {
-            for (int j = 0; j <= i; j++) {
-                if (!count_file.read(reinterpret_cast<char*>(&value), sizeof(float))) {
-                    LOGGER.e(0, "Is the size of the [" + count_filename + "] file incorrect?");
-                }
-                data.counts_(j, i) = data.counts_(i, j) = value;
-            }
-        }
+        read_triangle(count_file, count_filename, data.counts_, sample_count);
         count_file.close();
     }
     LOGGER << "GRM for " << sample_count << " individuals are included from [" + matrix_filename + "]." << std::endl;

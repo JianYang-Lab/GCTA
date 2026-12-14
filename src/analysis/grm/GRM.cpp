@@ -497,7 +497,7 @@ void GRM::prune_fam(float thresh, bool is_sparse, float* value) {
         LOGGER.i(0, "Saving the sparse GRM (" + std::to_string(rm_grm.size()) + " pairs) to [" + options_["out"] + ".grm.sp]");
         o_fam << std::setprecision(std::numeric_limits<float>::digits10 + 2);
         for (std::size_t index = 0; index != rm_grm.size(); index++) {
-            o_fam << rm_grm_id1[index] << "\t" << rm_grm_id2[index] << "\t" << rm_grm[index] << std::endl;
+            o_fam << rm_grm_id1[index] << "\t" << rm_grm_id2[index] << "\t" << rm_grm[index] << '\n';
         }
         o_fam.close();
         LOGGER.i(0, "Success:", "finished generating a sparse GRM");

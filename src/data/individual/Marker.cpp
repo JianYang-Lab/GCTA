@@ -434,7 +434,7 @@ void Marker::save_marker(std::string filename) {
     for (auto& i : index_extract_) {
         out << (int)chr_[i] << "\t" << name_[i] << "\t" << gd_[i]
             << "\t" << pd_[i] << "\t" << a1_[i] << "\t"
-            << a2_[i] << std::endl;
+            << a2_[i] << '\n';
     }
     LOGGER.i(0, std::to_string(index_extract_.size()) + " SNPs saved.");
 }
@@ -814,6 +814,9 @@ void Marker::read_bgen_index(std::string bgen_file) {
         LOGGER.e(0, "can't open the index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nIndex the bgen file by " + prompt_index + ".");
     }
+    // The index is only ever read: mapping its pages avoids copying every
+    // scanned row through the page cache on a large .bgi.
+    sqlite3_exec(db, "PRAGMA query_only = ON; PRAGMA mmap_size = 268435456;", nullptr, nullptr, nullptr);
 
     sqlite3_stmt* stmt;
 

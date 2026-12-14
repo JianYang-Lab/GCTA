@@ -2,7 +2,7 @@
 
 #include "infra/Logger.h"
 
-#include <bitset>
+#include <algorithm>
 #include <fstream>
 #include <ios>
 #include <ostream>
@@ -18,7 +18,7 @@ void write_fam(const std::vector<plink_writer::Sample>& samples, const std::stri
     LOGGER << "Writing PLINK FAM file to [" + filename + "] ..." << std::endl;
     for (const auto& sample : samples) {
         output << sample.family_id_ << "\t" << sample.individual_id_ << "\t" << sample.father_id_ << "\t"
-               << sample.mother_id_ << "\t" << sample.sex_ << "\t" << sample.phenotype_ << std::endl;
+               << sample.mother_id_ << "\t" << sample.sex_ << "\t" << sample.phenotype_ << '\n';
     }
     output.close();
     LOGGER << samples.size() << " individuals to be saved to [" + filename + "]." << std::endl;
@@ -31,7 +31,7 @@ void write_bim(const std::vector<plink_writer::Marker>& markers, const std::stri
     LOGGER << "Writing PLINK BIM file to [" + filename + "] ..." << std::endl;
     for (const auto& marker : markers) {
         output << marker.chromosome_ << "\t" << marker.name_ << "\t" << marker.genetic_distance_ << "\t"
-               << marker.position_ << "\t" << marker.allele1_ << "\t" << marker.allele2_ << std::endl;
+               << marker.position_ << "\t" << marker.allele1_ << "\t" << marker.allele2_ << '\n';
     }
     output.close();
     LOGGER << markers.size() << " SNPs to be saved to [" + filename + "]." << std::endl;
@@ -43,43 +43,35 @@ void write_bed(const plink_writer::Input& input, const std::string& output_prefi
     if (!output) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     LOGGER << "Writing genotypes to PLINK BED file [" + filename + "] ..." << std::endl;
 
-    std::bitset<8> bits;
-    char byte[1];
-    bits.set(2);
-    bits.set(3);
-    bits.set(5);
-    bits.set(6);
-    byte[0] = static_cast<char>(bits.to_ulong());
-    output.write(byte, 1);
-    bits.reset();
-    bits.set(0);
-    bits.set(1);
-    bits.set(3);
-    bits.set(4);
-    byte[0] = static_cast<char>(bits.to_ulong());
-    output.write(byte, 1);
-    bits.reset();
-    bits.set(0);
-    byte[0] = static_cast<char>(bits.to_ulong());
-    output.write(byte, 1);
+    // SNP-major magic: 0x6c, 0x1b, then the mode byte 0x01.
+    const char magic[3] = {0x6c, 0x1b, 0x01};
+    output.write(magic, sizeof(magic));
 
     const std::size_t num_include = input.include_.size();
     const int num_keep = static_cast<int>(input.keep_.size());
+    // Samples are packed four to a byte; a chunk holds whole marker rows and
+    // is flushed rarely, which keeps the byte sequence of the per-byte writes.
+    constexpr std::size_t MAX_CHUNK_BYTES = 1 << 22;
+    std::vector<char> chunk;
+    chunk.reserve(MAX_CHUNK_BYTES);
+    const auto flush = [&]() {
+        if (chunk.empty()) return;
+        output.write(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+        chunk.clear();
+    };
     for (std::size_t i = 0; i < num_include; i++) {
-        int position = 0;
-        bits.reset();
-        for (int j = 0; j < num_keep; j++) {
-            const int marker = input.include_[i];
-            const int sample = input.keep_[j];
-            bits[position++] = !input.snp2_[marker][sample];
-            bits[position++] = !input.snp1_[marker][sample];
-            if (position > 7 || j == num_keep - 1) {
-                byte[0] = static_cast<char>(bits.to_ulong());
-                output.write(byte, 1);
-                position = 0;
-                bits.reset();
+        const int marker = input.include_[i];
+        for (int j = 0; j < num_keep; j += 4) {
+            const int stop = std::min(j + 4, num_keep);
+            unsigned int packed = 0;
+            for (int k = j; k < stop; k++) {
+                const int sample = input.keep_[k];
+                if (!input.snp2_[marker][sample]) packed |= 1u << (2 * (k - j));
+                if (!input.snp1_[marker][sample]) packed |= 1u << (2 * (k - j) + 1);
             }
+            chunk.push_back(static_cast<char>(packed));
         }
+        if (chunk.size() >= MAX_CHUNK_BYTES || i + 1 == num_include) flush();
     }
     output.close();
 }

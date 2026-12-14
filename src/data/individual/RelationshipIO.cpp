@@ -6,15 +6,18 @@
 #include <zlib.h>
 
 #include <cstddef>
+#include <cstdio>
 #include <fstream>
-#include <iomanip>
 #include <ios>
 #include <ostream>
-#include <sstream>
 #include <string>
 #include <vector>
 
 namespace relationship_io {
+
+// The uncompressed matrix is written in 1 MiB blocks: one stream call per
+// element paid a sentry test and a virtual call for every float.
+constexpr std::size_t CHUNK_FLOATS = 1 << 18;
 
 static void write_ids(
     const std::string& prefix,
@@ -25,7 +28,7 @@ static void write_ids(
     std::ofstream output(filename);
     if (!output) LOGGER.e(0, "cannot open file [" + filename + "] to write.");
     for (size_t index = 0; index < family_ids.size(); index++) {
-        output << family_ids[index] << "\t" << individual_ids[index] << std::endl;
+        output << family_ids[index] << "\t" << individual_ids[index] << '\n';
     }
     LOGGER << "IDs for the GRM file [" + matrix_file + "] have been saved in the file [" + filename + "]." << std::endl;
 }
@@ -42,12 +45,27 @@ static std::string write_binary(
     if (!count_output) LOGGER.e(0, "cannot open file [" + count_file + "] to write.");
 
     int sample_count = matrix.rows();
+    // Both matrices are buffered in 1 MiB blocks and flushed together, which
+    // keeps the byte order of the previous per-element writes.
+    std::vector<float> block;
+    std::vector<float> count_block;
+    block.reserve(CHUNK_FLOATS);
+    count_block.reserve(CHUNK_FLOATS);
+    const auto flush = [&]() {
+        matrix_output.write(
+            reinterpret_cast<const char*>(block.data()),
+            static_cast<std::streamsize>(block.size() * sizeof(float)));
+        count_output.write(
+            reinterpret_cast<const char*>(count_block.data()),
+            static_cast<std::streamsize>(count_block.size() * sizeof(float)));
+        block.clear();
+        count_block.clear();
+    };
     for (int row = 0; row < sample_count; row++) {
         for (int column = 0; column <= row; column++) {
-            auto value = static_cast<float>(matrix(row, column));
-            matrix_output.write(reinterpret_cast<char*>(&value), sizeof(value));
-            auto denominator = static_cast<float>(denominators(row, column));
-            count_output.write(reinterpret_cast<char*>(&denominator), sizeof(denominator));
+            block.push_back(static_cast<float>(matrix(row, column)));
+            count_block.push_back(static_cast<float>(denominators(row, column)));
+            if (block.size() == CHUNK_FLOATS || (row == sample_count - 1 && column == row)) flush();
         }
     }
     if (!matrix_output.good() || !count_output.good()) {
@@ -68,17 +86,31 @@ static std::string write_gzip(
     gzFile output = gzopen(matrix_file.c_str(), "wb");
     if (!output) LOGGER.e(0, "cannot open file [" + matrix_file + "] to write.");
     LOGGER << "Saving the genetic relationship matrix to the file [" + matrix_file + "] (in compressed text format)." << std::endl;
-    for (int row = 0; row < matrix.rows(); row++) {
+    // Format whole chunks instead of building a stream per element: the text
+    // is byte-identical to iostream's scientific precision(6).
+    std::string text;
+    text.reserve(1 << 20);
+    char line[128];
+    const auto flush = [&]() {
+        if (gzwrite(output, text.data(), static_cast<unsigned int>(text.size())) != static_cast<int>(text.size())) {
+            gzclose(output);
+            LOGGER.e(0, "failed to write [" + matrix_file + "].");
+        }
+        text.clear();
+    };
+    const int sample_count = static_cast<int>(matrix.rows());
+    for (int row = 0; row < sample_count; row++) {
         for (int column = 0; column <= row; column++) {
-            std::ostringstream line;
-            line << std::scientific << std::setprecision(6)
-                 << row + 1 << '\t' << column + 1 << '\t'
-                 << denominators(row, column) << '\t' << matrix(row, column) << std::endl;
-            std::string data = line.str();
-            if (gzwrite(output, data.data(), static_cast<unsigned int>(data.size())) != static_cast<int>(data.size())) {
+            int written = std::snprintf(line, sizeof(line), "%d\t%d\t%.6e\t%.6e\n", row + 1, column + 1,
+                                        denominators(row, column), matrix(row, column));
+            // The formats cannot fill the buffer, but a failed or truncated
+            // conversion would otherwise corrupt the file silently.
+            if (written < 0 || static_cast<std::size_t>(written) >= sizeof(line)) {
                 gzclose(output);
                 LOGGER.e(0, "failed to write [" + matrix_file + "].");
             }
+            text.append(line, static_cast<std::size_t>(written));
+            if (text.size() >= (1 << 20) - 256 || (row == sample_count - 1 && column == row)) flush();
         }
     }
     if (gzclose(output) != Z_OK) LOGGER.e(0, "failed to close [" + matrix_file + "].");
