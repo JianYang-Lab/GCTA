@@ -1,8 +1,10 @@
 # CLI guide
 
-This is the user-facing entry point for the `gcta` command line. Analyses are
-selected by a command (and usually a subcommand), not by a raw `--flag`
-trigger. The pinned legacy reference binary is kept only for verification; the
+This is the user-facing entry point for the `gcta` command line. New workflows
+use typed commands (and usually a subcommand) with `--config <file>` support,
+while traditional raw `--flag` invocations from GCTA 1.94/1.95 remain accepted
+through the built-in compatibility translator. The pinned legacy reference
+binary is kept only for verification; the
 [CLI family specifications](../adr/0003-typed-cli-family-specifications.md)
 are the exhaustive per-command contract for options, defaults, artifacts and
 errors.
@@ -15,10 +17,19 @@ gcta --help
 gcta <command> --help
 gcta <command> <subcommand> --help
 gcta <command> [subcommand] <positionals> --config <file>
+gcta --<legacy-flag> ...   # legacy raw-flag compatibility mode
 ```
 
 - Command words and option names are lower-kebab-case (`load-model`,
   `--window-kb`).
+- Legacy raw `--flag` invocations (when the first argument starts with `--` and
+  is not `--help`, `--version`, or `--config`) are translated into the
+  equivalent typed command and run through the same parsers and runners.
+  Omitting `--out` in legacy mode keeps the historical defaults (`gcta`, or
+  `acat_res.csv` for `--acat`); harmless legacy no-ops (`--reml-bendV`,
+  `--cojo-actual-geno`, `--noblas`, `--num-vec`, `--trace-exact`, `--ssq`,
+  `--ld-step`, `--bfile2`, `--gwa-no-constrain`, `--no-marker`) are ignored,
+  while obsolete or conflicting spellings exit 2 before a log is created.
 - Exactly one command and action run per invocation. An option that cannot
   take effect on the action is a usage error.
 - `--help` exits 0 without a log. Parse and usage errors exit 2 before a log is
@@ -142,15 +153,16 @@ Each command accepts only the options its help lists. The shared slices are:
   non-positive-definite V is inverted with LU on the CPU, with a warning in the
   log.
 
-## Retired flags
+## Legacy flag mapping
 
-The table covers common retired flags only; it is not exhaustive. The
+Traditional raw `--flag` invocations remain accepted by `gcta` through the
+compatibility translator (`src/cli/LegacyTranslator.cpp`) and map onto the typed
+commands below. The table covers common flags only; it is not exhaustive. The
 [CLI family specifications](../adr/0003-typed-cli-family-specifications.md) and
 the [capability ledger](../../tests/cli_capability_ledger.json) hold the
-complete mapping. Unless a row says otherwise, the reference accepts the
-retired spelling and the current binary accepts the replacement.
+complete mapping.
 
-| Retired flag(s) | Current command or option |
+| Legacy flag(s) | Typed command or option |
 |---|---|
 | `--make-grm`, `--make-grm-v1`, `--make-grm-bin`, `--make-grm-gz`, `--make-grm-d-*`, `--make-grm-xchr-*`, `--make-grm-inbred-*`, `--make-grm-part` | `grm build`, with `--output-format gz`, `--dominance`, `--xchr`, `--inbred` or `--part` |
 | `--sparse-cutoff [<x>]` | `grm build --sparse-cutoff [<x>]` |

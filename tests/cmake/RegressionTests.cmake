@@ -157,6 +157,7 @@ gcta_add_regression_test(error.unwritable_output test_errors.py unwritable_outpu
 gcta_add_regression_test(error.grm_short_write test_errors.py grm_short_write integration PLATFORM linux)
 set_tests_properties(error.grm_short_write PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 gcta_add_regression_test(cli.typed_entry.contract test_main.py contract integration REFERENCE)
+gcta_add_regression_test(cli.legacy_compat test_legacy_compat.py compat integration)
 gcta_add_regression_test(error.ld_invalid_window test_errors.py ld_invalid_window integration)
 gcta_add_regression_test(error.ld_file_sparse test_errors.py ld_file_sparse integration)
 gcta_add_regression_test(analysis.ld test_ld.py matrix integration REFERENCE)

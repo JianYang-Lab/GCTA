@@ -402,6 +402,8 @@ gcta_add_unit_test(cli.guard cli_guard_test
     LIBRARIES gcta_cli
     PLATFORM unix)
 
+gcta_add_unit_test(cli.legacy_translator legacy_translator_test LIBRARIES gcta_cli)
+
 gcta_add_unit_test(cli.next_cli next_cli_test LIBRARIES gcta_cli)
 if(LINUX)
     # run_next pulls the ACAT kernel through gcta_cli; the Linux application

@@ -14,6 +14,7 @@
 #include "cli/HapmapDistanceCli.h"
 #include "cli/HeCli.h"
 #include "cli/LdCli.h"
+#include "cli/LegacyTranslator.h"
 #include "cli/MlmaCli.h"
 #include "cli/MrCli.h"
 #include "cli/PopulationCli.h"
@@ -235,6 +236,9 @@ void print_root_help() {
                  "  --config <file> Read options from an INI/TOML configuration file; pass it\n"
                  "                  after the command and, when present, the action\n"
                  "\n"
+                 "Legacy raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
+                 "are also accepted and translated to the equivalent subcommand automatically.\n"
+                 "\n"
                  "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
 }
 
@@ -261,6 +265,17 @@ int run_next(int argc, char* argv[]) {
         LOGGER.m(0, "Error: --config requires a command and action; for example "
                     "'gcta grm build --config cfg.toml'");
         return 2;
+    }
+    if (is_legacy_flag_invocation(argc, argv)) {
+        LegacyTranslateResult translated = translate_legacy_argv(argc, argv);
+        if (!translated.ok_) {
+            LOGGER.m(0, "Error: " + translated.error_message_);
+            return 2;
+        }
+        std::vector<char*> translated_argv;
+        translated_argv.reserve(translated.argv_.size());
+        for (std::string& token : translated.argv_) translated_argv.push_back(token.data());
+        return run_next(static_cast<int>(translated_argv.size()), translated_argv.data());
     }
     if (command == "cojo") return run_next_cojo(argc, argv);
     if (command == "grm") return run_next_grm(argc, argv);

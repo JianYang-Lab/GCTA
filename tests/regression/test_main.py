@@ -100,30 +100,41 @@ def check_version(gcta, work):
         assert not logs, f"{flag} created log files: {logs}"
 
 
-def check_legacy_hints(gcta, work, toy):
-    """Retired spellings and near-miss command words earn a migration hint."""
-    directory = work / "legacy_flag_hint"
-    result = invoke(gcta, directory, "legacy_flag_hint", ["--bfile", toy, "--make-grm"])
-    assert result.returncode == 2, f"legacy flag hint exited with {result.returncode}:\n{result.stdout}"
-    assert "Error: unknown command '--bfile'" in result.stdout, result.stdout
-    assert "Hint: raw flag '--make-grm' was retired; use 'gcta grm build'" in result.stdout, result.stdout
-    assert "(see 'gcta grm build --help')." in result.stdout, result.stdout
-    logs = list(directory.glob("*.log"))
-    assert not logs, f"legacy flag hint created log files: {logs}"
+def check_legacy_compat_smoke(gcta, work, toy, reference=None):
+    """Legacy raw --flag invocations translate to typed commands and match byte-for-byte."""
+    directory = work / "legacy_compat_ibc"
+    legacy = run_gcta(
+        gcta,
+        directory,
+        "ibc_legacy_compat",
+        ["--bfile", toy, "--ibc"],
+        threads=1,
+        thread_flag="--thread-num",
+    )
+    typed = run_gcta(
+        gcta,
+        directory,
+        "ibc_typed_cmp",
+        ["ibc", "--bfile", toy],
+        threads=1,
+        thread_flag="--threads",
+    )
+    assert legacy.with_suffix(".ibc").read_bytes() == typed.with_suffix(".ibc").read_bytes(), (
+        "Legacy-compat --ibc output differs from typed ibc output"
+    )
+    if reference:
+        ref = run_gcta(reference, directory, "ibc_ref", ["--bfile", toy, "--ibc"], threads=1)
+        assert legacy.with_suffix(".ibc").read_bytes() == ref.with_suffix(".ibc").read_bytes(), (
+            "Legacy-compat --ibc output differs from pinned reference"
+        )
 
-    directory = work / "thread_num_hint"
-    result = invoke(gcta, directory, "thread_num_hint", ["--thread-num", "1"])
-    assert result.returncode == 2, f"thread hint exited with {result.returncode}:\n{result.stdout}"
-    assert "Hint: raw flag '--thread-num' was retired; use '--threads'." in result.stdout, result.stdout
-    logs = list(directory.glob("*.log"))
-    assert not logs, f"thread hint created log files: {logs}"
-
-    directory = work / "typo_hint"
-    result = invoke(gcta, directory, "typo_hint", ["fastgaw", "lr", "--bfile", toy])
+    # Typo on a non-flag command word still gets a nearest-command suggestion.
+    typo_dir = work / "typo_hint"
+    result = invoke(gcta, typo_dir, "typo_hint", ["fastgaw", "lr", "--bfile", toy])
     assert result.returncode == 2, f"typo hint exited with {result.returncode}:\n{result.stdout}"
     assert "Error: unknown command 'fastgaw'" in result.stdout, result.stdout
     assert "Did you mean 'gcta fastgwa'?" in result.stdout, result.stdout
-    logs = list(directory.glob("*.log"))
+    logs = list(typo_dir.glob("*.log"))
     assert not logs, f"typo hint created log files: {logs}"
 
 
@@ -217,10 +228,12 @@ def main():
     for name, word in (("greml_word", "greml"), ("make_grm_word", "make-grm"), ("pca_word", "pca")):
         expect_usage_error(args.gcta, work, name, [word], "unknown command")
 
-    check_legacy_hints(args.gcta, work, toy)
+    # Legacy raw --flag invocations now route through the compatibility
+    # translator; verify both valid legacy execution and invalid raw-flag
+    # rejections (still exit 2 before opening a log).
+    check_legacy_compat_smoke(args.gcta, work, toy, args.reference)
 
-    # Raw --flag spellings are rejected at the entry the same way: exit 2,
-    # before any parsing, with no log and no output files.
+    # Invalid raw --flag spellings must still exit 2 before opening a log.
     raw_cases = (
         ("duplicate_option", ["--freq", "--freq"]),
         ("empty_out", ["--out"]),

@@ -18,6 +18,7 @@ gcta_add_module(gcta_cli SOURCES
     HapmapDistanceCli.cpp
     HeCli.cpp
     LdCli.cpp
+    LegacyTranslator.cpp
     MlmaCli.cpp
     MrCli.cpp
     NextCli.cpp
