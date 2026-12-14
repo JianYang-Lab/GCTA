@@ -68,24 +68,22 @@ RuntimeScope::~RuntimeScope() {
     // The platform-specific counters live in src/infra/os/<os>/memory_info.cpp; here the
     // report simply depends on the peak resident size being readable, which
     // keeps platform checks out of the command layer.
-    if (verbose_ && get_mem_peak_kb() >= 0) {
-        const int vm_peak = get_vm_peak_kb();
+    if (verbose_) {
         const int mem_peak = get_mem_peak_kb();
-        if (mem_peak >= 0 && vm_peak < 0) {
-            // macOS records no peak virtual size. The run succeeded and its
-            // peak resident size is known, so the report is not a warning.
-            const float mem = roundf(1000.0 * mem_peak / 1024 / 1024) / 1000.0;
-            LOGGER.setprecision(3);
-            LOGGER << "Peak memory: " << mem << " GB; Virtual memory: unavailable." << std::endl;
-        } else if (vm_peak < 0 || mem_peak < 0) {
-            const std::string mem_text = mem_peak < 0 ? "unavailable" : std::to_string(mem_peak) + " KiB";
-            const std::string vm_text = vm_peak < 0 ? "unavailable" : std::to_string(vm_peak) + " KiB";
-            LOGGER.w(0, "Peak memory: " + mem_text + "; Virtual memory: " + vm_text + ".");
-        } else {
-            float vmem = roundf(1000.0 * vm_peak / 1024 / 1024) / 1000.0;
-            float mem = roundf(1000.0 * mem_peak / 1024 / 1024) / 1000.0;
-            LOGGER.setprecision(3);
-            LOGGER << "Peak memory: " << mem << " GB; Virtual memory: " << vmem << " GB." << std::endl;
+        if (mem_peak >= 0) {
+            const int vm_peak = get_vm_peak_kb();
+            if (vm_peak < 0) {
+                // macOS records no peak virtual size. The run succeeded and its
+                // peak resident size is known, so the report is not a warning.
+                const float mem = roundf(1000.0 * mem_peak / 1024 / 1024) / 1000.0;
+                LOGGER.setprecision(3);
+                LOGGER << "Peak memory: " << mem << " GB; Virtual memory: unavailable." << std::endl;
+            } else {
+                float vmem = roundf(1000.0 * vm_peak / 1024 / 1024) / 1000.0;
+                float mem = roundf(1000.0 * mem_peak / 1024 / 1024) / 1000.0;
+                LOGGER.setprecision(3);
+                LOGGER << "Peak memory: " << mem << " GB; Virtual memory: " << vmem << " GB." << std::endl;
+            }
         }
     }
 }

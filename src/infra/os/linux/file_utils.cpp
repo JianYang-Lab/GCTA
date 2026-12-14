@@ -26,8 +26,8 @@ char path_separator() {
 }
 
 uint64_t end_position(FILE* file) {
-    fseeko(file, 0, SEEK_END);
-    return static_cast<uint64_t>(ftello(file));
+    const off_t position = fseeko(file, 0, SEEK_END) == 0 ? ftello(file) : -1;
+    return position >= 0 ? static_cast<uint64_t>(position) : 0;
 }
 
 } // namespace infra

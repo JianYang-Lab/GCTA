@@ -21,18 +21,18 @@
 #include <unistd.h>
 
 std::string get_host_name() {
-    char* env_value = nullptr;
     std::string computer_name;
 
-    env_value = getenv("HOSTNAME");
+    const char* env_value = getenv("HOSTNAME");
     if (env_value != nullptr) {
         computer_name = env_value;
     } else {
-        env_value = new char[512];
-        if (gethostname(env_value, 512) == 0) {
-            computer_name = env_value;
+        char buffer[512];
+        if (gethostname(buffer, sizeof(buffer)) == 0) {
+            // POSIX does not require NUL-termination when the name is truncated.
+            buffer[sizeof(buffer) - 1] = '\0';
+            computer_name = buffer;
         }
-        delete[] env_value;
     }
     return computer_name;
 }
