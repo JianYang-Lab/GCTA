@@ -48,7 +48,13 @@ add_library(zstr::zstr ALIAS zstr)
 target_include_directories(zstr SYSTEM INTERFACE ${zstr_SOURCE_DIR}/src)
 target_link_libraries(zstr INTERFACE zlib)
 
-CPMAddPackage("gh:eigen-mirror/eigen#3.4.0")
+CPMAddPackage(
+    NAME eigen
+    GITHUB_REPOSITORY eigen-mirror/eigen
+    GIT_TAG 3.4.0
+    OPTIONS
+    "EIGEN_BUILD_DOC OFF"
+    "EIGEN_BUILD_PKGCONFIG OFF")
 
 # Header-only parser for the migration-period `next` entry point.
 CPMAddPackage(
@@ -94,7 +100,11 @@ CPMAddPackage(
     OPTIONS
     "ZSTD_BUILD_PROGRAMS OFF"
     "ZSTD_BUILD_TESTS OFF"
-    "ZSTD_BUILD_SHARED OFF")
+    "ZSTD_BUILD_SHARED OFF"
+    "ZSTD_BUILD_CONTRIB OFF"
+    "ZSTD_BUILD_DICTBUILDER OFF"
+    "ZSTD_LEGACY_SUPPORT OFF"
+    "ZSTD_MULTITHREAD_SUPPORT OFF")
 
 CPMAddPackage(
     NAME Boost
@@ -111,6 +121,12 @@ CPMAddPackage(
     URL_HASH SHA256=712a7d09d2a22652fb06a49af516e051979a3984adb067da86760e60ed51a7f5)
 add_library(sqlite3 STATIC ${sqlite_SOURCE_DIR}/sqlite3.c)
 target_include_directories(sqlite3 PUBLIC ${sqlite_SOURCE_DIR})
+# SQLite is only used by single-threaded read-only .bgi index scans.
+target_compile_definitions(sqlite3 PRIVATE
+    SQLITE_THREADSAFE=0
+    SQLITE_DEFAULT_MEMSTATUS=0
+    SQLITE_OMIT_DEPRECATED
+    SQLITE_DQS=0)
 
 find_package(Threads REQUIRED)
 
