@@ -42,7 +42,9 @@ gcta --<legacy-flag> ...   # legacy raw-flag compatibility mode
   `<out-dir>/<input-basename>_<out-basename>.grm.id` and `.grm.bin` and no
   count file. The specifications list every artifact.
 - `--threads <n>` accepts `[1, 1000]`, default `OMP_NUM_THREADS` or 1 (ACAT
-  has no `--threads`). `--verbose` reports peak memory after a successful run.
+  has no `--threads`). The count applies to OpenMP and to MKL, overriding
+  `MKL_NUM_THREADS`; a run without either setting leaves MKL's own default.
+  `--verbose` reports peak memory after a successful run.
 
 ## Configuration and completion
 

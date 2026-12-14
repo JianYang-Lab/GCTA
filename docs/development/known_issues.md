@@ -136,8 +136,9 @@ These are intentional for compatibility with the pinned reference binary.
   performs one `gcta_linalg::gemm` per block into the preallocated `pcs`, and
   hoists the loop-invariant per-marker normalization divisor without changing
   the division. The block loop follows the global `--threads` OpenMP setting;
-  each thread calls vendor BLAS, whose own threading stays configured by
-  `MKL_NUM_THREADS` and can oversubscribe the fill. On 4096 samples, 65536
+  each thread calls vendor BLAS inside `ScopedSingleThreadBlas`, which pins
+  that thread's MKL work to one thread, so the fill no longer
+  oversubscribes the cores. On 4096 samples, 65536
   markers and 20 PCs, medians of three runs after warmup with
   `MKL_NUM_THREADS=1` fell from 5.89 s to 4.53 s at one thread and 1.43 s to
   1.15 s at eight threads, and with the default MKL setting from 7.37 s to
