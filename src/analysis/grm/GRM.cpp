@@ -24,6 +24,7 @@
 
 #include "infra/Logger.h"
 #include "infra/aligned_memory.h"
+#include "infra/architecture.h"
 #include "infra/bit_ops.hpp"
 #include "infra/file_utils.h"
 #include "infra/popcount.hpp"
@@ -866,20 +867,74 @@ void flip64(uintptr_t masks[64]) {
     }
 }
 
+namespace {
+
+#if defined(__linux__) && GCTA_CPU_x86
+  #if defined(__has_attribute)
+    #if __has_attribute(target_clones)
+      #define GCTA_GRM_POPCNT_CLONES __attribute__((target_clones("default", "popcnt")))
+    #endif
+  #endif
+#endif
+#ifndef GCTA_GRM_POPCNT_CLONES
+  #define GCTA_GRM_POPCNT_CLONES
+#endif
+
+GCTA_GRM_POPCNT_CLONES
+void accumulate_sample_missing_counts(uint32_t* sub_miss, const uintptr_t* sample_miss, int count) {
+    for (int i = 0; i < count; i++) {
+        sub_miss[i] += static_cast<uint32_t>(infra::popcount64(sample_miss[i]));
+    }
+}
+
+GCTA_GRM_POPCNT_CLONES
+void accumulate_pair_missing_counts(int grm_index_from, int grm_index_to, const uintptr_t* cur_cmask,
+                                    uint32_t* pair_counts_pointer) {
+    const uintptr_t* p_cmask1 = cur_cmask + grm_index_from;
+    for (int index_pair1 = grm_index_from; index_pair1 != grm_index_to + 1; index_pair1++) {
+        const uintptr_t* p_cmask2 = cur_cmask;
+        uintptr_t cmask1 = *p_cmask1++;
+        if (cmask1) {
+            for (int index_pair2 = 0; index_pair2 != index_pair1 + 1; index_pair2++) {
+                uintptr_t cmask2 = *p_cmask2++;
+                if (cmask2) {
+                    uintptr_t cmask = cmask1 & cmask2;
+                    if (cmask) {
+                        *pair_counts_pointer += static_cast<uint32_t>(infra::popcount64(cmask));
+                    }
+                }
+                pair_counts_pointer++;
+            }
+        } else {
+            pair_counts_pointer += index_pair1 + 1;
+        }
+    }
+}
+
+#undef GCTA_GRM_POPCNT_CLONES
+
+} // namespace
+
 uint64_t revbits(uint64_t value) {
     return infra::reverse_bits64(value);
 }
 
 #if defined(__linux__) && GCTA_CPU_x86
 __attribute__((target("default")))
-#endif
-
-#if defined(__linux__) && GCTA_CPU_x86
-__attribute__((target("popcnt")))
-#endif
 uint32_t popcounts(uint64_t dw) {
-    return infra::popcount64(dw);
+    return static_cast<uint32_t>(infra::popcount64(dw));
 }
+
+__attribute__((target("popcnt")))
+uint32_t
+popcounts(uint64_t dw) {
+    return static_cast<uint32_t>(infra::popcount64(dw));
+}
+#else
+uint32_t popcounts(uint64_t dw) {
+    return static_cast<uint32_t>(infra::popcount64(dw));
+}
+#endif
 
 void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>& marker_index) {
     int num_marker = marker_index.size();
@@ -956,9 +1011,7 @@ void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
 
                 flip64(&sample_miss[base_miss_index]);
 
-                for (int k = base_miss_index; k < base_miss_index + marker_per_n; k++) {
-                    sub_miss_[k] += popcounts(sample_miss[k]);
-                }
+                accumulate_sample_missing_counts(&sub_miss_[base_miss_index], &sample_miss[base_miss_index], marker_per_n);
             }
             #pragma omp parallel for
             for (std::size_t index = 0; index < index_grm_pairs_.size(); index++) {
@@ -1120,27 +1173,8 @@ void GRM::allocate_n() {
 void GRM::n_thread(int grm_index_from, int grm_index_to, const uintptr_t* cur_cmask) {
     uint64_t start_pos = ((uint64_t)grm_index_from + 1 + part_keep_indices_.first) * (grm_index_from - part_keep_indices_.first) / 2;
 
-    uint32_t* pair_counts_start = pair_snp_counts_ + start_pos;
-    uint32_t* pair_counts_pointer = pair_counts_start;
-    const uintptr_t* p_cmask1 = cur_cmask + grm_index_from;
-    for (int index_pair1 = grm_index_from; index_pair1 != grm_index_to + 1; index_pair1++) {
-        const uintptr_t* p_cmask2 = cur_cmask;
-        uintptr_t cmask1 = *p_cmask1++;
-        if (cmask1) {
-            for (int index_pair2 = 0; index_pair2 != index_pair1 + 1; index_pair2++) {
-                uintptr_t cmask2 = *p_cmask2++;
-                if (cmask2) {
-                    uintptr_t cmask = cmask1 & cmask2;
-                    if (cmask) {
-                        *pair_counts_pointer += popcounts(cmask);
-                    }
-                }
-                pair_counts_pointer++;
-            }
-        } else {
-            pair_counts_pointer += index_pair1 + 1;
-        }
-    }
+    uint32_t* pair_counts_pointer = pair_snp_counts_ + start_pos;
+    accumulate_pair_missing_counts(grm_index_from, grm_index_to, cur_cmask, pair_counts_pointer);
 }
 
 std::vector<uint32_t> GRM::divide_parts_mem(uint32_t n_sample, uint32_t requested_parts) {
