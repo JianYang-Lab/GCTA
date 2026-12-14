@@ -41,6 +41,11 @@ namespace cli {
 
 RuntimeScope::RuntimeScope(const RuntimeOptions& runtime) : verbose_(runtime.verbose_) {
     print_run_start();
+    // The OpenMP team is always sized explicitly. The BLAS backend is told
+    // the count only when the user gave one (--threads or a valid
+    // OMP_NUM_THREADS); otherwise its own environment defaults stay in
+    // effect, as they did before --threads reached the BLAS.
+    bool threads_requested = runtime.threads_ > 0;
     int thread_num = runtime.threads_;
     if (thread_num <= 0) {
         thread_num = 1;
@@ -48,21 +53,20 @@ RuntimeScope::RuntimeScope(const RuntimeOptions& runtime) : verbose_(runtime.ver
         if (thread_char != nullptr) {
             try {
                 const int env_threads = std::stoi(thread_char);
-                if (env_threads > 0) thread_num = env_threads;
+                if (env_threads > 0) {
+                    thread_num = env_threads;
+                    threads_requested = true;
+                }
             } catch (const std::exception&) {
                 // Not a number or outside int: keep the single-thread default.
                 ;
             }
         }
     }
-    // The OpenMP team is always sized explicitly. MKL is pinned only when the
-    // user asked for a thread count; otherwise its own environment defaults
-    // stay in effect, as they did before --threads reached the BLAS.
-    const bool threads_requested = runtime.threads_ > 0 || getenv("OMP_NUM_THREADS") != nullptr;
     infra::set_environment("OMP_NUM_THREADS", std::to_string(thread_num));
     omp_set_dynamic(0);
     omp_set_num_threads(thread_num);
-    numeric_backend::set_num_threads(threads_requested ? thread_num : 0);
+    if (threads_requested) numeric_backend::set_num_threads(thread_num);
 
     LOGGER.open(runtime.out_ + ".log");
     numeric_backend::initialize();

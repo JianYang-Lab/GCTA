@@ -58,18 +58,9 @@ bool check_blas_products() {
 
 int main() {
     numeric_backend::initialize();
-#if defined(EIGEN_USE_MKL_ALL)
-    // 0 must leave the backend's own configuration untouched rather than
-    // pin it: a run without --threads or OMP_NUM_THREADS keeps MKL's default.
-    const int max_threads_before = MKL_Get_Max_Threads();
-    const int dynamic_before = MKL_Get_Dynamic();
-    numeric_backend::set_num_threads(0);
-    if (MKL_Get_Max_Threads() != max_threads_before || MKL_Get_Dynamic() != dynamic_before) {
-        return fail("set_num_threads(0) changed the MKL configuration");
-    }
-#endif
-    if (!check_blas_products()) return fail("BLAS products failed after set_num_threads(0)");
-
+    // A positive count is the whole contract: it pins MKL and turns dynamic
+    // sizing off. A run that requests no count never calls this at all, so
+    // the backend keeps its own MKL_NUM_THREADS / MKL_DYNAMIC defaults.
     numeric_backend::set_num_threads(1);
     if (!check_blas_products()) return fail("single-thread BLAS products failed");
 #if defined(EIGEN_USE_MKL_ALL)
