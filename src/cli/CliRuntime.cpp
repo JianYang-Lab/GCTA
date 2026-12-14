@@ -41,10 +41,10 @@ namespace cli {
 
 RuntimeScope::RuntimeScope(const RuntimeOptions& runtime) : verbose_(runtime.verbose_) {
     print_run_start();
-    // The OpenMP team is always sized explicitly. The BLAS backend is told
-    // the count only when the user gave one (--threads or a valid
-    // OMP_NUM_THREADS); otherwise its own environment defaults stay in
-    // effect, as they did before --threads reached the BLAS.
+    // The OpenMP team is always sized explicitly. Every backend always gets
+    // the count (Accelerate ignores OMP_NUM_THREADS and still pins default
+    // single-thread runs), while MKL overrides MKL_NUM_THREADS/MKL_DYNAMIC
+    // only when threads_requested is true.
     bool threads_requested = runtime.threads_ > 0;
     int thread_num = runtime.threads_;
     if (thread_num <= 0) {
@@ -66,7 +66,7 @@ RuntimeScope::RuntimeScope(const RuntimeOptions& runtime) : verbose_(runtime.ver
     infra::set_environment("OMP_NUM_THREADS", std::to_string(thread_num));
     omp_set_dynamic(0);
     omp_set_num_threads(thread_num);
-    if (threads_requested) numeric_backend::set_num_threads(thread_num);
+    numeric_backend::set_num_threads(thread_num, threads_requested);
 
     LOGGER.open(runtime.out_ + ".log");
     numeric_backend::initialize();

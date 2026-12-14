@@ -26,11 +26,11 @@ DsyrkFunc dsyrk = &accelerate_dsyrk;
 DgemmFunc dgemm = &accelerate_dgemm;
 std::string current_name = "SYSTEM";
 
-void set_num_threads(int num_threads) {
+void set_num_threads(int num_threads, bool) {
     // Accelerate ignores OMP_NUM_THREADS. On macOS 15+, BLASSetThreading pins
     // single-thread invocations immediately; exporting VECLIB_MAXIMUM_THREADS
     // when unset also bounds Accelerate's multi-threaded pool before its first
-    // BLAS call.
+    // BLAS call. Both explicit and default runs therefore pin Accelerate.
     if (num_threads > 0 && std::getenv("VECLIB_MAXIMUM_THREADS") == nullptr) {
         infra::set_environment("VECLIB_MAXIMUM_THREADS", std::to_string(num_threads));
     }
