@@ -919,23 +919,6 @@ uint64_t revbits(uint64_t value) {
     return infra::reverse_bits64(value);
 }
 
-#if defined(__linux__) && GCTA_CPU_x86
-__attribute__((target("default")))
-uint32_t popcounts(uint64_t dw) {
-    return static_cast<uint32_t>(infra::popcount64(dw));
-}
-
-__attribute__((target("popcnt")))
-uint32_t
-popcounts(uint64_t dw) {
-    return static_cast<uint32_t>(infra::popcount64(dw));
-}
-#else
-uint32_t popcounts(uint64_t dw) {
-    return static_cast<uint32_t>(infra::popcount64(dw));
-}
-#endif
-
 void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>& marker_index) {
     int num_marker = marker_index.size();
 
