@@ -8,7 +8,9 @@
 #include <cblas_new.h>
 #include <lapack.h>
 #include <thread_api.h>
+#include <vDSP.h>
 
+#include <cstddef>
 #include <type_traits>
 
 namespace numeric_backend {
@@ -101,6 +103,13 @@ inline void syrk_call(const char* uplo, const char* trans, const BlasIndex* orde
                       double* output, const BlasIndex* ldc) {
     cblas_dsyrk(CblasColMajor, detail::to_cblas_uplo(*uplo), detail::to_cblas_transpose(*trans), *order, *inner, *alpha,
                 input, *lda, *beta, output, *ldc);
+}
+
+// vDSP's conversion is vectorised and reads no element when count is zero, so
+// the empty case skips the call rather than relying on a null source pointer.
+inline void cast_double_to_float(const double* src, float* dst, std::size_t count) {
+    if (count == 0) return;
+    vDSP_vdpsp(src, 1, dst, 1, static_cast<vDSP_Length>(count));
 }
 
 // Per-thread guard that pins Accelerate to single-threaded BLAS/LAPACK while an

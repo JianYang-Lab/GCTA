@@ -94,6 +94,60 @@ bool test_skipped_rows_precision(const std::filesystem::path& directory, const s
            check_output(prefix, 2e-5);
 }
 
+template <typename Scalar>
+bool test_row_reader_precision(const std::filesystem::path& directory, const std::string& name) {
+    he_regression::Vector<Scalar> phenotype(3);
+    phenotype << 1.0, 2.0, 3.0;
+    const std::vector<int> grm_keep{0, 1, 2};
+    const std::vector<float> grm_values{1.0f, 0.5f, 1.0f, 0.25f, 0.75f, 1.0f};
+    std::size_t offset = 0;
+    std::size_t legacy_reads = 0;
+    const he_regression::RowReader row_reader = [&](float* dest, int count) {
+        for (int j = 0; j < count; j++) dest[j] = grm_values[offset + static_cast<std::size_t>(j)];
+        offset += static_cast<std::size_t>(count);
+        return dest;
+    };
+    const he_regression::Reader reader = [&] {
+        legacy_reads++;
+        return 0.0f;
+    };
+    const std::vector<he_regression::Reader> readers{reader};
+    const std::vector<he_regression::RowReader> row_readers{row_reader};
+    bool closed = false;
+    const he_regression::Finalize close_inputs = [&closed] { closed = true; };
+    const std::string prefix = (directory / name).string();
+    const he_regression::Input<Scalar> input{phenotype, grm_keep, 3, readers, close_inputs, prefix, row_readers};
+    he_regression::run(input);
+    return check(closed, "HE inputs were not closed") && check(offset == 6, "row-reader GRM read count differs") &&
+           check(legacy_reads == 0, "row readers did not replace the per-value readers") && check_output(prefix, 2e-5);
+}
+
+template <typename Scalar>
+bool test_skipped_rows_row_reader(const std::filesystem::path& directory, const std::string& name) {
+    he_regression::Vector<Scalar> phenotype(3);
+    phenotype << 1.0, 2.0, 3.0;
+    // The same shape as test_skipped_rows_precision: rows 2 and 4 are dropped
+    // and the row reader still consumes every value of the triangle.
+    const std::vector<int> grm_keep{0, 1, 3};
+    const std::vector<float> grm_values{1.0f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 0.25f, 0.75f,
+                                        0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    std::size_t offset = 0;
+    const he_regression::RowReader row_reader = [&](float* dest, int count) {
+        for (int j = 0; j < count; j++) dest[j] = grm_values[offset + static_cast<std::size_t>(j)];
+        offset += static_cast<std::size_t>(count);
+        return dest;
+    };
+    const std::vector<he_regression::Reader> readers{[] { return 0.0f; }};
+    const std::vector<he_regression::RowReader> row_readers{row_reader};
+    bool closed = false;
+    const he_regression::Finalize close_inputs = [&closed] { closed = true; };
+    const std::string prefix = (directory / name).string();
+    const he_regression::Input<Scalar> input{phenotype, grm_keep, 5, readers, close_inputs, prefix, row_readers};
+    he_regression::run(input);
+    return check(closed, "HE inputs were not closed") && check(offset == 15, "skipped-row GRM read count differs") &&
+           check_output(prefix, 2e-5);
+}
+
 std::vector<float> bivariate_grm(bool second) {
     std::vector<float> values;
     for (int i = 0; i < 6; i++) {
@@ -200,6 +254,10 @@ int main() {
     const bool passed = test_precision<float>(directory, "float") && test_precision<double>(directory, "double") &&
                         test_skipped_rows_precision<float>(directory, "float_skipped") &&
                         test_skipped_rows_precision<double>(directory, "double_skipped") &&
+                        test_row_reader_precision<float>(directory, "float_row") &&
+                        test_row_reader_precision<double>(directory, "double_row") &&
+                        test_skipped_rows_row_reader<float>(directory, "float_skipped_row") &&
+                        test_skipped_rows_row_reader<double>(directory, "double_skipped_row") &&
                         test_bivariate_precision<float>(directory, "float") && test_bivariate_precision<double>(directory, "double");
     std::filesystem::remove_all(directory);
     return passed ? 0 : 1;

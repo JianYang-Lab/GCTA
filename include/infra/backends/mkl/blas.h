@@ -6,6 +6,7 @@
 
 #include <mkl.h>
 
+#include <cstddef>
 #include <type_traits>
 
 namespace numeric_backend {
@@ -61,6 +62,12 @@ inline void syrk_call(const char* uplo, const char* trans, const BlasIndex* orde
                       const double* alpha, const double* input, const BlasIndex* lda, const double* beta,
                       double* output, const BlasIndex* ldc) {
     ::dsyrk(uplo, trans, order, inner, alpha, input, lda, beta, output, ldc);
+}
+
+inline void cast_double_to_float(const double* src, float* dst, std::size_t count) {
+    for (std::size_t idx = 0; idx < count; ++idx) {
+        dst[idx] = static_cast<float>(src[idx]);
+    }
 }
 
 // Pin the calling thread's MKL work to one thread while an enclosing OpenMP

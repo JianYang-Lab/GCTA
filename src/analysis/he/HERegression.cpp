@@ -80,45 +80,126 @@ void he_regression::run(const Input<Scalar>& input) {
     }
 
     LOGGER << "Constructing ordinary least squares equations ..." << std::endl;
-    Vector<Scalar> relationships(component_count);
-    // A cursor equal to the keep list length means every remaining individual
-    // is dropped, which must never be looked up.
-    for (int i = 0, ii = 0; i < input.grm_individuals_; i++) {
-        if (ii >= static_cast<int>(input.grm_keep_.size()) || i != input.grm_keep_[ii]) {
-            for (int j = 0; j <= i; j++) {
-                for (int k = 0; k < component_count; k++) input.readers_[k]();
+    const bool row_buffered = !input.row_readers_.empty();
+    const int keep_count = static_cast<int>(input.grm_keep_.size());
+    if (row_buffered && component_count == 1) {
+        // Single-GRM fast path: accumulate per-individual jackknife terms in
+        // contiguous L1-resident arrays instead of chasing num_indi separate
+        // Eigen heap allocations on every pair, preserving the exact order of
+        // floating-point operations.
+        std::vector<float> row_scratch(static_cast<std::size_t>(input.grm_individuals_));
+        std::vector<Scalar> ind_r(static_cast<std::size_t>(num_indi), Scalar(0));
+        std::vector<Scalar> ind_r2(static_cast<std::size_t>(num_indi), Scalar(0));
+        std::vector<Scalar> ind_cp(static_cast<std::size_t>(num_indi), Scalar(0));
+        std::vector<Scalar> ind_sd(static_cast<std::size_t>(num_indi), Scalar(0));
+        Scalar total_r = 0;
+        Scalar total_r2 = 0;
+        Scalar total_rhs_cp = 0;
+        Scalar total_rhs_sd = 0;
+        const Scalar* pheno_data = phenotypes.data();
+        const int* keep_data = input.grm_keep_.data();
+        const auto& row_reader = input.row_readers_[0];
+        for (int i = 0, ii = 0; i < input.grm_individuals_; i++) {
+            const float* rel_row = row_reader(row_scratch.data(), i + 1);
+            if (ii >= keep_count || i != keep_data[ii]) continue;
+            const Scalar pheno_ii = pheno_data[ii];
+            Scalar ii_r = ind_r[static_cast<std::size_t>(ii)];
+            Scalar ii_r2 = ind_r2[static_cast<std::size_t>(ii)];
+            Scalar ii_cp = ind_cp[static_cast<std::size_t>(ii)];
+            Scalar ii_sd = ind_sd[static_cast<std::size_t>(ii)];
+            for (int jj = 0; jj < ii; jj++) {
+                const Scalar rel = rel_row[keep_data[jj]];
+                const float product = rel * rel;
+                const Scalar pheno_jj = pheno_data[jj];
+                const float cross = rel * pheno_ii * pheno_jj;
+                const float difference = rel * (pheno_ii - pheno_jj) * (pheno_ii - pheno_jj);
+                total_r += rel;
+                ii_r += rel;
+                ind_r[static_cast<std::size_t>(jj)] += rel;
+                total_r2 += product;
+                ii_r2 += product;
+                ind_r2[static_cast<std::size_t>(jj)] += product;
+                total_rhs_cp += cross;
+                total_rhs_sd += difference;
+                ii_cp += cross;
+                ind_cp[static_cast<std::size_t>(jj)] += cross;
+                ii_sd += difference;
+                ind_sd[static_cast<std::size_t>(jj)] += difference;
             }
-        } else {
-            for (int j = 0, jj = 0; j <= i; j++) {
-                if (jj >= static_cast<int>(input.grm_keep_.size()) || j != input.grm_keep_[jj] || j == i) {
-                    for (int k = 0; k < component_count; k++) input.readers_[k]();
-                } else {
-                    for (int k = 0; k < component_count; k++) {
-                        relationships[k] = input.readers_[k]();
-                        const int row = k + 1;
-                        lhs(0, row) = lhs(row, 0) += relationships[k];
-                        lhs_individuals[ii](0, row) = lhs_individuals[ii](row, 0) += relationships[k];
-                        lhs_individuals[jj](0, row) = lhs_individuals[jj](row, 0) += relationships[k];
-                        for (int component_index = 0; component_index <= k; component_index++) {
-                            const int column = component_index + 1;
-                            const float product = relationships[k] * relationships[component_index];
-                            lhs(column, row) = lhs(row, column) += product;
-                            lhs_individuals[ii](column, row) = lhs_individuals[ii](row, column) += product;
-                            lhs_individuals[jj](column, row) = lhs_individuals[jj](row, column) += product;
-                        }
-                        const float cross = relationships[k] * phenotypes[ii] * phenotypes[jj];
-                        const float difference = relationships[k] * (phenotypes[ii] - phenotypes[jj]) * (phenotypes[ii] - phenotypes[jj]);
-                        rhs_cp[row] += cross;
-                        rhs_sd[row] += difference;
-                        rhs_cp_individuals[ii][row] += cross;
-                        rhs_cp_individuals[jj][row] += cross;
-                        rhs_sd_individuals[ii][row] += difference;
-                        rhs_sd_individuals[jj][row] += difference;
-                    }
-                    jj++;
-                }
-            }
+            ind_r[static_cast<std::size_t>(ii)] = ii_r;
+            ind_r2[static_cast<std::size_t>(ii)] = ii_r2;
+            ind_cp[static_cast<std::size_t>(ii)] = ii_cp;
+            ind_sd[static_cast<std::size_t>(ii)] = ii_sd;
             ii++;
+        }
+        lhs(0, 1) = lhs(1, 0) = total_r;
+        lhs(1, 1) = total_r2;
+        rhs_cp[1] = total_rhs_cp;
+        rhs_sd[1] = total_rhs_sd;
+        for (int i = 0; i < num_indi; i++) {
+            const std::size_t idx = static_cast<std::size_t>(i);
+            lhs_individuals[i](0, 1) = lhs_individuals[i](1, 0) = ind_r[idx];
+            lhs_individuals[i](1, 1) = ind_r2[idx];
+            rhs_cp_individuals[i][1] = ind_cp[idx];
+            rhs_sd_individuals[i][1] = ind_sd[idx];
+        }
+    } else {
+        Vector<Scalar> relationships(component_count);
+        std::vector<std::vector<float>> row_scratch(component_count,
+                                                    std::vector<float>(static_cast<std::size_t>(input.grm_individuals_)));
+        std::vector<const float*> row_ptrs(static_cast<std::size_t>(component_count), nullptr);
+        // A cursor equal to the keep list length means every remaining individual
+        // is dropped, which must never be looked up.
+        for (int i = 0, ii = 0; i < input.grm_individuals_; i++) {
+            if (ii >= keep_count || i != input.grm_keep_[ii]) {
+                if (row_buffered) {
+                    for (int k = 0; k < component_count; k++) {
+                        (void)input.row_readers_[k](row_scratch[k].data(), i + 1);
+                    }
+                } else {
+                    for (int j = 0; j <= i; j++) {
+                        for (int k = 0; k < component_count; k++) input.readers_[k]();
+                    }
+                }
+            } else {
+                if (row_buffered) {
+                    for (int k = 0; k < component_count; k++) {
+                        row_ptrs[k] = input.row_readers_[k](row_scratch[k].data(), i + 1);
+                    }
+                }
+                for (int j = 0, jj = 0; j <= i; j++) {
+                    if (jj >= keep_count || j != input.grm_keep_[jj] || j == i) {
+                        if (!row_buffered) {
+                            for (int k = 0; k < component_count; k++) input.readers_[k]();
+                        }
+                    } else {
+                        for (int k = 0; k < component_count; k++) {
+                            relationships[k] = row_buffered ? row_ptrs[k][j] : input.readers_[k]();
+                            const int row = k + 1;
+                            lhs(0, row) = lhs(row, 0) += relationships[k];
+                            lhs_individuals[ii](0, row) = lhs_individuals[ii](row, 0) += relationships[k];
+                            lhs_individuals[jj](0, row) = lhs_individuals[jj](row, 0) += relationships[k];
+                            for (int component_index = 0; component_index <= k; component_index++) {
+                                const int column = component_index + 1;
+                                const float product = relationships[k] * relationships[component_index];
+                                lhs(column, row) = lhs(row, column) += product;
+                                lhs_individuals[ii](column, row) = lhs_individuals[ii](row, column) += product;
+                                lhs_individuals[jj](column, row) = lhs_individuals[jj](row, column) += product;
+                            }
+                            const float cross = relationships[k] * phenotypes[ii] * phenotypes[jj];
+                            const float difference = relationships[k] * (phenotypes[ii] - phenotypes[jj]) * (phenotypes[ii] - phenotypes[jj]);
+                            rhs_cp[row] += cross;
+                            rhs_sd[row] += difference;
+                            rhs_cp_individuals[ii][row] += cross;
+                            rhs_cp_individuals[jj][row] += cross;
+                            rhs_sd_individuals[ii][row] += difference;
+                            rhs_sd_individuals[jj][row] += difference;
+                        }
+                        jj++;
+                    }
+                }
+                ii++;
+            }
         }
     }
     input.close_inputs_();

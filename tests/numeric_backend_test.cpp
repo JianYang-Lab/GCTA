@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -57,6 +58,19 @@ bool check_blas_products() {
     return true;
 }
 
+bool check_cast_double_to_float() {
+    // count = 0 accepts empty arrays, including null pointers.
+    numeric_backend::cast_double_to_float(nullptr, nullptr, 0);
+
+    const double source[4] = {0.25, -1.5, 3.0, 0.5};
+    float destination[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    numeric_backend::cast_double_to_float(source, destination, 4);
+    for (int idx = 0; idx < 4; idx++) {
+        if (!approx(destination[idx], source[idx])) return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -82,6 +96,7 @@ int main() {
         return fail("MKL single-thread configuration did not take effect");
     }
 #endif
+    if (!check_cast_double_to_float()) return fail("double-to-float cast failed");
 
     numeric_backend::set_num_threads(4);
     if (!check_blas_products()) return fail("multi-thread BLAS products failed");

@@ -53,6 +53,7 @@ INLINE_BACKEND_SYMBOLS = (
     "numeric_backend::gemv",
     "numeric_backend::gemm_call",
     "numeric_backend::syrk_call",
+    "numeric_backend::cast_double_to_float",
     "numeric_backend::ScopedSingleThreadBlas",
 )
 

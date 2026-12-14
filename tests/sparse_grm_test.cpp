@@ -33,7 +33,12 @@ int main() {
         sparse << "0 0 0.9\n"
                   "0 1 0.1\n"
                   "1 1 1.1\n"
-                  "0 2 9.0\n";
+                  "0 2 9.0\n"
+                  "\n"
+                  " \t \n"
+                  "2 0 7.0\n"
+                  "-1 0 8.0\n"
+                  "0\n";
     }
 
     const std::vector<std::string> ids{"F1\tI0", "F1\tI1"};

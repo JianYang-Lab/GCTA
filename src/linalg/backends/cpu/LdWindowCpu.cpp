@@ -46,9 +46,7 @@ void compute_ld_window(const ExecutionContext&, ConstMatrixView<double> current,
                                        strip_geno, &ld1, &zero, within_d.data() + br, &stride);
         }
         const std::size_t within_count = static_cast<std::size_t>(stride) * static_cast<std::size_t>(br);
-        for (std::size_t idx = 0; idx < within_count; ++idx) {
-            within_f[idx] = static_cast<float>(within_d[idx]);
-        }
+        numeric_backend::cast_double_to_float(within_d.data(), within_f.data(), within_count);
 
         int need = 0;
         if (ptr2) {
@@ -65,9 +63,7 @@ void compute_ld_window(const ExecutionContext&, ConstMatrixView<double> current,
             cross_f.resize(cross_count);
             numeric_backend::gemm_call(&trans, &notrans, &need, &br, &nr, &alpha, ptr2, &ld2, strip_geno, &ld1, &zero,
                                        cross_d.data(), &need);
-            for (std::size_t idx = 0; idx < cross_count; ++idx) {
-                cross_f[idx] = static_cast<float>(cross_d[idx]);
-            }
+            numeric_backend::cast_double_to_float(cross_d.data(), cross_f.data(), cross_count);
         }
         on_strip(r0, br, stride, need, within_f.data(), need > 0 ? cross_f.data() : nullptr);
     }

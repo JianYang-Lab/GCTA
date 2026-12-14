@@ -8,10 +8,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <fstream>
-#include <iterator>
-#include <map>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -45,34 +43,47 @@ void read_sparse_grm(const std::string& filename, SpMat& fam, const std::vector<
 
     std::vector<uint32_t> num_elements(remain_index.size(), 0);
 
-    std::map<uint32_t, uint32_t> map_index;
+    // ordered_fam_index holds 0-based rows of the .grm.id file, so a flat
+    // lookup table replaces the ordered map and makes every probe O(1).
+    int32_t max_ordered_id = -1;
+    for (uint32_t ordered_id : ordered_fam_index) {
+        max_ordered_id = std::max(max_ordered_id, static_cast<int32_t>(ordered_id));
+    }
+    // An empty keep list wraps the -1 sentinel back to a zero-sized table.
+    const std::size_t lookup_size = static_cast<std::size_t>(max_ordered_id) + 1;
+    std::vector<int32_t> index_lookup(lookup_size, -1);
     for (uint32_t index = 0; index != ordered_fam_index.size(); index++) {
-        map_index[ordered_fam_index[index]] = index;
+        index_lookup[ordered_fam_index[index]] = static_cast<int32_t>(index);
     }
 
     while (std::getline(pair_list, line)) {
         line_number++;
-        std::istringstream line_buf(line);
-        std::istream_iterator<std::string> begin(line_buf), end;
-        std::vector<std::string> line_elements(begin, end);
+        const char* cursor = line.c_str();
+        char* parse_end = nullptr;
+        const long parsed_id1 = std::strtol(cursor, &parse_end, 10);
+        if (parse_end == cursor) continue;
+        cursor = parse_end;
+        const long parsed_id2 = std::strtol(cursor, &parse_end, 10);
+        if (parse_end == cursor) continue;
+        cursor = parse_end;
 
-        uint32_t tmp_id1 = (std::stoi(line_elements[0]));
-        uint32_t tmp_id2 = (std::stoi(line_elements[1]));
-        if (map_index.find(tmp_id1) != map_index.end() &&
-            map_index.find(tmp_id2) != map_index.end()) {
-            tmp_id1 = map_index[tmp_id1];
-            tmp_id2 = map_index[tmp_id2];
-
-            double tmp_grm = std::stod(line_elements[2]);
-            id1.push_back(tmp_id1);
-            id2.push_back(tmp_id2);
-            num_elements[tmp_id2] += 1;
-            grm.push_back(tmp_grm);
-            if (tmp_id1 != tmp_id2) {
-                id1.push_back(tmp_id2);
-                id2.push_back(tmp_id1);
-                num_elements[tmp_id1] += 1;
-                grm.push_back(tmp_grm);
+        const bool id1_found = parsed_id1 >= 0 && static_cast<std::size_t>(parsed_id1) < lookup_size &&
+                               index_lookup[static_cast<std::size_t>(parsed_id1)] >= 0;
+        const bool id2_found = parsed_id2 >= 0 && static_cast<std::size_t>(parsed_id2) < lookup_size &&
+                               index_lookup[static_cast<std::size_t>(parsed_id2)] >= 0;
+        if (id1_found && id2_found) {
+            const uint32_t mapped_id1 = static_cast<uint32_t>(index_lookup[static_cast<std::size_t>(parsed_id1)]);
+            const uint32_t mapped_id2 = static_cast<uint32_t>(index_lookup[static_cast<std::size_t>(parsed_id2)]);
+            const double parsed_grm = std::strtod(cursor, &parse_end);
+            id1.push_back(mapped_id1);
+            id2.push_back(mapped_id2);
+            num_elements[mapped_id2] += 1;
+            grm.push_back(parsed_grm);
+            if (mapped_id1 != mapped_id2) {
+                id1.push_back(mapped_id2);
+                id2.push_back(mapped_id1);
+                num_elements[mapped_id1] += 1;
+                grm.push_back(parsed_grm);
             }
         }
     }

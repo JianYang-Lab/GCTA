@@ -14,6 +14,7 @@ using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
 template <typename Scalar>
 using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
 using Reader = std::function<float()>;
+using RowReader = std::function<const float*(float*, int)>;
 using Finalize = std::function<void()>;
 
 struct GrmInputs {
@@ -33,6 +34,7 @@ struct Input {
     const std::vector<Reader>& readers_;
     const Finalize& close_inputs_;
     const std::string& output_prefix_;
+    std::vector<RowReader> row_readers_ = {};
 };
 
 template <typename Scalar>

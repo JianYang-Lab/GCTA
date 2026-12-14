@@ -85,6 +85,7 @@ THIRD_PARTY_HEADERS = {
     "lapack.h",
     "lapacke.h",
     "thread_api.h",
+    "vDSP.h",
     "pgenlib_ffi_support.h",
     "cuda_runtime.h",
     "cublas_v2.h",

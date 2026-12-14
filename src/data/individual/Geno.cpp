@@ -1156,7 +1156,11 @@ void Geno::get_geno_double_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) 
     const uint8_t* sample_ploidy = variant.ploidy();
     bool is_phased = variant.phased();
 
-    std::vector<uint32_t> miss_index;
+    // These buffers are reused across markers and threads: the OpenMP region
+    // processes many markers per worker, so per-marker heap allocation would
+    // dominate the cost of a small marker block.
+    static thread_local std::vector<uint32_t> miss_index;
+    miss_index.clear();
 
     uint8_t is_sex_xy = is_markers_sex_xys_[cur_buffer_index_];
 
@@ -1164,7 +1168,8 @@ void Geno::get_geno_double_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) 
     uint64_t dosage_sum = 0, fij_sum = 0, dosage2_sum = 0;
     uint32_t valid_n = 0;
     uint32_t valid_allele = 0;
-    std::vector<uint32_t> dosages(keep_sample_ct_);
+    static thread_local std::vector<uint32_t> dosages;
+    dosages.resize(keep_sample_ct_);
     uint32_t max_dos = mask * 2 + 1;
     bool has_miss = false;
 

@@ -12,6 +12,7 @@
 #include "infra/Logger.h"
 #include "infra/string_utils.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <fstream>
 #include <map>
@@ -113,15 +114,43 @@ void require_samples(const grm_merge::Samples& samples) {
 // read left in its variable when it failed.
 struct GrmValueBlock {
     float next(std::ifstream& stream) {
-        if (position_ == filled_) {
-            stream.read(reinterpret_cast<char*>(values_.data()),
-                        static_cast<std::streamsize>(values_.size() * sizeof(float)));
-            filled_ = static_cast<std::size_t>(stream.gcount() / sizeof(float));
-            position_ = 0;
-        }
+        if (position_ == filled_) refill(stream);
         if (position_ == filled_) return last_;
         last_ = values_[position_++];
         return last_;
+    }
+
+    const float* read_row(std::ifstream& stream, float* dest, int count) {
+        // Fast path: when the whole row already lives in the buffered block,
+        // hand back a direct slice with zero copy.
+        if (position_ + static_cast<std::size_t>(count) <= filled_) {
+            const float* row = values_.data() + position_;
+            position_ += static_cast<std::size_t>(count);
+            if (count > 0) last_ = row[count - 1];
+            return row;
+        }
+        int written = 0;
+        while (written < count) {
+            if (position_ == filled_) refill(stream);
+            if (position_ == filled_) break;
+            const std::size_t available = filled_ - position_;
+            const std::size_t take = std::min(available, static_cast<std::size_t>(count - written));
+            std::copy(values_.data() + position_, values_.data() + position_ + take, dest + written);
+            last_ = dest[written + static_cast<int>(take) - 1];
+            position_ += take;
+            written += static_cast<int>(take);
+        }
+        // Only a short file reaches this tail, which repeats the last value
+        // exactly as the per-value read did.
+        for (; written < count; written++) dest[written] = next(stream);
+        return dest;
+    }
+
+    void refill(std::ifstream& stream) {
+        stream.read(reinterpret_cast<char*>(values_.data()),
+                    static_cast<std::streamsize>(values_.size() * sizeof(float)));
+        filled_ = static_cast<std::size_t>(stream.gcount() / sizeof(float));
+        position_ = 0;
     }
 
     std::vector<float> values_ = std::vector<float>(1 << 16);
@@ -138,6 +167,17 @@ std::vector<he_regression::Reader> make_readers(
             [stream = stream.get(), block = GrmValueBlock()]() mutable { return block.next(*stream); });
     }
     return readers;
+}
+
+std::vector<he_regression::RowReader> make_row_readers(
+    const std::vector<std::unique_ptr<std::ifstream>>& streams) {
+    std::vector<he_regression::RowReader> row_readers;
+    for (const std::unique_ptr<std::ifstream>& stream : streams) {
+        row_readers.emplace_back([stream = stream.get(), block = GrmValueBlock()](float* dest, int count) mutable {
+            return block.read_row(*stream, dest, count);
+        });
+    }
+    return row_readers;
 }
 
 template <typename Scalar>
@@ -164,11 +204,12 @@ void run_univariate_impl(const he_analysis::Options& options) {
     lookup_indices(common_ids, grm.ids_, grm_keep);
 
     const std::vector<he_regression::Reader> readers = make_readers(grm.streams_);
+    const std::vector<he_regression::RowReader> row_readers = make_row_readers(grm.streams_);
     const he_regression::Finalize close_inputs = [&grm]() {
         for (const std::unique_ptr<std::ifstream>& stream : grm.streams_) stream->close();
     };
     const he_regression::Input<Scalar> input{
-        phenotype, grm_keep, grm.individuals_, readers, close_inputs, options.output_prefix_};
+        phenotype, grm_keep, grm.individuals_, readers, close_inputs, options.output_prefix_, row_readers};
     he_regression::run(input);
 }
 
