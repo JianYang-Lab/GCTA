@@ -4,7 +4,8 @@
 # CUDA kernels when GCTA_ENABLE_CUDA=ON, or CudaStub.cpp which fails loudly
 # with zero CUDA dependency when OFF). Eigen sees the same CPU math selection
 # as every other translation unit through gcta::math_abi; OpenMP is linked by
-# the CPU backend and by the real CUDA backend's host translation units.
+# the CPU backend and by the real CUDA and Metal backends' host translation
+# units.
 
 add_library(gcta_linalg STATIC
     BackendDispatch.cpp
@@ -53,9 +54,13 @@ endif()
 if(GCTA_ENABLE_METAL)
     add_library(gcta_linalg_metal STATIC
         backends/metal/MetalBackend.mm)
-    target_compile_options(gcta_linalg_metal PRIVATE -fobjc-arc)
+    # The host-side cast, pack and strip loops are OpenMP parallel; Apple Clang
+    # needs both the preprocessor flag and libomp's headers.
+    target_compile_options(gcta_linalg_metal PRIVATE -fobjc-arc -Xpreprocessor -fopenmp)
+    target_include_directories(gcta_linalg_metal PRIVATE ${GCTA_LIBOMP_INCLUDE_DIR})
     target_link_libraries(gcta_linalg_metal PRIVATE
-        ${GCTA_METAL_FRAMEWORK} ${GCTA_MPS_FRAMEWORK} ${GCTA_FOUNDATION_FRAMEWORK})
+        ${GCTA_METAL_FRAMEWORK} ${GCTA_MPS_FRAMEWORK} ${GCTA_FOUNDATION_FRAMEWORK}
+        OpenMP::OpenMP_CXX)
 else()
     add_library(gcta_linalg_metal STATIC
         backends/metal/MetalStub.cpp)

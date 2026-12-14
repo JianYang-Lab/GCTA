@@ -16,7 +16,7 @@ import shlex
 import sys
 from pathlib import Path
 
-SOURCE_SUFFIXES = {".c", ".C", ".cc", ".cpp", ".cxx"}
+SOURCE_SUFFIXES = {".c", ".C", ".cc", ".cpp", ".cxx", ".mm"}
 PRAGMA_RE = re.compile(r"^\s*#\s*pragma\s+omp\b", re.MULTILINE)
 OPENMP_FLAG_RE = re.compile(r"^(?:-fopenmp(?:=|$)|/openmp$)", re.IGNORECASE)
 
