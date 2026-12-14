@@ -1,5 +1,8 @@
 #include "infra/numeric_backend.h"
 
+#include <omp.h>
+
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -104,6 +107,33 @@ int main() {
     }
 #endif
     if (!check_blas_products()) return fail("post-scope BLAS products failed");
+
+    // Verify per-thread ScopedSingleThreadBlas inside an OpenMP parallel region
+    // isolates each worker's BLAS threading state and restores it on exit.
+    std::atomic<bool> omp_ok(true);
+    #pragma omp parallel num_threads(4)
+    {
+#if defined(__APPLE__)
+        const enum BLAS_THREADING before = BLASGetThreading();
+#endif
+        {
+            const numeric_backend::ScopedSingleThreadBlas worker_guard;
+#if defined(__APPLE__)
+            if (BLASGetThreading() != BLAS_THREADING_SINGLE_THREADED) {
+                omp_ok.store(false);
+            }
+#endif
+            if (!check_blas_products()) {
+                omp_ok.store(false);
+            }
+        }
+#if defined(__APPLE__)
+        if (BLASGetThreading() != before) {
+            omp_ok.store(false);
+        }
+#endif
+    }
+    if (!omp_ok.load()) return fail("OpenMP per-thread ScopedSingleThreadBlas check failed");
 
 #if defined(__APPLE__)
     const char* original_veclib = std::getenv("VECLIB_MAXIMUM_THREADS");

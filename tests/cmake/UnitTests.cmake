@@ -422,7 +422,7 @@ gcta_add_unit_test(infra.symmetric_eigen symmetric_eigen_test
     LABELS backend backend-${GCTA_MATH_BACKEND})
 
 gcta_add_unit_test(infra.numeric_backend numeric_backend_test
-    LIBRARIES gcta_infra
+    LIBRARIES gcta_infra OpenMP::OpenMP_CXX
     MATH
     LABELS backend backend-${GCTA_MATH_BACKEND})
 

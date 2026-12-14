@@ -1215,6 +1215,7 @@ void FastFAM::gen_rand_y(uint64_t* genobuf, int marker_count) {
 
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < mc_trails_; i++) {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         rand_y_.col(i) += genotype_matrix * rand_beta_.block(finished_rand_marker_, i, marker_count, 1);
     }
 
@@ -1233,6 +1234,7 @@ void FastFAM::est_beta(uint64_t* genobuf, int marker_count) {
 
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < mc_trails_; i++) {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         rand_est_beta_.block(finished_rand_marker_, i, marker_count, 1) = genotype_matrix.transpose() * random_inverse_variance_phenotype_.col(i);
     }
 
@@ -1800,6 +1802,7 @@ void FastFAM::grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& mark
     // the solves stay bit-identical to the shared-solver version.
     #pragma omp parallel
     {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         Eigen::ConjugateGradient<SpMat, Eigen::Lower | Eigen::Upper> solver;
         solver.compute(fam);
         #pragma omp for schedule(dynamic)
@@ -2030,6 +2033,7 @@ void FastFAM::calculate_gwa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
 
         #pragma omp parallel
         {
+            const numeric_backend::ScopedSingleThreadBlas blas_guard;
             Eigen::MatrixXd genotype_matrix(num_indi_, block_cap);
             Eigen::MatrixXd projected(num_indi_, block_cap);
 
@@ -2068,33 +2072,37 @@ void FastFAM::calculate_gwa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
     } else {
         static thread_local GenoBufItem item;
 
-        #pragma omp parallel for schedule(static)
-        for (int i = 0; i < marker_count; i++) {
-            item.valid_ = false;
-            item.extracted_marker_index_ = marker_index[i];
-            geno_->get_geno_double(genobuf, i, &item);
+        #pragma omp parallel
+        {
+            const numeric_backend::ScopedSingleThreadBlas blas_guard;
+            #pragma omp for schedule(static)
+            for (int i = 0; i < marker_count; i++) {
+                item.valid_ = false;
+                item.extracted_marker_index_ = marker_index[i];
+                geno_->get_geno_double(genobuf, i, &item);
 
-            af_[i] = (float)item.af_;
-            count_markers_[i] = item.n_valid_n_;
-            info_[i] = item.info_;
-            is_valids[i] = item.valid_;
-            if (!item.valid_) {
-                continue;
+                af_[i] = (float)item.af_;
+                count_markers_[i] = item.n_valid_n_;
+                info_[i] = item.info_;
+                is_valids[i] = item.valid_;
+                if (!item.valid_) {
+                    continue;
+                }
+
+                Eigen::Map<Eigen::VectorXd> x_mat(item.geno_.data(), num_indi_);
+                condition_covar_reg(x_mat);
+
+                double inverse_effect_information = 1.0 / x_mat.dot(x_mat);
+                double genotype_inverse_variance_phenotype = x_mat.dot(pheno_vec_);
+                double beta_estimate = inverse_effect_information * genotype_inverse_variance_phenotype;
+                double sse = (s_sy - beta_estimate * genotype_inverse_variance_phenotype) * i_n;
+                double se_estimate = sqrt(sse * inverse_effect_information);
+                double z_statistic = beta_estimate / se_estimate;
+
+                beta_[i] = (float)beta_estimate;
+                se_[i] = (float)se_estimate;
+                pval_[i] = stat_lib::pchisqd1(z_statistic * z_statistic);
             }
-
-            Eigen::Map<Eigen::VectorXd> x_mat(item.geno_.data(), num_indi_);
-            condition_covar_reg(x_mat);
-
-            double inverse_effect_information = 1.0 / x_mat.dot(x_mat);
-            double genotype_inverse_variance_phenotype = x_mat.dot(pheno_vec_);
-            double beta_estimate = inverse_effect_information * genotype_inverse_variance_phenotype;
-            double sse = (s_sy - beta_estimate * genotype_inverse_variance_phenotype) * i_n;
-            double se_estimate = sqrt(sse * inverse_effect_information);
-            double z_statistic = beta_estimate / se_estimate;
-
-            beta_[i] = (float)beta_estimate;
-            se_[i] = (float)se_estimate;
-            pval_[i] = stat_lib::pchisqd1(z_statistic * z_statistic);
         }
     }
 
@@ -2135,6 +2143,7 @@ void FastFAM::calculate_gwa_2df(uintptr_t* genobuf, const std::vector<uint32_t>&
 
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < marker_count; i++) {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         uint32_t cur_marker = marker_index[i];
         item.valid_ = false;
         item.extracted_marker_index_ = cur_marker;
@@ -2349,6 +2358,7 @@ void FastFAM::calculate_gwa_2df_sandwich_marker(uintptr_t* genobuf, const std::v
 
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < marker_count; i++) {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         uint32_t cur_marker = marker_index[i];
         item.valid_ = false;
         item.extracted_marker_index_ = cur_marker;
@@ -2730,6 +2740,7 @@ void FastFAM::calculate_fam(uintptr_t* genobuf, const std::vector<uint32_t>& mar
 
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < marker_count; i++) {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         uint32_t cur_marker = marker_index[i];
         item.valid_ = false;
         item.extracted_marker_index_ = cur_marker;
@@ -2778,6 +2789,7 @@ void FastFAM::calculate_grammar(uintptr_t* genobuf, const std::vector<uint32_t>&
 
         #pragma omp parallel
         {
+            const numeric_backend::ScopedSingleThreadBlas blas_guard;
             Eigen::MatrixXd genotype_matrix(num_indi_, block_cap);
             Eigen::MatrixXd projected(num_indi_, block_cap);
 
@@ -2820,6 +2832,7 @@ void FastFAM::calculate_grammar(uintptr_t* genobuf, const std::vector<uint32_t>&
         static thread_local GenoBufItem item;
         #pragma omp parallel for schedule(dynamic)
         for (int i = 0; i < marker_count; i++) {
+            const numeric_backend::ScopedSingleThreadBlas blas_guard;
             uint32_t cur_marker = marker_index[i];
             item.valid_ = false;
             item.extracted_marker_index_ = cur_marker;
