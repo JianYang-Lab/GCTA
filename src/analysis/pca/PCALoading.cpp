@@ -23,22 +23,28 @@ void pca_loading::write(const Input& input, const std::string& output_prefix) {
 
     LOGGER << "\nCalculating PC loadings of SNPs..." << std::endl;
     Eigen::MatrixXd loadings(marker_count, eigen_count);
-    for (int j = 0; j < marker_count; j++) {
-        const int marker = input.include_[j];
+    #pragma omp parallel
+    {
+        const numeric_backend::ScopedSingleThreadBlas blas_guard;
         Eigen::VectorXd genotypes(sample_count);
-        for (int i = 0; i < sample_count; i++) {
-            const int sample = input.keep_[i];
-            if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
-                const double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
-                genotypes[i] = input.first_alleles_[marker] == input.reference_alleles_[marker]
-                                   ? value - input.mu_[marker]
-                                   : 2.0 - value - input.mu_[marker];
-            } else {
-                genotypes[i] = 0.0;
+
+        #pragma omp for schedule(static)
+        for (int j = 0; j < marker_count; j++) {
+            const int marker = input.include_[j];
+            for (int i = 0; i < sample_count; i++) {
+                const int sample = input.keep_[i];
+                if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
+                    const double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
+                    genotypes[i] = input.first_alleles_[marker] == input.reference_alleles_[marker]
+                                       ? value - input.mu_[marker]
+                                       : 2.0 - value - input.mu_[marker];
+                } else {
+                    genotypes[i] = 0.0;
+                }
             }
+            genotypes = genotypes.array() / std::sqrt(input.mu_[marker] * (1.0 - 0.5 * input.mu_[marker]));
+            loadings.row(j) = (input.eigenvectors_ * genotypes).array() * inverse_eigenvalues.array();
         }
-        genotypes = genotypes.array() / std::sqrt(input.mu_[marker] * (1.0 - 0.5 * input.mu_[marker]));
-        loadings.row(j) = (input.eigenvectors_ * genotypes).array() * inverse_eigenvalues.array();
     }
 
     const std::string output_file = output_prefix + ".pcl";

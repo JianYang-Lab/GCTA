@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import platform
 import random
@@ -306,6 +307,28 @@ def prepare_fastgwa(gcta, work, scenario):
     return arguments, sample_count, marker_count
 
 
+def prepare_pc_loading(work, sample_count=2048, marker_count=32768, eigen_count=20):
+    prefix = work / "input" / "synthetic"
+    write_synthetic_plink(prefix, sample_count=sample_count, marker_count=marker_count)
+    pcs = work / "input" / "pcs"
+    pcs.with_suffix(".eigenval").write_text(
+        "".join(f"{eigen_count - pc}\n" for pc in range(eigen_count)),
+        encoding="utf-8",
+    )
+    pcs.with_suffix(".eigenvec").write_text(
+        "".join(
+            f"F1 I{sample}"
+            + "".join(
+                f" {math.cos(math.pi * (sample + 0.5) * pc / sample_count):.17g}" for pc in range(1, eigen_count + 1)
+            )
+            + "\n"
+            for sample in range(sample_count)
+        ),
+        encoding="utf-8",
+    )
+    return ["pc", "load", pcs, "--bfile", prefix], sample_count, marker_count
+
+
 def prepare_fastgwa_pgen(work):
     sample_count = 2048
     marker_count = 16385
@@ -380,6 +403,8 @@ def prepare_scenario(gcta, data, work, scenario):
         return prepare_ld_matrix(work, sample_count=256, spacing=250)
     if scenario == "ld_matrix_narrow":
         return prepare_ld_matrix(work, window=50)
+    if scenario == "pca_loading":
+        return prepare_pc_loading(work)
     return prepare_fastgwa(gcta, work, scenario)
 
 
@@ -582,6 +607,7 @@ def main():
             "ld_matrix",
             "ld_matrix_dense",
             "ld_matrix_narrow",
+            "pca_loading",
         ),
     )
     parser.add_argument("--threads", nargs="+", type=int, default=(1, 2, 4))
