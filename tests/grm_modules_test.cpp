@@ -341,6 +341,47 @@ bool test_grm_builder_association_only() {
     return passed;
 }
 
+// More than one 64-marker word with a missing rate above 1/64 exercises the
+// missing-mask counting path, including missing positions on word boundaries.
+bool test_grm_builder_missing_masks() {
+    const int num_indi = 4;
+    const int num_marker = 130;
+    Eigen::MatrixXf genotypes = Eigen::MatrixXf::Constant(num_indi, num_marker, 1.0f);
+    const std::vector<std::vector<int>> missing_positions{
+        {0, 63, 64, 129},
+        {63, 64, 65, 128},
+        {0, 64, 127},
+        {},
+    };
+    for (int i = 0; i < num_indi; i++) {
+        for (int position : missing_positions[i]) genotypes(i, position) = 2e5f;
+    }
+    Eigen::MatrixXd matrix = Eigen::MatrixXd::Zero(num_indi, num_indi);
+    Eigen::MatrixXf counts = Eigen::MatrixXf::Zero(num_indi, num_indi);
+    std::vector<int> include(num_marker);
+    for (int marker = 0; marker < num_marker; marker++) include[marker] = marker;
+    const std::vector<int> keep{0, 1, 2, 3};
+    const std::vector<double> mu(num_marker, 0.5);
+    Eigen::VectorXd marker_sd = Eigen::VectorXd::Constant(num_marker, 1.0);
+    const std::vector<std::string> family_ids{"F1", "F1", "F1", "F1"};
+    const std::vector<std::string> individual_ids{"I0", "I1", "I2", "I3"};
+    const std::string output_prefix = "gcta_grm_builder_missing_masks";
+    grm_builder::Input input{genotypes, matrix, counts, include, keep, mu, marker_sd,
+                             false, false, false, true, 0, true, false, true, false,
+                             family_ids, individual_ids, output_prefix};
+    grm_builder::build(gcta_linalg::ExecutionContext{}, input);
+
+    Eigen::MatrixXf expected(num_indi, num_indi);
+    expected << 126.0f, 124.0f, 125.0f, 126.0f,
+        124.0f, 126.0f, 124.0f, 126.0f,
+        125.0f, 124.0f, 127.0f, 127.0f,
+        126.0f, 126.0f, 127.0f, 130.0f;
+    return check((input.counts_ - expected).cwiseAbs().maxCoeff() == 0.0f,
+                 "missing-mask GRM counts differ from the exact pairwise counts") &&
+           check((input.counts_ - input.counts_.transpose()).cwiseAbs().maxCoeff() == 0.0f,
+                 "missing-mask GRM counts are not symmetric");
+}
+
 } // namespace
 
 int main() {
@@ -349,6 +390,7 @@ int main() {
     if (!test_subset()) return 1;
     if (!test_adjust_and_dosage_compensate()) return 1;
     if (!test_grm_builder_association_only()) return 1;
+    if (!test_grm_builder_missing_masks()) return 1;
     const auto directory = std::filesystem::temp_directory_path() /
                            ("gcta_grm_modules_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);

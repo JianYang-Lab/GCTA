@@ -5,6 +5,7 @@
 #include "analysis/grm/DenseGRM.h"
 
 #include "infra/Logger.h"
+#include "infra/popcount.hpp"
 
 #include <Eigen/Dense>
 
@@ -13,6 +14,7 @@
 #include "linalg/Syrk.h"
 
 #include <cmath>
+#include <cstdint>
 #include <ostream>
 #include <vector>
 
@@ -52,6 +54,7 @@ void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& inp
     if (input.have_missing_) {
         missing_positions.resize(num_indi);
         valid.resize(num_indi);
+        std::vector<int> missing_counts(num_indi, 0);
         #pragma omp parallel for
         for (int i = 0; i < num_indi; i++) {
             valid[i].resize(num_marker);
@@ -62,19 +65,57 @@ void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& inp
                     input.genotypes_(i, j) = 0.0;
                     missing_positions[i].push_back(j);
                     valid[i][j] = false;
+                    missing_counts[i]++;
                 }
             }
         }
+        std::uint64_t total_missing = 0;
+        for (int count : missing_counts) total_missing += static_cast<std::uint64_t>(count);
+        const std::uint64_t total_cells =
+            static_cast<std::uint64_t>(num_indi) * static_cast<std::uint64_t>(num_marker);
         input.counts_.resize(num_indi, num_indi);
-        #pragma omp parallel for
-        for (int i = 0; i < num_indi; i++) {
-            for (int j = 0; j <= i; j++) {
-                int missing = 0;
-                for (int position : missing_positions[j]) {
-                    missing += static_cast<int>(valid[i][position]);
+        if (total_missing * 64 > total_cells) {
+            const int num_words = (num_marker + 63) / 64;
+            std::vector<std::uint64_t> missing_masks(static_cast<std::size_t>(num_indi) * num_words, 0);
+            #pragma omp parallel for
+            for (int i = 0; i < num_indi; i++) {
+                std::uint64_t* sample_mask =
+                    missing_masks.data() + static_cast<std::size_t>(i) * num_words;
+                for (int position : missing_positions[i]) {
+                    sample_mask[position >> 6] |= std::uint64_t{1} << (position & 63);
                 }
-                input.counts_(i, j) = num_marker - missing_positions[i].size() - missing;
-                input.counts_(j, i) = input.counts_(i, j);
+            }
+            missing_positions.clear();
+            missing_positions.shrink_to_fit();
+            valid.clear();
+            valid.shrink_to_fit();
+            #pragma omp parallel for
+            for (int i = 0; i < num_indi; i++) {
+                const std::uint64_t* sample_mask =
+                    missing_masks.data() + static_cast<std::size_t>(i) * num_words;
+                for (int j = 0; j <= i; j++) {
+                    const std::uint64_t* other_mask =
+                        missing_masks.data() + static_cast<std::size_t>(j) * num_words;
+                    int intersection = 0;
+                    for (int word = 0; word < num_words; word++) {
+                        intersection += infra::popcount64(sample_mask[word] & other_mask[word]);
+                    }
+                    const int count = num_marker - missing_counts[i] - missing_counts[j] + intersection;
+                    input.counts_(i, j) = count;
+                    input.counts_(j, i) = count;
+                }
+            }
+        } else {
+            #pragma omp parallel for
+            for (int i = 0; i < num_indi; i++) {
+                for (int j = 0; j <= i; j++) {
+                    int missing = 0;
+                    for (int position : missing_positions[j]) {
+                        missing += static_cast<int>(valid[i][position]);
+                    }
+                    input.counts_(i, j) = num_marker - missing_positions[i].size() - missing;
+                    input.counts_(j, i) = input.counts_(i, j);
+                }
             }
         }
     } else {
