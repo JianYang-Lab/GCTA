@@ -836,11 +836,15 @@ void Geno::get_geno_double_pgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) 
         LOGGER.e(0, "GCTA can't support mix hard-call and dosage currently.");
     }
 
-    std::vector<double> raw_geno(keep_sample_ct_);
+    static thread_local std::vector<double> raw_geno;
+    raw_geno.resize(keep_sample_ct_);
     plink2::Dosage16ToDoublesMinus9(cur_buf, dosage_present, dosage_main, keep_sample_ct_, dosage_ct, raw_geno.data());
 
-    std::vector<bool> male_mask(keep_sample_ct_, false);
-    for (auto index : keep_male_extract_index_) male_mask[index] = true;
+    static thread_local std::vector<bool> male_mask;
+    if (is_sex_xy == 1) {
+        male_mask.assign(keep_sample_ct_, false);
+        for (auto index : keep_male_extract_index_) male_mask[index] = true;
+    }
 
     uint32_t valid_n = 0;
     double dosage = 0.0;

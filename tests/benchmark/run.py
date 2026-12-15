@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "regression"))
 from gcta_runner import run_gcta
+from pgen import write_pgen
 from synthetic import family_markers, write_family_phenotypes
 
 ALLOCATOR_ENVIRONMENT = {
@@ -305,6 +306,28 @@ def prepare_fastgwa(gcta, work, scenario):
     return arguments, sample_count, marker_count
 
 
+def prepare_fastgwa_pgen(work):
+    sample_count = 2048
+    marker_count = 16385
+    markers, chromosomes = family_markers(sample_count=sample_count, marker_count=marker_count)
+    prefix = work / "input" / "family"
+    write_pgen(prefix, markers, chromosomes)
+    pheno, qcovar = write_family_phenotypes(prefix, markers)
+    arguments = [
+        "fastgwa",
+        "lr",
+        "--pfile",
+        prefix,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--seed",
+        12345,
+    ]
+    return arguments, sample_count, marker_count
+
+
 def prepare_scenario(gcta, data, work, scenario):
     if scenario == "grm_legacy":
         prefix = data / "gcta_legacy" / "test"
@@ -349,6 +372,8 @@ def prepare_scenario(gcta, data, work, scenario):
         return prepare_fastgwa_family(gcta, work, "mlm", True, extra=extra)
     if scenario == "fastgwa_glmm_large":
         return prepare_fastgwa_family(gcta, work, "binary", False, extra=("--mpheno", "2"))
+    if scenario == "fastgwa_pgen":
+        return prepare_fastgwa_pgen(work)
     if scenario == "ld_matrix":
         return prepare_ld_matrix(work)
     if scenario == "ld_matrix_dense":
@@ -553,6 +578,7 @@ def main():
             "fastgwa_2df_mixed",
             "fastgwa_2df_mixed_nosandwich",
             "fastgwa_glmm_large",
+            "fastgwa_pgen",
             "ld_matrix",
             "ld_matrix_dense",
             "ld_matrix_narrow",
