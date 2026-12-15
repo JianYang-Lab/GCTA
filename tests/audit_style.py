@@ -124,6 +124,11 @@ PLATFORM_MACRO_RE = re.compile(
     r"(?P<compiler_architecture>" + "|".join(COMPILER_ARCHITECTURE_MACROS) + r"))\b"
 )
 PLATFORM_ROOTS = ("src/infra/", "include/infra/", "src/linalg/", "include/linalg/")
+# Test sources carry no preprocessor conditional at all: CMake selects the
+# tests per platform and backend (tests/CMakeLists.txt), so a check that only
+# one of them compiles is a test of that platform or backend under
+# tests/platform/ or tests/backend/.
+CONDITIONAL_DIRECTIVE_RE = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif)\b")
 AXIS_DIRECTORY_RE = re.compile(
     r"^(src/infra/os/[^/]+/|src/infra/backends/[^/]+/|include/infra/backends/[^/]+/|src/linalg/backends/[^/]+/)"
 )
@@ -572,6 +577,20 @@ def check_platform_macros(files):
                 )
 
 
+def check_test_conditionals(files):
+    for path in files:
+        if not path.startswith("tests/"):
+            continue
+        for index, line in enumerate(strip_cpp(pathlib.Path(path).read_text(errors="replace")), 1):
+            if CONDITIONAL_DIRECTIVE_RE.match(line):
+                report(
+                    path,
+                    index,
+                    "conditional compilation is not allowed in a test; CMake selects the source per "
+                    "platform and backend (docs/development/dev.md)",
+                )
+
+
 def check_include_groups(files):
     for path in files:
         lines = pathlib.Path(path).read_text(errors="replace").splitlines()
@@ -642,6 +661,7 @@ def main():
     check_loop_condition_casts(cxx_files)
     check_file_names(cxx_files)
     check_platform_macros(cxx_files)
+    check_test_conditionals(cxx_files)
     check_include_groups(cxx_files)
     return 1 if VIOLATIONS else 0
 

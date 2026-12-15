@@ -192,6 +192,10 @@ backend is compiled into the configuration (`GCTA_MATH_BACKEND`,
 `tests/backend/<backend>/<target>.cpp`, and carries the labels `backend` and
 `backend-<backend>`.
 
+No test source carries a preprocessor conditional: CMake selects the tests,
+and `style.audit` rejects `#if`, `#ifdef`, `#ifndef` and `#elif` anywhere
+under `tests/`.
+
 CTest labels describe what an entry covers. `platform-shared` marks a shared
 test entry that may still contain narrow platform assertions; `platform-unix`,
 `platform-linux` and `platform-macos` mark entries, or the mixed parts of an
@@ -220,8 +224,9 @@ Release suite and applicable gates pass:
   `GCTA_REQUIRE_REFERENCE=ON` errors on a missing reference and
   `GCTA_REFERENCE_SHA256` verifies the reference binary.
 - **Style** (`style.audit`): formatting, include order, pragmas, the naming subset
-  in `tests/audit_style.py` and the platform-macro rule; registers only with
-  clang-format and ruff on `PATH`.
+  in `tests/audit_style.py`, the platform-macro rule and the ban on
+  preprocessor conditionals in tests; registers only with clang-format and
+  ruff on `PATH`.
 
 For workflow/typed-command changes: add regression tests first with independent
 oracles; cover outputs, errors, exit codes, input subsets and 1/4-thread

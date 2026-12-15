@@ -80,8 +80,8 @@ this list.
 
 - `tests/audit_style.py`: automated formatting/lint, include groups,
   `#pragma once`, OpenMP alignment, temporary-name and declaration checks,
-  file names, and the platform-macro rule. It does not enforce the full case
-  table above.
+  file names, the platform-macro rule and the ban on preprocessor conditionals
+  in tests. It does not enforce the full case table above.
 - The root `.clang-tidy` (`readability-identifier-naming`) is the editor and
   reviewer check for namespaces, types, functions, enum constants, locals,
   parameters, data-member case and the trailing underscore. It excludes
