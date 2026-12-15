@@ -3,14 +3,11 @@
 #include <iostream>
 #include <map>
 #include <string>
-#include <utility>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#endif
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -20,7 +17,6 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-#ifndef _WIN32
 // update_keep reports an inconsistent fam file through LOGGER.e, which exits
 // the process, so each rejection runs in a child process.
 template <typename Callable>
@@ -40,7 +36,6 @@ bool rejected_in_child(Callable action, const char* message) {
     if (!rejected) std::cerr << message << std::endl;
     return rejected;
 }
-#endif
 
 multi_file_merge::FamRecords make_fam(const std::vector<std::string>& fid,
                                       const std::vector<std::string>& fa,
@@ -139,7 +134,6 @@ bool test_retrieve_snp_empty() {
     return check(rsnp.size() == 1 && rsnp[0].empty(), "empty retrieval is not a no-op");
 }
 
-#ifndef _WIN32
 template <typename Mutate>
 bool second_pass_rejected(Mutate mutate, const char* message) {
     return rejected_in_child([mutate] {
@@ -187,7 +181,6 @@ bool test_update_keep_rejects_inconsistent_files() {
          ok;
     return ok;
 }
-#endif
 
 } // namespace
 
@@ -200,9 +193,7 @@ int main() {
     ok = test_prune_chr_map() && ok;
     ok = test_retrieve_snp() && ok;
     ok = test_retrieve_snp_empty() && ok;
-#ifndef _WIN32
     ok = test_update_keep_rejects_inconsistent_files() && ok;
-#endif
     if (!ok) return 1;
     std::cout << "multi_file_merge tests passed" << std::endl;
     return 0;

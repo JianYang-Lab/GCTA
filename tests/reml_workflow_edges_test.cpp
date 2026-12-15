@@ -11,13 +11,10 @@
 #include <iterator>
 #include <sstream>
 #include <string>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -50,11 +47,7 @@ bool expect_contains(const std::string& console, const std::string& text,
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -523,7 +516,6 @@ bool test_bivariate_multiple_grm(const Fixture& fixture) {
     return ok;
 }
 
-#ifndef _WIN32
 struct DeathResult {
     int status_ = 0;
     std::string output_;
@@ -701,7 +693,6 @@ bool test_bivariate_missing_sex(const Fixture& fixture) {
         run_child([&]() { bivariate_reml_workflow::run(options); });
     return expect_fatal(death, "cannot open the file [", "bivariate missing sex");
 }
-#endif
 
 } // namespace
 
@@ -721,7 +712,6 @@ int main() {
     if (!test_bivariate_grm_changes(fixture)) passed = false;
     if (!test_bivariate_prevalence_note(fixture)) passed = false;
     if (!test_bivariate_multiple_grm(fixture)) passed = false;
-#ifndef _WIN32
     if (!test_missing_keep(fixture)) passed = false;
     if (!test_missing_remove(fixture)) passed = false;
     if (!test_missing_sex(fixture)) passed = false;
@@ -729,6 +719,5 @@ int main() {
     if (!test_bivariate_duplicate_phenotypes(fixture)) passed = false;
     if (!test_bivariate_mismatched_grm(fixture)) passed = false;
     if (!test_bivariate_missing_sex(fixture)) passed = false;
-#endif
     return passed ? 0 : 1;
 }

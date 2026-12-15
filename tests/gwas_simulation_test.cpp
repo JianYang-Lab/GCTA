@@ -13,13 +13,10 @@
 #include <cstdlib>
 #include <string>
 #include <sys/types.h>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -52,11 +49,7 @@ std::string strip_ansi(std::string text) {
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -135,7 +128,6 @@ bool expect_result(const gwas_simulation::QtlFile& qtl,
     return ok;
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -160,7 +152,6 @@ bool expect_fatal(const std::filesystem::path& directory,
     if (!check(WIFEXITED(status) && WEXITSTATUS(status) != 0, label + " was accepted")) return false;
     return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
-#endif
 
 bool test_mixed_file(const std::filesystem::path& directory) {
     const std::map<std::string, int> snp_name_map{{"rs1", 2}, {"rs2", 0}, {"rs3", 1}};
@@ -223,10 +214,6 @@ bool test_bare_final_name(const std::filesystem::path& directory) {
 }
 
 bool test_duplicates(const std::filesystem::path& directory) {
-#ifdef _WIN32
-    (void)directory;
-    return true;
-#else
     const std::map<std::string, int> snp_name_map{{"rs1", 2}};
     const auto path = directory / "duplicate.qtl";
     if (!write_file(path, "rs1 0.2\nrs1 0.3\n")) return false;
@@ -234,14 +221,9 @@ bool test_duplicates(const std::filesystem::path& directory) {
                                  "Error: there are duplicated SNP IDs.\n"
                                  "An error occurs, please check the options or data\n";
     return expect_fatal(directory, [&]() { gwas_simulation::read_qtl_file(path.string(), snp_name_map); }, expected, "duplicate IDs");
-#endif
 }
 
 bool test_invalid_effect(const std::filesystem::path& directory) {
-#ifdef _WIN32
-    (void)directory;
-    return true;
-#else
     const std::map<std::string, int> snp_name_map{{"rs1", 2}};
     const auto path = directory / "invalid_effect.qtl";
     if (!write_file(path, "rs1 1000000\n")) return false;
@@ -249,20 +231,14 @@ bool test_invalid_effect(const std::filesystem::path& directory) {
                                  "Error: invalid effect size specified for the causal variant [ 1000000].\n"
                                  "An error occurs, please check the options or data\n";
     return expect_fatal(directory, [&]() { gwas_simulation::read_qtl_file(path.string(), snp_name_map); }, expected, "invalid effect");
-#endif
 }
 
 bool test_missing_file(const std::filesystem::path& directory) {
-#ifdef _WIN32
-    (void)directory;
-    return true;
-#else
     const std::map<std::string, int> snp_name_map{{"rs1", 2}};
     const auto path = directory / "absent.qtl";
     const std::string expected = "Error: cannot open the file [" + path.string() + "] to read.\n"
                                                                                    "An error occurs, please check the options or data\n";
     return expect_fatal(directory, [&]() { gwas_simulation::read_qtl_file(path.string(), snp_name_map); }, expected, "missing file");
-#endif
 }
 
 } // namespace

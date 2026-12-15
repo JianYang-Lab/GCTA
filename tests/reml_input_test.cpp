@@ -12,13 +12,10 @@
 #include <sched.h>
 #include <sstream>
 #include <string>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -67,11 +64,7 @@ std::string capture_stdout(Callback callback) {
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -157,7 +150,6 @@ bool expect_weights(const reml_input::Weights& actual,
     return ok;
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -187,7 +179,6 @@ bool expect_fatal(const std::filesystem::path& directory,
     }
     return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
-#endif
 
 std::string phen_log(const std::string& path, const std::string& middle,
                      int kept) {
@@ -503,7 +494,6 @@ bool test_weights(const std::filesystem::path& directory) {
 }
 
 bool test_phenotype_errors(const std::filesystem::path& directory) {
-#ifndef _WIN32
     const auto path = directory / "extra_column.phen";
     const std::string filename = path.string();
     if (!write_file(path,
@@ -544,14 +534,9 @@ bool test_phenotype_errors(const std::filesystem::path& directory) {
         bounds_filename + "].\n"
                           "An error occurs, please check the options or data\n";
     return expect_fatal(directory, [&]() { reml_input::read_phenotypes(bounds_path, 1, 3); }, second_expected, "second trait bound");
-#else
-    (void)directory;
-    return true;
-#endif
 }
 
 bool test_factor_errors(const std::filesystem::path& directory) {
-#ifndef _WIN32
     // The third row has NA, so the width failure proves widths are checked
     // before missing values can drop the row.
     const auto mismatch = directory / "factor_mismatch.txt";
@@ -604,14 +589,9 @@ bool test_factor_errors(const std::filesystem::path& directory) {
     return expect_fatal(directory, [&]() {
                            reml_input::Rows rows;
                            reml_input::read_environmental_factors(ids_only, rows, false); }, categorical_expected, "categorical GE zero column");
-#else
-    (void)directory;
-    return true;
-#endif
 }
 
 bool test_weight_errors(const std::filesystem::path& directory) {
-#ifndef _WIN32
     const auto path = directory / "weight_columns.txt";
     const std::string filename = path.string();
     if (!write_file(path,
@@ -625,10 +605,6 @@ bool test_weight_errors(const std::filesystem::path& directory) {
         filename + "]\n"
                    "An error occurs, please check the options or data\n";
     return expect_fatal(directory, [&]() { reml_input::read_weights(path); }, expected, "weight column count");
-#else
-    (void)directory;
-    return true;
-#endif
 }
 
 } // namespace

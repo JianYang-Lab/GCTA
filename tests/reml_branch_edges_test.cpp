@@ -18,11 +18,8 @@
 #include <iostream>
 #include <map>
 #include <string>
-#include <vector>
-
-#ifndef _WIN32
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -42,11 +39,7 @@ bool expect_close(double actual, double expected, double tolerance,
 }
 
 long long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long long>(::getpid());
-#endif
 }
 
 std::filesystem::path temp_directory() {

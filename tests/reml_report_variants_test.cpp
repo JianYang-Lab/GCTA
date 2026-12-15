@@ -17,11 +17,8 @@
 #include <sstream>
 #include <string>
 #include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -64,11 +61,7 @@ class CoutCapture {
 };
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {

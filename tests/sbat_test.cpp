@@ -17,13 +17,10 @@
 #include <cstdlib>
 #include <string>
 #include <sys/types.h>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -88,11 +85,7 @@ std::string strip_ansi(std::string text) {
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -171,7 +164,6 @@ bool expect_annotation(const sbat::GeneAnnotation& annotation,
     return ok;
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -196,7 +188,6 @@ bool expect_fatal(const std::filesystem::path& directory,
     if (!check(WIFEXITED(status) && WEXITSTATUS(status) != 0, label + " was accepted")) return false;
     return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
-#endif
 
 } // namespace
 
@@ -433,24 +424,15 @@ bool test_gene_annotation_negative_large_no_newline(const std::filesystem::path&
 }
 
 bool test_gene_annotation_blank_line(const std::filesystem::path& directory) {
-#ifdef _WIN32
-    (void)directory;
-    return true;
-#else
     const auto path = directory / "blank.genes";
     if (!write_file(path, "1 1001 1002 GENE1\n\n2 2001 2002 GENE2\n")) return false;
     const std::string expected = reading_log(path) +
                                  "Error: in line \"\".\n"
                                  "An error occurs, please check the options or data\n";
     return expect_fatal(directory, [&]() { sbat::read_gene_annotation(path.string()); }, expected, "blank line");
-#endif
 }
 
 bool test_gene_annotation_field_counts(const std::filesystem::path& directory) {
-#ifdef _WIN32
-    (void)directory;
-    return true;
-#else
     const auto short_path = directory / "short.genes";
     const auto long_path = directory / "long.genes";
     if (!write_file(short_path, "1 1001 GENE\n")) return false;
@@ -464,19 +446,13 @@ bool test_gene_annotation_field_counts(const std::filesystem::path& directory) {
     bool ok = expect_fatal(directory, [&]() { sbat::read_gene_annotation(short_path.string()); }, short_expected, "three fields");
     ok = expect_fatal(directory, [&]() { sbat::read_gene_annotation(long_path.string()); }, long_expected, "five fields") && ok;
     return ok;
-#endif
 }
 
 bool test_gene_annotation_missing_file(const std::filesystem::path& directory) {
-#ifdef _WIN32
-    (void)directory;
-    return true;
-#else
     const auto path = directory / "absent.genes";
     const std::string expected = "Error: cannot open the file [" + path.string() + "] to read.\n"
                                                                                    "An error occurs, please check the options or data\n";
     return expect_fatal(directory, [&]() { sbat::read_gene_annotation(path.string()); }, expected, "missing file");
-#endif
 }
 
 int main() {

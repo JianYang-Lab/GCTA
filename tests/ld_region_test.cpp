@@ -11,14 +11,11 @@
 #include <cstdlib>
 #include <string>
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <system_error>
 #include <type_traits>
-#include <vector>
-
-#ifndef _WIN32
-#include <sys/wait.h>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -72,7 +69,6 @@ std::string strip_ansi(std::string text) {
     return clean;
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -100,7 +96,6 @@ bool expect_fatal(const std::filesystem::path& directory,
               << "]\nactual:\n[" << strip_ansi(contents) << "]" << std::endl;
     return false;
 }
-#endif
 
 bool test_read_score(const std::filesystem::path& directory) {
     const auto path = directory / "scores.ld";
@@ -244,7 +239,6 @@ bool test_header_only(const std::filesystem::path& directory) {
                  "header-only vectors are not empty");
 }
 
-#ifndef _WIN32
 bool test_truncated_fields(const std::filesystem::path& directory) {
     const std::vector<std::string> truncated = {
         "rs1 ",
@@ -281,7 +275,6 @@ bool test_truncated_fields(const std::filesystem::path& directory) {
     }
     return ok;
 }
-#endif
 
 } // namespace
 
@@ -292,9 +285,7 @@ int main() {
     ok = test_file_order(directory.path_) && ok;
     ok = test_eof_break(directory.path_) && ok;
     ok = test_header_only(directory.path_) && ok;
-#ifndef _WIN32
     ok = test_truncated_fields(directory.path_) && ok;
-#endif
     if (!ok) return 1;
     std::cout << "LD region score reader tests passed" << std::endl;
     return 0;

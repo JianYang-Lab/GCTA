@@ -7,13 +7,10 @@
 #include <iostream>
 #include <map>
 #include <string>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#endif
+#include <vector>
 
 int fail(const char* message) {
     std::cerr << message << std::endl;
@@ -98,7 +95,6 @@ int main() {
         return fail("invalid stream was not reported");
     }
 
-#ifndef _WIN32
     const pid_t missing_child = fork();
     if (missing_child < 0) return fail("could not fork require_file_exists case");
     if (missing_child == 0) {
@@ -110,7 +106,6 @@ int main() {
         WEXITSTATUS(missing_status) == 0) {
         return fail("require_file_exists accepted a missing file");
     }
-#endif
 
     std::filesystem::remove_all(directory);
     return 0;

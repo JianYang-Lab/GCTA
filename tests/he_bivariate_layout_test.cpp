@@ -17,13 +17,10 @@
 #include <cstdlib>
 #include <string>
 #include <sys/types.h>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -80,11 +77,7 @@ bool expect_equal(const std::string& actual, const std::string& expected,
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -217,7 +210,6 @@ bool test_layout(const std::string& label) {
     return ok;
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -247,14 +239,9 @@ bool expect_fatal(const std::filesystem::path& directory,
     }
     return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
-#endif
 
 template <typename Scalar>
 bool test_fatal_cases(const std::filesystem::path& directory) {
-#ifdef _WIN32
-    (void)directory;
-    return true;
-#else
     const std::vector<std::string> ids{"A", "B"};
     const std::vector<std::string> grm_ids{"A", "B"};
 
@@ -281,7 +268,6 @@ bool test_fatal_cases(const std::filesystem::path& directory) {
         "An error occurs, please check the options or data\n";
     return expect_fatal(directory, [&] { he_bivariate::align_phenotypes<Scalar>(
                                              ids, ids, second_missing_values, 2, 3, grm_ids); }, second_missing, "empty trait 2");
-#endif
 }
 
 } // namespace

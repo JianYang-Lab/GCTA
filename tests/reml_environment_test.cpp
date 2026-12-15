@@ -13,13 +13,10 @@
 #include <map>
 #include <string>
 #include <sys/types.h>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -78,11 +75,7 @@ bool expect_equal(const std::string& actual, const std::string& expected,
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -410,7 +403,6 @@ bool test_component_indices() {
     return ok;
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -498,7 +490,6 @@ bool test_fatal_cases(const std::filesystem::path& directory) {
         },
         too_many_error, "too many classes");
 }
-#endif
 
 } // namespace
 
@@ -511,7 +502,6 @@ int main() {
     success = test_interactions<double>() && success;
     success = test_zero_grm<float>() && success;
     success = test_zero_grm<double>() && success;
-#ifndef _WIN32
     TempDirectory directory;
     if (!directory.valid()) {
         std::cerr << "could not create temporary directory" << std::endl;
@@ -519,7 +509,6 @@ int main() {
     }
     success = test_fatal_cases<float>(directory.path_) && success;
     success = test_fatal_cases<double>(directory.path_) && success;
-#endif
     if (!success) {
         std::cerr << "analysis.reml_environment failed" << std::endl;
         return 1;

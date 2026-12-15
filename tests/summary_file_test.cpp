@@ -16,12 +16,9 @@
 #include <cstdlib>
 #include <string>
 #include <sys/types.h>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -845,7 +842,6 @@ bool test_bad_snp_first_trait_restoration(const std::string& precision) {
     return ok;
 }
 
-#ifndef _WIN32
 std::string strip_ansi(std::string text) {
     std::string clean;
     for (std::size_t i = 0; i < text.size();) {
@@ -1174,7 +1170,6 @@ bool test_fatal_bad_snp_unwritable(const std::string& precision) {
     },
                         expected, "bad-snp unwritable " + precision);
 }
-#endif
 
 } // namespace
 
@@ -1207,7 +1202,6 @@ int main() {
     ok = test_bad_snp_missing_and_multiallelic<float>("float") && ok;
     ok = test_bad_snp_first_trait_restoration<double>("double") && ok;
     ok = test_bad_snp_first_trait_restoration<float>("float") && ok;
-#ifndef _WIN32
     ok = test_fatal_duplicate_meta_snp() && ok;
     ok = test_fatal_txt_rows() && ok;
     ok = test_fatal_gz_rows() && ok;
@@ -1229,6 +1223,5 @@ int main() {
     ok = test_bad_snp_quiet<float>("float") && ok;
     ok = test_fatal_bad_snp_unwritable<double>("double") && ok;
     ok = test_fatal_bad_snp_unwritable<float>("float") && ok;
-#endif
     return ok ? 0 : 1;
 }

@@ -157,7 +157,8 @@ gcta_add_unit_test(analysis.reml_prediction reml_prediction_test
 gcta_add_unit_test(analysis.reml_prediction_io reml_prediction_io_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
     MATH
-    ENVIRONMENT "OMP_NUM_THREADS=1")
+    ENVIRONMENT "OMP_NUM_THREADS=1"
+    PLATFORM unix)
 
 gcta_add_unit_test(analysis.reml_reduced_model reml_reduced_model_test
     LIBRARIES gcta_analysis_reml Eigen3::Eigen

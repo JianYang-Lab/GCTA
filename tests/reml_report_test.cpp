@@ -17,13 +17,10 @@
 #include <sstream>
 #include <string>
 #include <sys/types.h>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -75,11 +72,7 @@ class CoutCapture {
 };
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -505,7 +498,6 @@ std::string fatal_console(const std::string& prefix) {
                     "An error occurs, please check the options or data\n";
 }
 
-#ifndef _WIN32
 bool test_fatal_open(const TempDirectory& directory) {
     const std::filesystem::path missing = directory.path_ / "missing" / "report";
     const std::string prefix = missing.string();
@@ -538,7 +530,6 @@ bool test_fatal_open(const TempDirectory& directory) {
            check(contents.find("has been saved") == std::string::npos,
                  "fatal open test printed the saved message");
 }
-#endif
 
 } // namespace
 
@@ -574,8 +565,6 @@ int main() {
     }
     if (!test_bivariate<float>(directory, false, "bivariate float")) passed = false;
 
-#ifndef _WIN32
     if (!test_fatal_open(directory)) passed = false;
-#endif
     return passed ? 0 : 1;
 }

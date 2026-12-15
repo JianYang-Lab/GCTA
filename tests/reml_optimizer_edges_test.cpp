@@ -18,14 +18,11 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <sys/wait.h>
 #include <system_error>
 #include <type_traits>
-#include <vector>
-
-#ifndef _WIN32
-#include <sys/wait.h>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -1040,7 +1037,6 @@ DenseFixture singular_variance_fixture() {
     return fixture;
 }
 
-#ifndef _WIN32
 struct DeathResult {
     int status_ = 0;
     std::string output_;
@@ -1244,7 +1240,6 @@ bool test_fatal_no_convergence_bivariate(const BivariateFixture& fixture,
                         "Log-likelihood not converged (stop after 2 iteractions).",
                         label);
 }
-#endif
 
 template <typename Scalar>
 bool run_all(const std::string& suffix) {
@@ -1373,7 +1368,6 @@ bool run_all(const std::string& suffix) {
                                          "information preset within-family " + suffix)) {
         passed = false;
     }
-#ifndef _WIN32
     if (!test_fatal_information_update<Scalar>(mixed, false,
                                                "fatal Fisher information univariate " + suffix)) {
         passed = false;
@@ -1425,7 +1419,6 @@ bool run_all(const std::string& suffix) {
             bivariate_mixed, "fatal non-convergence bivariate " + suffix)) {
         passed = false;
     }
-#endif
     return passed;
 }
 

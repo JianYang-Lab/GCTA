@@ -12,12 +12,9 @@
 #include <sstream>
 #include <cstdlib>
 #include <string>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -455,7 +452,6 @@ bool test_filter_rsq_keeps_cutoff_value() {
            check_ints(filter.include_, {0, 2}, "cutoff include indices");
 }
 
-#ifndef _WIN32
 std::string strip_ansi(std::string text) {
     std::string clean;
     for (std::size_t i = 0; i < text.size();) {
@@ -611,7 +607,6 @@ bool test_fatal_rsq() {
          ok;
     return ok;
 }
-#endif
 
 } // namespace
 
@@ -652,7 +647,6 @@ int main() {
     ok = test_beagle_dosage_masks() && ok;
     ok = test_beagle_dosage_drops_unterminated_row() && ok;
     ok = test_beagle_dosage_short_row_reuses_value() && ok;
-#ifndef _WIN32
     ok = test_fatal_headers() && ok;
     ok = test_fatal_rows() && ok;
     ok = test_fatal_beagle_rows() && ok;
@@ -671,6 +665,5 @@ int main() {
                       "An error occurs, please check the options or data\n",
                       "BEAGLE SNP name mismatch") &&
          ok;
-#endif
     return ok ? 0 : 1;
 }

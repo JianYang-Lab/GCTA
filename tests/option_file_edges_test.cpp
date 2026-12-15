@@ -12,14 +12,11 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <sys/wait.h>
 #include <system_error>
+#include <unistd.h>
 #include <utility>
 #include <vector>
-
-#ifndef _WIN32
-#include <sys/wait.h>
-#include <unistd.h>
-#endif
 
 namespace {
 
@@ -102,8 +99,6 @@ std::string strip_ansi(std::string text) {
     return stripped;
 }
 
-#ifndef _WIN32
-
 bool expect_fatal(const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
     const std::filesystem::path path =
@@ -148,8 +143,6 @@ bool expect_fatal(const std::function<void()>& action,
               << expected << "]\nactual:\n[" << stripped << "]" << std::endl;
     return false;
 }
-
-#endif
 
 void test_byte_readers(const std::filesystem::path& directory) {
     const std::filesystem::path path = directory / "bytes.bin";
@@ -311,8 +304,6 @@ void test_text_list(const std::filesystem::path& directory) {
           "empty list reported the wrong state");
     empty_stream.close();
 }
-
-#ifndef _WIN32
 
 void test_fatal_readers(const std::filesystem::path& directory) {
     const std::filesystem::path short_path = directory / "short.bin";
@@ -540,8 +531,6 @@ void test_fatal_lists_and_files(const std::filesystem::path& directory) {
     check(ok, "one or more option-file diagnostics differ");
 }
 
-#endif
-
 } // namespace
 
 int main() {
@@ -555,11 +544,9 @@ int main() {
     test_value_options();
     test_lists_and_files(temporary.path());
     test_text_list(temporary.path());
-#ifndef _WIN32
     test_fatal_readers(temporary.path());
     test_fatal_value_options();
     test_fatal_lists_and_files(temporary.path());
-#endif
 
     if (failures != 0) {
         std::cerr << failures << " check(s) failed" << std::endl;

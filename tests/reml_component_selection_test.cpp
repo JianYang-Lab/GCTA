@@ -11,13 +11,10 @@
 #include <sstream>
 #include <string>
 #include <sys/types.h>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -93,11 +90,7 @@ bool expect_indices(const std::vector<int>& actual,
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -120,7 +113,6 @@ class TempDirectory {
     std::filesystem::path path_;
 };
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -150,7 +142,6 @@ bool expect_fatal(const std::filesystem::path& directory,
     }
     return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
-#endif
 
 // Four components with one dropped position, plus unsorted duplicates whose
 // normalization is visible in both the argument and the result.
@@ -194,7 +185,6 @@ bool test_duplicate_drops() {
     return expect_indices(reduced, {6, 7}, "duplicate erasure once") && ok;
 }
 
-#ifndef _WIN32
 bool test_fatal_drops(const std::filesystem::path& directory) {
     {
         const std::vector<int> full = {0, 1};
@@ -239,7 +229,6 @@ bool test_fatal_drops(const std::filesystem::path& directory) {
         return expect_fatal(directory, [&]() { reml_reduced_model::select_components(full, drop); }, expected, "empty drop");
     }
 }
-#endif
 
 } // namespace
 
@@ -248,14 +237,12 @@ int main() {
     success = test_positional_erasure() && success;
     success = test_noncontiguous_indices() && success;
     success = test_duplicate_drops() && success;
-#ifndef _WIN32
     TempDirectory directory;
     if (!directory.valid()) {
         std::cerr << "could not create a temporary directory" << std::endl;
         return 1;
     }
     success = test_fatal_drops(directory.path_) && success;
-#endif
     if (!success) {
         std::cerr << "analysis.reml_component_selection failed" << std::endl;
         return 1;

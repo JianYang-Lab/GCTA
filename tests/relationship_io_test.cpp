@@ -7,12 +7,9 @@
 #include <fstream>
 #include <iostream>
 #include <string>
-
-#ifndef _WIN32
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#endif
 
 int fail(const char* message) {
     std::cerr << message << std::endl;
@@ -46,7 +43,6 @@ int main() {
     }
     std::filesystem::remove_all(directory);
 
-#ifndef _WIN32
     // Family IDs, individual IDs and matrix rows must agree; the mismatch is
     // reported through LOGGER.e, which exits, so it runs in a child process.
     const pid_t child = fork();
@@ -60,6 +56,5 @@ int main() {
     if (waitpid(child, &status, 0) != child || !WIFEXITED(status) || WEXITSTATUS(status) == 0) {
         return fail("inconsistent relationship matrix sizes were accepted");
     }
-#endif
     return 0;
 }

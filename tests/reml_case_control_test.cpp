@@ -13,12 +13,9 @@
 #include <sstream>
 #include <string>
 #include <sys/types.h>
-#include <system_error>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
 
 namespace {
 
@@ -75,11 +72,7 @@ bool expect_equal(const std::string& actual, const std::string& expected,
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -169,7 +162,6 @@ bool test_encodings() {
                                  "three levels");
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -199,10 +191,8 @@ bool expect_fatal(const std::filesystem::path& directory,
     }
     return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
-#endif
 
 bool test_fatal_cases(const std::filesystem::path& directory) {
-#ifndef _WIN32
     const std::string singleton =
         "Only 1 type(s) of phenotype values observed: 3.5\t\n"
         "Error: invalid phenotype. Please check the phenotype file.\n"
@@ -239,10 +229,6 @@ bool test_fatal_cases(const std::filesystem::path& directory) {
                            double proportion = -1.0;
                            reml_case_control::classify(empty_double, false,
                                                      proportion); }, empty, "double empty");
-#else
-    (void)directory;
-    return true;
-#endif
 }
 
 } // namespace

@@ -13,13 +13,10 @@
 #include <cstdlib>
 #include <string>
 #include <sys/types.h>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -52,11 +49,7 @@ bool expect_equal(const std::string& actual, const std::string& expected,
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -160,7 +153,6 @@ bool test_open_grm_inputs(const std::filesystem::path& directory) {
     return ok;
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -190,13 +182,8 @@ bool expect_fatal(const std::filesystem::path& directory,
     }
     return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
-#endif
 
 bool test_mismatch_before_open(const std::filesystem::path& directory) {
-#ifdef _WIN32
-    (void)directory;
-    return true;
-#else
     const std::string first = (directory / "mismatch_first").string();
     const std::string second = (directory / "mismatch_second").string();
     if (!check(write_floats(first + ".grm.bin", {1.0f}),
@@ -216,7 +203,6 @@ bool test_mismatch_before_open(const std::filesystem::path& directory) {
     return expect_fatal(directory, [&] {
                            std::vector<std::string> ids;
                            he_regression::open_grm_inputs(prefixes, ids, read_ids); }, expected, "GRM size mismatch before second open");
-#endif
 }
 
 } // namespace

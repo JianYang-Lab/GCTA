@@ -1,5 +1,3 @@
-#ifndef _WIN32
-
 #include "data/individual/Covar.h"
 #include "data/individual/Pheno.h"
 
@@ -476,14 +474,3 @@ int main() {
     std::cout << "pheno/covar internal tests passed" << std::endl;
     return 0;
 }
-
-#else
-
-#include <iostream>
-
-int main() {
-    std::cout << "pheno/covar internal tests skipped on Windows" << std::endl;
-    return 0;
-}
-
-#endif

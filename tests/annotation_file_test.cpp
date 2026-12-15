@@ -11,12 +11,9 @@
 #include <sstream>
 #include <cstdlib>
 #include <string>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -95,8 +92,6 @@ bool test_frequencies_unknown_snp() {
            check(mu[0] == 0.5, "known SNP mu differs");
 }
 
-#ifndef _WIN32
-
 bool expect_fatal(const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
     const auto path = std::filesystem::temp_directory_path() /
@@ -169,8 +164,6 @@ bool test_fatal_errors() {
     return ok;
 }
 
-#endif
-
 } // namespace
 
 int main() {
@@ -182,9 +175,7 @@ int main() {
     ok = test_frequencies() && ok;
     ok = test_frequencies_clears_mu() && ok;
     ok = test_frequencies_unknown_snp() && ok;
-#ifndef _WIN32
     ok = test_fatal_errors() && ok;
-#endif
     if (!ok) return 1;
     std::cout << "annotation_file tests passed" << std::endl;
     return 0;

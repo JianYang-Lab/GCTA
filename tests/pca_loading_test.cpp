@@ -14,13 +14,10 @@
 #include <cstdlib>
 #include <string>
 #include <sys/types.h>
-#include <system_error>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -77,11 +74,7 @@ std::string capture_stdout(Callback callback) {
 }
 
 long process_id() {
-#ifdef _WIN32
-    return 0;
-#else
     return static_cast<long>(getpid());
-#endif
 }
 
 class TempDirectory {
@@ -129,7 +122,6 @@ std::string eigen_log(const std::string& path, int count) {
     return "\nReading eigenvalues from [" + path + "].\n" + std::to_string(count) + " eigenvalues are read from [" + path + "]\n";
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::filesystem::path& directory,
                   const std::function<void()>& action,
                   const std::string& expected, const std::string& label) {
@@ -159,7 +151,6 @@ bool expect_fatal(const std::filesystem::path& directory,
     }
     return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
-#endif
 
 template <typename Scalar>
 bool test_align_eigenvectors() {
@@ -298,7 +289,6 @@ bool test_read_eigenvalues_valid(const std::filesystem::path& directory) {
 }
 
 bool test_read_eigenvalues_errors(const std::filesystem::path& directory) {
-#ifndef _WIN32
     {
         const auto path = directory / "below.txt";
         if (!write_file(path, "1e-10\n9.999999999e-11\n")) return false;
@@ -385,10 +375,6 @@ bool test_read_eigenvalues_errors(const std::filesystem::path& directory) {
         }
     }
     return true;
-#else
-    (void)directory;
-    return true;
-#endif
 }
 
 } // namespace

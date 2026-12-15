@@ -17,13 +17,10 @@
 #include <cstdlib>
 #include <string>
 #include <sys/types.h>
-#include <utility>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
 #include <unistd.h>
-#endif
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -271,7 +268,6 @@ bool check_dosage_widths() {
     return true;
 }
 
-#ifndef _WIN32
 bool expect_fatal(const std::function<void()>& action, const std::string& diagnostic) {
     static int case_index = 0;
     const auto path = std::filesystem::temp_directory_path() /
@@ -361,7 +357,6 @@ bool check_truncated_records() {
     }
     return true;
 }
-#endif
 
 } // namespace
 
@@ -395,7 +390,6 @@ int main() {
     if (!check_wide_dosages()) return 1;
     if (!check_dosage_widths()) return 1;
 
-#ifndef _WIN32
     const std::vector<uint8_t> expected{1, 2, 3, 4, 5};
     const auto zlib_record = compressed_record(expected, zlib_compress(expected));
     if (!expect_fatal([&] { BgenPayload payload(3, zlib_record.data(), zlib_record.size(), "test SNP."); },
@@ -428,6 +422,5 @@ int main() {
     if (!expect_fatal([&] { BgenVariant variant(0, ploidy_record.data(), ploidy_record.size(), "test SNP.", 3); },
                       "multiploidy detected in test SNP.")) return 1;
     if (!check_truncated_records()) return 1;
-#endif
     return 0;
 }

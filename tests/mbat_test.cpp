@@ -12,12 +12,9 @@
 #include <iterator>
 #include <sstream>
 #include <string>
-#include <vector>
-
-#ifndef _WIN32
 #include <sys/wait.h>
 #include <unistd.h>
-#endif
+#include <vector>
 
 namespace {
 
@@ -75,7 +72,6 @@ bool test_svd() {
                  "mBAT SVD of a single eigenvalue must keep it");
 }
 
-#ifndef _WIN32
 bool test_negative_eigenvalues_exit() {
     const auto path = std::filesystem::temp_directory_path() /
                       ("gcta_mbat_negative_" + std::to_string(getpid()) + ".log");
@@ -103,7 +99,6 @@ bool test_negative_eigenvalues_exit() {
            check(contents.find("all eigenvector are negative") != std::string::npos,
                  "mBAT negative eigenvalue diagnostic differs");
 }
-#endif
 
 bool test_association() {
     Eigen::MatrixXf correlation(2, 2);
@@ -247,9 +242,7 @@ bool test_gene_output_formatting() {
 int main() {
     if (!test_svd() || !test_association() || !test_set_singleton() || !test_set_pruning() || !test_set_top_snp_tie() ||
         !test_set_output_formatting() || !test_gene_output_formatting()) return 1;
-#ifndef _WIN32
     if (!test_negative_eigenvalues_exit()) return 1;
-#endif
     const double first = 0.2;
     const double second = 0.1;
     const double statistic = 0.5 * (std::tan((0.5 - first) * M_PI) + std::tan((0.5 - second) * M_PI));
