@@ -173,7 +173,8 @@ affected unit tests use narrow assertions, and tests pin BLAS threads with
 `MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS`.
 
 Platform-specific sources live in `tests/platform/<os>/` (C++ shims, per-OS
-unit tests and Python drivers), CUDA/Metal unit tests in
+unit tests and Python drivers), the unit tests of one backend, the math
+library (mkl, accelerate) or a device (cuda, metal), in
 `tests/backend/<backend>/`, and shared tests stay in `tests/` and
 `tests/regression/`.
 
@@ -184,6 +185,12 @@ not apply to the configured OS leaves no target and no CTest entry, so a
 POSIX-only test needs no platform `#if`. `gcta_add_regression_test` takes
 `PLATFORM` as a label only: its Python drivers decide at run time what the host
 can run.
+
+The `BACKEND` argument of `gcta_add_unit_test` builds the test only when that
+backend is compiled into the configuration (`GCTA_MATH_BACKEND`,
+`GCTA_ENABLE_CUDA`, `GCTA_ENABLE_METAL`), defaults its source to
+`tests/backend/<backend>/<target>.cpp`, and carries the labels `backend` and
+`backend-<backend>`.
 
 CTest labels describe what an entry covers. `platform-shared` marks a shared
 test entry that may still contain narrow platform assertions; `platform-unix`,

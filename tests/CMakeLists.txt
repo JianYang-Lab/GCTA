@@ -132,14 +132,27 @@ function(gcta_unit_test_applies out_var test_name platform)
     set(${out_var} "${applies}" PARENT_SCOPE)
 endfunction()
 
+# The backends compiled into this configuration; BACKEND selects a unit test
+# of one of them from tests/backend/<backend>/.
+set(GCTA_TEST_BACKENDS "${GCTA_MATH_BACKEND}")
+if(GCTA_ENABLE_CUDA)
+    list(APPEND GCTA_TEST_BACKENDS cuda)
+endif()
+if(GCTA_ENABLE_METAL)
+    list(APPEND GCTA_TEST_BACKENDS metal)
+endif()
+set(GCTA_TEST_BACKEND_NAMES mkl accelerate cuda metal)
+
 # Every unit test target builds one .cpp of the same name by default. The
 # helper keeps the executable, include directory and test registration in one
 # place; the keywords carry the per-test deviations, and SOURCE names the file
 # of a test that lives outside tests/ itself. PLATFORM both labels the test
 # and decides where CMake builds and registers it: a test that does not apply
-# to the configured OS leaves no target and no CTest entry.
+# to the configured OS leaves no target and no CTest entry. BACKEND selects a
+# test of that backend under tests/backend/<backend>/ and builds it only when
+# the backend is compiled into the configuration.
 function(gcta_add_unit_test test_name target)
-    cmake_parse_arguments(PARSE_ARGV 2 arg "MATH" "PLATFORM;SOURCE" "LIBRARIES;ARGS;ENVIRONMENT;LABELS")
+    cmake_parse_arguments(PARSE_ARGV 2 arg "MATH" "PLATFORM;SOURCE;BACKEND" "LIBRARIES;ARGS;ENVIRONMENT;LABELS")
     if(NOT arg_PLATFORM)
         set(arg_PLATFORM shared)
     endif()
@@ -147,8 +160,22 @@ function(gcta_add_unit_test test_name target)
     if(NOT unit_test_applies)
         return()
     endif()
+    if(arg_BACKEND)
+        if(NOT arg_BACKEND IN_LIST GCTA_TEST_BACKEND_NAMES)
+            message(FATAL_ERROR
+                "${test_name}: unknown test BACKEND '${arg_BACKEND}'; expected one of mkl, accelerate, cuda or metal")
+        endif()
+        if(NOT arg_BACKEND IN_LIST GCTA_TEST_BACKENDS)
+            return()
+        endif()
+        list(APPEND arg_LABELS backend "backend-${arg_BACKEND}")
+    endif()
     if(NOT arg_SOURCE)
-        set(arg_SOURCE "${target}.cpp")
+        if(arg_BACKEND)
+            set(arg_SOURCE "backend/${arg_BACKEND}/${target}.cpp")
+        else()
+            set(arg_SOURCE "${target}.cpp")
+        endif()
     endif()
     add_executable(${target} ${arg_SOURCE})
     gcta_enable_project_warnings(${target})

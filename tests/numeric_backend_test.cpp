@@ -4,10 +4,7 @@
 
 #include <atomic>
 #include <cmath>
-#include <cstddef>
-#include <cstdlib>
 #include <iostream>
-#include <string>
 
 namespace {
 
@@ -75,52 +72,23 @@ bool check_cast_double_to_float() {
 
 int main() {
     numeric_backend::initialize();
-#if defined(EIGEN_USE_MKL_ALL)
-    const int max_threads_before = MKL_Get_Max_Threads();
-    const int dynamic_before = MKL_Get_Dynamic();
-#endif
     // A non-explicit call preserves MKL's own defaults while still allowing
     // backends that ignore OMP_NUM_THREADS (Accelerate) to pin the default.
     numeric_backend::set_num_threads(1, false);
-#if defined(EIGEN_USE_MKL_ALL)
-    if (MKL_Get_Max_Threads() != max_threads_before || MKL_Get_Dynamic() != dynamic_before) {
-        return fail("non-explicit set_num_threads changed the MKL configuration");
-    }
-#endif
     if (!check_blas_products()) return fail("BLAS products failed after non-explicit set_num_threads");
 
     numeric_backend::set_num_threads(1);
     if (!check_blas_products()) return fail("single-thread BLAS products failed");
-#if defined(EIGEN_USE_MKL_ALL)
-    if (MKL_Get_Max_Threads() != 1 || MKL_Get_Dynamic() != 0) {
-        return fail("MKL single-thread configuration did not take effect");
-    }
-#endif
     if (!check_cast_double_to_float()) return fail("double-to-float cast failed");
 
     numeric_backend::set_num_threads(4);
     if (!check_blas_products()) return fail("multi-thread BLAS products failed");
-#if defined(EIGEN_USE_MKL_ALL)
-    if (MKL_Get_Max_Threads() != 4 || MKL_Get_Dynamic() != 0) {
-        return fail("MKL multi-thread configuration did not take effect");
-    }
-#endif
 
     {
         const numeric_backend::ScopedSingleThreadBlas guard;
-#if defined(EIGEN_USE_MKL_ALL)
-        if (MKL_Set_Num_Threads_Local(1) != 1) {
-            return fail("ScopedSingleThreadBlas did not pin MKL local threads to 1");
-        }
-#endif
         if (!check_blas_products()) return fail("scoped single-thread BLAS products failed");
     }
 
-#if defined(EIGEN_USE_MKL_ALL)
-    if (MKL_Set_Num_Threads_Local(0) != 0) {
-        return fail("ScopedSingleThreadBlas did not restore previous MKL local thread state");
-    }
-#endif
     if (!check_blas_products()) return fail("post-scope BLAS products failed");
 
     // Verify per-thread ScopedSingleThreadBlas inside an OpenMP parallel region
@@ -128,43 +96,14 @@ int main() {
     std::atomic<bool> omp_ok(true);
     #pragma omp parallel num_threads(4)
     {
-#if defined(__APPLE__)
-        const enum BLAS_THREADING before = BLASGetThreading();
-#endif
         {
             const numeric_backend::ScopedSingleThreadBlas worker_guard;
-#if defined(__APPLE__)
-            if (BLASGetThreading() != BLAS_THREADING_SINGLE_THREADED) {
-                omp_ok.store(false);
-            }
-#endif
             if (!check_blas_products()) {
                 omp_ok.store(false);
             }
         }
-#if defined(__APPLE__)
-        if (BLASGetThreading() != before) {
-            omp_ok.store(false);
-        }
-#endif
     }
     if (!omp_ok.load()) return fail("OpenMP per-thread ScopedSingleThreadBlas check failed");
-
-#if defined(__APPLE__)
-    const char* original_veclib = std::getenv("VECLIB_MAXIMUM_THREADS");
-    const bool had_veclib = original_veclib != nullptr;
-    const std::string saved_veclib = had_veclib ? original_veclib : "";
-    unsetenv("VECLIB_MAXIMUM_THREADS");
-    numeric_backend::set_num_threads(2);
-    const char* updated_veclib = std::getenv("VECLIB_MAXIMUM_THREADS");
-    if (updated_veclib == nullptr || std::string(updated_veclib) != "2") {
-        if (had_veclib) setenv("VECLIB_MAXIMUM_THREADS", saved_veclib.c_str(), 1);
-        else unsetenv("VECLIB_MAXIMUM_THREADS");
-        return fail("VECLIB_MAXIMUM_THREADS was not populated when unset");
-    }
-    if (had_veclib) setenv("VECLIB_MAXIMUM_THREADS", saved_veclib.c_str(), 1);
-    else unsetenv("VECLIB_MAXIMUM_THREADS");
-#endif
 
     return 0;
 }

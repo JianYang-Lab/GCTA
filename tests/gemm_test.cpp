@@ -1,8 +1,8 @@
 // Check the backend-neutral GEMM against dense Eigen references: padded views
 // in both precisions, every transpose combination with alpha and beta, the
 // thread-count consistency of the context argument, loud dimension, thread and
-// LP64-overflow errors, and the GRM $XX^T$ geometry bit-for-bit against the
-// Eigen expression the GRM path uses today.
+// LP64-overflow errors, and the GRM $XX^T$ geometry against the Eigen
+// expression the GRM path uses today.
 #include "linalg/Buffer.hpp"
 #include "linalg/Gemm.h"
 #include <Eigen/Dense>
@@ -282,9 +282,10 @@ int main() {
     }
 
     // The GRM geometry: the relationship matrix is $XX^T$ over the standardized
-    // marker matrix $X$ with an odd sample count and a wide marker count. The
-    // same product through the linked backend must match the existing Eigen
-    // expression bit-for-bit.
+    // marker matrix $X$ with an odd sample count and a wide marker count. Every
+    // backend must agree with the Eigen expression to its precision;
+    // tests/backend/mkl/gemm_mkl_test.cpp holds the pair to bit-for-bit equality
+    // under MKL.
     {
         const Eigen::Index GRM_SAMPLES = 257;
         const Eigen::Index GRM_MARKERS = 96;
@@ -293,9 +294,6 @@ int main() {
         gcta_linalg::Buffer<float> grm(GRM_SAMPLES, GRM_SAMPLES);
         gcta_linalg::gemm(gcta_linalg::ExecutionContext{}, gcta_linalg::ConstMatrixView<float>(markers),
                           gcta_linalg::ConstMatrixView<float>(markers), grm.view(), Transpose::No, Transpose::Yes);
-#if defined(__APPLE__)
-        // Accelerate's float kernel and Eigen's expression accumulate in a
-        // different order, so the geometry is compared at float precision.
         const Eigen::Map<const Eigen::MatrixXf> actual_grm(grm.view().data(), GRM_SAMPLES, GRM_SAMPLES);
         const double relative_error = (actual_grm - expected_grm).norm() / expected_grm.norm();
         if (!(relative_error < 1e-4)) {
@@ -303,13 +301,6 @@ int main() {
                       << '\n';
             return 6;
         }
-#else
-        if (std::memcmp(grm.view().data(), expected_grm.data(),
-                        static_cast<std::size_t>(GRM_SAMPLES * GRM_SAMPLES) * sizeof(float)) != 0) {
-            std::cerr << "float GRM geometry differs bitwise from the Eigen expression\n";
-            return 6;
-        }
-#endif
 
         const Eigen::MatrixXd markers_double = Eigen::MatrixXd::Random(GRM_SAMPLES, GRM_MARKERS);
         const Eigen::MatrixXd expected_grm_double = markers_double * markers_double.transpose();
@@ -317,9 +308,6 @@ int main() {
         gcta_linalg::gemm(gcta_linalg::ExecutionContext{}, gcta_linalg::ConstMatrixView<double>(markers_double),
                           gcta_linalg::ConstMatrixView<double>(markers_double), grm_double.view(), Transpose::No,
                           Transpose::Yes);
-#if defined(__APPLE__)
-        // Same as the float geometry above: Accelerate's syrk and gemm kernels
-        // accumulate differently, so compare at double precision instead.
         const Eigen::Map<const Eigen::MatrixXd> actual_grm_double(grm_double.view().data(), GRM_SAMPLES, GRM_SAMPLES);
         const double relative_error_double = (actual_grm_double - expected_grm_double).norm() / expected_grm_double.norm();
         if (!(relative_error_double < 1e-9)) {
@@ -327,13 +315,6 @@ int main() {
                       << '\n';
             return 7;
         }
-#else
-        if (std::memcmp(grm_double.view().data(), expected_grm_double.data(),
-                        static_cast<std::size_t>(GRM_SAMPLES * GRM_SAMPLES) * sizeof(double)) != 0) {
-            std::cerr << "double GRM geometry differs bitwise from the Eigen expression\n";
-            return 7;
-        }
-#endif
     }
 
     std::cout << "gemm_test: all checks passed\n";

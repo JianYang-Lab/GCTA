@@ -436,6 +436,19 @@ gcta_add_unit_test(infra.numeric_backend numeric_backend_test
     MATH
     LABELS backend backend-${GCTA_MATH_BACKEND})
 
+# The thread state behind numeric_backend is each backend's own API.
+gcta_add_unit_test(infra.numeric_backend.mkl numeric_backend_mkl_test
+    LIBRARIES gcta_infra
+    MATH
+    BACKEND mkl
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+
+gcta_add_unit_test(infra.numeric_backend.accelerate numeric_backend_accelerate_test
+    LIBRARIES gcta_infra OpenMP::OpenMP_CXX
+    MATH
+    BACKEND accelerate
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+
 gcta_add_unit_test(infra.sparse_solver sparse_solver_test
     LIBRARIES gcta_infra Eigen3::Eigen OpenMP::OpenMP_CXX
     MATH
@@ -538,6 +551,12 @@ add_test(NAME linalg.folded_product.threads COMMAND folded_product_test)
 set_tests_properties(linalg.folded_product.threads PROPERTIES
     LABELS "unit;platform-shared;backend;backend-${GCTA_MATH_BACKEND}" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
 
+gcta_add_unit_test(linalg.folded_product.mkl folded_product_mkl_test
+    LIBRARIES gcta_linalg gcta_linalg_cpu
+    MATH
+    BACKEND mkl
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+
 gcta_add_unit_test(linalg.covariate_projector covariate_projector_test
     LIBRARIES gcta_linalg gcta_linalg_cpu
     MATH
@@ -560,6 +579,12 @@ gcta_add_unit_test(linalg.gemm gemm_test
 add_test(NAME linalg.gemm.threads COMMAND gemm_test)
 set_tests_properties(linalg.gemm.threads PROPERTIES
     LABELS "unit;platform-shared;backend;backend-${GCTA_MATH_BACKEND}" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
+
+gcta_add_unit_test(linalg.gemm.mkl gemm_mkl_test
+    LIBRARIES gcta_linalg gcta_linalg_cpu
+    MATH
+    BACKEND mkl
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 
 # The SYRK backend: the same run-time backend dispatch as GEMM. The threads variant
 # runs the identical binary with four actual BLAS threads: every check,
