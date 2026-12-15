@@ -245,6 +245,8 @@ void MLMAWorkflow::run() {
 
     if (mu_.empty()) calcu_mu();
     const auto marker_count = static_cast<int>(include_.size());
+    delete[] geno_mkl_;
+    geno_mkl_ = nullptr;
     mlma::BlockReader read_block = [this](int start, int count) {
         std::vector<int> indices(count);
         for (int k = start, offset = 0; offset < count; k++, offset++) indices[offset] = k;
@@ -277,8 +279,6 @@ void MLMAWorkflow::run() {
         se = std::move(association.se_);
         pval = std::move(association.pval_);
     }
-    delete[] geno_mkl_;
-    geno_mkl_ = nullptr;
 
     const std::string filename = out_ + ".mlma";
     LOGGER << "\nSaving the results of the mixed linear model association analyses of "
@@ -362,16 +362,16 @@ void MLMAWorkflow::run_loco() {
         LOGGER << "Chr " << chromosome << ":" << std::endl;
         extract_chr(chromosome, chromosome);
         make_grm_mkl(options_.inbred_);
+        delete[] geno_mkl_;
+        geno_mkl_ = nullptr;
 
         std::vector<int> markers(include_);
         const auto marker_count = static_cast<unsigned long>(include_.size());
         include_ = original_include;
         snp_name_map_ = original_snp_name_map;
         mlma_loco::Built built{std::move(markers), marker_count,
-                               std::unique_ptr<float[]>(grm_mkl_),
-                               std::unique_ptr<float[]>(geno_mkl_)};
+                               std::unique_ptr<float[]>(grm_mkl_)};
         grm_mkl_ = nullptr;
-        geno_mkl_ = nullptr;
         return built;
     });
 
@@ -431,7 +431,7 @@ void MLMAWorkflow::run_loco() {
     std::vector<mlma_loco::Evaluation<Scalar>> evaluations =
         mlma_loco::evaluate<Scalar>(std::move(state), kp, sample_count,
                                     prior_proportions, prior_variances,
-                                    [&](int chromosome, mlma::Matrix<Scalar> loco_grm, float*,
+                                    [&](int chromosome, mlma::Matrix<Scalar> loco_grm,
                                         unsigned long chromosome_sample_count, std::vector<double>& priors,
                                         std::vector<double>& prior_vars) {
                                         LOGGER << "\n-----------------------------------\n#Chr "

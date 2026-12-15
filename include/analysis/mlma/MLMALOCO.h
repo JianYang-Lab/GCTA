@@ -13,7 +13,6 @@ struct Built {
     std::vector<int> markers_;
     unsigned long marker_count_;
     std::unique_ptr<float[]> grm_;
-    std::unique_ptr<float[]> genotypes_;
 };
 
 struct Chromosome {
@@ -51,9 +50,10 @@ std::vector<Evaluation<Scalar>> evaluate(State state, const std::vector<int>& kp
     std::vector<Evaluation<Scalar>> evaluations(state.size());
     for (std::size_t chromosome_index = 0; chromosome_index < state.size(); chromosome_index++) {
         evaluations[chromosome_index].markers_ = state[chromosome_index].built_.markers_;
-        evaluations[chromosome_index].association_ = evaluate_one(state[chromosome_index].id_,
-                                                                  mlma::make_loco_grm<Scalar>(chromosome_index, chromosomes, grms, marker_counts, kp, num_indi),
-                                                                  state[chromosome_index].built_.genotypes_.get(), num_indi, prior_proportions, prior_variances);
+        evaluations[chromosome_index].association_ =
+            evaluate_one(state[chromosome_index].id_,
+                         mlma::make_loco_grm<Scalar>(chromosome_index, chromosomes, grms, marker_counts, kp, num_indi),
+                         num_indi, prior_proportions, prior_variances);
     }
     return evaluations;
 }
