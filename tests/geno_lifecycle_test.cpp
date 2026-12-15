@@ -11,17 +11,11 @@
 #include <string>
 #include <vector>
 
-#ifdef __linux__
 size_t open_file_count() {
     return std::distance(
         std::filesystem::directory_iterator("/proc/self/fd"),
         std::filesystem::directory_iterator());
 }
-#else
-size_t open_file_count() {
-    return 0;
-}
-#endif
 
 bool check_layout(uint32_t sample_count) {
     constexpr uint32_t MARKER_COUNT = 2;

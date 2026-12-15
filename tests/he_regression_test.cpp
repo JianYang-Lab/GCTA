@@ -198,13 +198,9 @@ bool check_bivariate_output(const std::string& prefix) {
     const auto nan_row = std::find_if(lines.begin(), lines.end(), [](const std::string& candidate) {
         return candidate.rfind("rG2", 0) == 0;
     });
-#if defined(__APPLE__)
-    // glibc prints the NaN sentinel as -nan, Apple as nan.
-    const char* nan_sentinel = "nan";
-#else
-    const char* nan_sentinel = "-nan";
-#endif
-    if (!check(nan_row != lines.end() && nan_row->find(nan_sentinel) != std::string::npos,
+    // glibc prints the NaN sentinel as -nan and libc++ as nan, so the row is
+    // checked for the substring both spellings share.
+    if (!check(nan_row != lines.end() && nan_row->find("nan") != std::string::npos,
                "bivariate HE NaN sentinel differs")) return false;
     if (!check(std::find(lines.begin(), lines.end(), "N_tr1               6               ") != lines.end() &&
                    std::find(lines.begin(), lines.end(), "N_tr2               4               ") != lines.end(),

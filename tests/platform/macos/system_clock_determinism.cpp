@@ -4,7 +4,6 @@
 // Keeping time constant gives the legacy and next processes the same external
 // random seed without changing the scientific implementation or its artifacts.
 
-#if defined(__APPLE__)
 // libc++ declares system_clock::now() in the SDK and exports it from
 // libc++.1.dylib, so a replacement is possible, but a duplicate definition
 // alone is not enough: dyld's two-level namespace binds every reference to
@@ -32,9 +31,3 @@ __attribute__((used)) static struct {
     reinterpret_cast<const void*>(&fixed_now),
     reinterpret_cast<const void*>(&std::chrono::system_clock::now),
 };
-
-#else
-std::chrono::system_clock::time_point std::chrono::system_clock::now() noexcept {
-    return time_point(nanoseconds(123456789));
-}
-#endif

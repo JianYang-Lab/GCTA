@@ -250,7 +250,6 @@ bool test_stream_failures(const fs::path& directory) {
     invalid_output.open((directory / "invalid.gz").string().c_str(), std::ios::out | std::ios::app | std::ios::trunc);
     CHECK(invalid_output.fail());
 
-#ifdef __linux__
     if (fs::exists("/dev/full")) {
         GzipOutputStream full("/dev/full", std::ios::out | std::ios::binary | std::ios::trunc);
         CHECK(full.is_open());
@@ -260,7 +259,6 @@ bool test_stream_failures(const fs::path& directory) {
         CHECK(!full.is_open());
         CHECK(full.fail());
     }
-#endif
     return true;
 }
 

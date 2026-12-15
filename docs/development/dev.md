@@ -172,9 +172,10 @@ shared baselines (`baseline_path` in `tests/regression/gcta_runner.py`),
 affected unit tests use narrow assertions, and tests pin BLAS threads with
 `MKL_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS`.
 
-Platform-specific sources live in `tests/platform/<os>/` (C++ shims and Python
-drivers), CUDA/Metal unit tests in `tests/backend/<backend>/`, and shared tests
-stay in `tests/` and `tests/regression/`.
+Platform-specific sources live in `tests/platform/<os>/` (C++ shims, per-OS
+unit tests and Python drivers), CUDA/Metal unit tests in
+`tests/backend/<backend>/`, and shared tests stay in `tests/` and
+`tests/regression/`.
 
 The `PLATFORM` argument of `gcta_add_unit_test` decides where CMake builds and
 registers the test: `shared` (the default) everywhere, `unix` on Linux and
@@ -203,7 +204,7 @@ Release suite and applicable gates pass:
   per-file floor has the documented `ReferenceData.h` artifact exemption in
   `tests/audit_coverage.py`. Default 8 jobs.
 - **Sanitizers** (`tests/run_sanitizer.sh`): integration tests and all unit tests
-  except `analysis.cojo` and `infra.memory_info` under ASan/UBSan. LSan is
+  except `analysis.cojo` and `infra.memory_info.linux` under ASan/UBSan. LSan is
   Linux-only and drives exactly LD, ACAT, BED GRM and BED univariate REML; fastGWA
   is excluded because every BED fastGWA run reports
   [K14](known_issues.md#k14-pgenreader-64-byte-leak). Default 4 jobs.

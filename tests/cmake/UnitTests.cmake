@@ -365,9 +365,18 @@ gcta_add_unit_test(infra.string_utils string_utils_test LIBRARIES gcta_infra)
 
 gcta_add_unit_test(infra.vector_utils vector_utils_test LIBRARIES gcta_infra gcta_data)
 
-gcta_add_unit_test(infra.memory_info memory_info_test
+gcta_add_unit_test(infra.memory_info memory_info_test LIBRARIES gcta_infra)
+
+# The memory counters come from the per-OS implementation under src/infra/os/.
+gcta_add_unit_test(infra.memory_info.linux memory_info_linux_test
     LIBRARIES gcta_infra
-    PLATFORM unix)
+    PLATFORM linux
+    SOURCE platform/linux/memory_info_linux_test.cpp)
+
+gcta_add_unit_test(infra.memory_info.macos memory_info_macos_test
+    LIBRARIES gcta_infra
+    PLATFORM macos
+    SOURCE platform/macos/memory_info_macos_test.cpp)
 
 gcta_add_unit_test(cli.cojo_cli cojo_cli_test LIBRARIES gcta_cli)
 

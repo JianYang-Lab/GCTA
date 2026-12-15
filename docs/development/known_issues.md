@@ -66,7 +66,7 @@ These are intentional for compatibility with the pinned reference binary.
   `std::chrono::system_clock::now()` (`src/analysis/fastgwa/FastFAM.cpp`,
   `generate_random`), so a fixed `--seed` alone does not make two processes
   byte-identical. The Linux differential tests therefore preload
-  `tests/system_clock_determinism.cpp`, which returns one fixed clock value.
+  `tests/platform/linux/system_clock_determinism.cpp`, which returns one fixed clock value.
   macOS pins the clock the same way, through `DYLD_INSERT_LIBRARIES`; only
   the byte comparison against the pinned Linux reference stays Linux-only.
 
@@ -289,7 +289,7 @@ These are intentional for compatibility with the pinned reference binary.
   `tests/grm_modules_test.cpp`).
 - K24: `analysis.fastgwa_matrix.vg_estimators` failed about once in 52 runs
   on macOS. MCREML seeds its Monte Carlo vectors from the wall clock (see the
-  preserved quirks above), and `tests/system_clock_determinism.cpp` was built
+  preserved quirks above), and `tests/platform/linux/system_clock_determinism.cpp` was built
   and preloaded on Linux only. The recorded cause was wrong: Apple's libc++
   does export `std::chrono::system_clock::now()` from `libc++.1.dylib`. A
   duplicate definition of that symbol is not enough under dyld's two-level
