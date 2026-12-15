@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <fstream>
 #include <functional>
-#include <map>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -18,23 +17,21 @@
 std::vector<int> ld_pruning::correlated_markers(int size, int start, const float* rsq, double cutoff) {
     std::vector<int> first;
     std::vector<int> second;
-    std::map<int, int> counts;
+    std::vector<int> counts(size, 0);
     for (int i = 0; i < size; i++) {
         for (int j = 0; j < i; j++) {
             if (rsq[i * size + j] > cutoff) {
                 first.push_back(i + start);
                 second.push_back(j + start);
-                counts[i + start]++;
-                counts[j + start]++;
+                counts[i]++;
+                counts[j]++;
             }
         }
     }
 
     #pragma omp parallel for
     for (std::size_t i = 0; i < first.size(); i++) {
-        const auto first_count = counts.find(first[i]);
-        const auto second_count = counts.find(second[i]);
-        if (first_count->second < second_count->second) {
+        if (counts[first[i] - start] < counts[second[i] - start]) {
             std::swap(first[i], second[i]);
         }
     }
