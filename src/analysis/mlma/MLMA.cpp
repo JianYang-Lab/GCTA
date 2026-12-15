@@ -15,8 +15,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <ostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 void mlma::write_association_header(std::ostream& out) {
@@ -415,7 +417,8 @@ mlma::Result<Scalar> mlma::run_with_covariates(const CovariateInput<Scalar>& inp
     const int max_block_size = 10000;
     const unsigned long num_indi = input.sample_count_;
     const unsigned long num_marker = input.marker_count_;
-    const unsigned long column_count = input.covariate_count_ + 1;
+    const int covariate_count = input.covariate_count_;
+    const int column_count = covariate_count + 1;
     double chisq = 0.0;
     double logdet = 0.0;
     auto* inverse_variance = new float[num_indi * num_indi];
@@ -424,14 +427,63 @@ mlma::Result<Scalar> mlma::run_with_covariates(const CovariateInput<Scalar>& inp
     auto* covariate_information = new float[column_count * column_count];
     auto* covariate_score = new float[column_count];
     auto* coefficients = new float[column_count];
+    std::vector<float> fixed_information(static_cast<std::size_t>(column_count) * column_count);
+    std::vector<float> fixed_score(static_cast<std::size_t>(column_count));
+    std::vector<float> cross_information(static_cast<std::size_t>(column_count) * column_count);
+    std::vector<float> probe_design(static_cast<std::size_t>(num_indi) * column_count, 0.0f);
+    std::vector<float> probe_score(static_cast<std::size_t>(column_count));
     #pragma omp parallel for
     for (unsigned long i = 0; i < num_indi; i++) {
         for (unsigned long j = 0; j < num_indi; j++) inverse_variance[i * num_indi + j] = input.inverse_variance_(i, j);
     }
     input.inverse_variance_.resize(0, 0);
     for (unsigned long i = 0; i < num_indi; i++) {
-        for (int j = 0; j < input.covariate_count_; j++) genotypes[i * column_count + j] = input.fixed_effects_(i, j);
-        genotypes[i * column_count + input.covariate_count_] = 0.0;
+        for (int j = 0; j < covariate_count; j++) genotypes[i * column_count + j] = input.fixed_effects_(i, j);
+        genotypes[i * column_count + covariate_count] = 0.0;
+    }
+
+    // The fixed-effect projection and its statistics are independent of the candidate marker.
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, num_indi, column_count, num_indi, 1.0, inverse_variance, num_indi, genotypes, column_count, 0.0, inverse_variance_design, column_count);
+    cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, column_count, column_count, num_indi, 1.0, genotypes, column_count, inverse_variance_design, column_count, 0.0, fixed_information.data(), column_count);
+    cblas_sgemv(CblasRowMajor, CblasTrans, num_indi, column_count, 1.0, inverse_variance_design, column_count, input.phenotype_, 1, 0.0, fixed_score.data(), 1);
+
+    // Transposing Vi lets the row-dot GEMV keep the original GEMM's reduction order.
+    // Probe the projection once and keep the original GEMM shape if the BLAS
+    // dispatches the two calls differently for this shape.
+    bool fast_projection = column_count == 1;
+    if (column_count > 1) {
+        uint32_t state = 2166136261u;
+        for (unsigned long i = 0; i < num_indi; i++) {
+            state = state * 1664525u + 1013904223u;
+            genotypes[i * column_count + covariate_count] = static_cast<float>((state >> 9) & 0xffffu) / 65536.0f - 0.5f;
+        }
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, num_indi, column_count, num_indi, 1.0, inverse_variance, num_indi, genotypes, column_count, 0.0, probe_design.data(), column_count);
+        #pragma omp parallel for
+        for (unsigned long row = 0; row < num_indi; row++) {
+            for (unsigned long column = row + 1; column < num_indi; column++) {
+                std::swap(inverse_variance[row * num_indi + column], inverse_variance[column * num_indi + row]);
+            }
+        }
+        cblas_sgemv(CblasRowMajor, CblasTrans, num_indi, num_indi, 1.0, inverse_variance, num_indi, genotypes + covariate_count, column_count, 0.0, inverse_variance_design + covariate_count, column_count);
+        fast_projection = true;
+        for (unsigned long i = 0; i < num_indi; i++) {
+            const float* actual = inverse_variance_design + i * column_count + covariate_count;
+            const float* expected = probe_design.data() + i * column_count + covariate_count;
+            // Byte identity includes the sign of zero, which floating-point equality ignores.
+            if (std::memcmp(actual, expected, sizeof(float)) != 0) {
+                fast_projection = false;
+                break;
+            }
+        }
+        if (!fast_projection) {
+            #pragma omp parallel for
+            for (unsigned long row = 0; row < num_indi; row++) {
+                for (unsigned long column = row + 1; column < num_indi; column++) {
+                    std::swap(inverse_variance[row * num_indi + column], inverse_variance[column * num_indi + row]);
+                }
+            }
+        }
+        std::fill(probe_design.begin(), probe_design.end(), 0.0f);
     }
 
     Result<Scalar> result;
@@ -455,14 +507,32 @@ mlma::Result<Scalar> mlma::run_with_covariates(const CovariateInput<Scalar>& inp
             block = input.read_block_(i, block_size);
         }
 
-        for (unsigned long j = 0; j < num_indi; j++) genotypes[j * column_count + input.covariate_count_] = block(j, block_column);
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, num_indi, column_count, num_indi, 1.0, inverse_variance, num_indi, genotypes, column_count, 0.0, inverse_variance_design, column_count);
-        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, column_count, column_count, num_indi, 1.0, genotypes, column_count, inverse_variance_design, column_count, 0.0, covariate_information, column_count);
+        for (unsigned long j = 0; j < num_indi; j++) genotypes[j * column_count + covariate_count] = block(j, block_column);
+        if (!fast_projection) {
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, num_indi, column_count, num_indi, 1.0, inverse_variance, num_indi, genotypes, column_count, 0.0, inverse_variance_design, column_count);
+            cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, column_count, column_count, num_indi, 1.0, genotypes, column_count, inverse_variance_design, column_count, 0.0, covariate_information, column_count);
+            cblas_sgemv(CblasRowMajor, CblasTrans, num_indi, column_count, 1.0, inverse_variance_design, column_count, input.phenotype_, 1, 0.0, covariate_score, 1);
+        } else {
+            if (column_count == 1) {
+                cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, num_indi, 1, num_indi, 1.0, inverse_variance, num_indi, genotypes, 1, 0.0, inverse_variance_design, 1);
+            } else {
+                cblas_sgemv(CblasRowMajor, CblasTrans, num_indi, num_indi, 1.0, inverse_variance, num_indi, genotypes + covariate_count, column_count, 0.0, inverse_variance_design + covariate_count, column_count);
+            }
+            std::copy(fixed_information.begin(), fixed_information.end(), covariate_information);
+            for (unsigned long row = 0; row < num_indi; row++) probe_design[row * column_count + covariate_count] = inverse_variance_design[row * column_count + covariate_count];
+            cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, column_count, column_count, num_indi, 1.0, genotypes, column_count, probe_design.data(), column_count, 0.0, cross_information.data(), column_count);
+            for (int row = 0; row < column_count; row++) covariate_information[row * column_count + covariate_count] = cross_information[row * column_count + covariate_count];
+            for (unsigned long row = 0; row < num_indi; row++) probe_design[row * column_count + covariate_count] = genotypes[row * column_count + covariate_count];
+            cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, column_count, column_count, num_indi, 1.0, probe_design.data(), column_count, inverse_variance_design, column_count, 0.0, cross_information.data(), column_count);
+            for (int column = 0; column < column_count; column++) covariate_information[covariate_count * column_count + column] = cross_information[covariate_count * column_count + column];
+            for (int column = 0; column < covariate_count; column++) covariate_score[column] = fixed_score[column];
+            cblas_sgemv(CblasRowMajor, CblasTrans, num_indi, column_count, 1.0, inverse_variance_design, column_count, input.phenotype_, 1, 0.0, probe_score.data(), 1);
+            covariate_score[covariate_count] = probe_score[covariate_count];
+        }
         if (!input.invert_(column_count, covariate_information)) LOGGER.e(0, "Xt_Vi_X is not invertible.");
-        cblas_sgemv(CblasRowMajor, CblasTrans, num_indi, column_count, 1.0, inverse_variance_design, column_count, input.phenotype_, 1, 0.0, covariate_score, 1);
         cblas_sgemv(CblasRowMajor, CblasNoTrans, column_count, column_count, 1.0, covariate_information, column_count, covariate_score, 1, 0.0, coefficients, 1);
-        result.se_[i] = covariate_information[input.covariate_count_ * column_count + input.covariate_count_];
-        result.beta_[i] = coefficients[input.covariate_count_];
+        result.se_[i] = covariate_information[covariate_count * column_count + covariate_count];
+        result.beta_[i] = coefficients[covariate_count];
         if (result.se_[i] > 1.0e-30) {
             result.se_[i] = std::sqrt(result.se_[i]);
             chisq = result.beta_[i] / result.se_[i];
