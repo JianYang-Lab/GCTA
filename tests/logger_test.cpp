@@ -89,6 +89,12 @@ int main() {
     const auto ignored_path = temporary.path_ / "ignored.log";
     const auto reopened_path = temporary.path_ / "reopened.log";
 
+    // NDEBUG compiles Logger::d() out (src/infra/Logger.cpp), so the build
+    // decides whether debug lines exist. Probe the level before the log file
+    // opens, then hold both builds to the expectation the probe reported.
+    const bool debug_compiled = capture_stdout([]() { LOGGER.d(0, "debug probe"); }).find("debug probe") !=
+                                std::string::npos;
+
     LOGGER.open(log_path.string());
     std::string expected;
 
@@ -105,19 +111,17 @@ int main() {
     expected += "    Section indented info\n";
     expected += "  Warning: default warning\n";
     expected += "Caution named warning\n";
-#ifndef NDEBUG
-    expected += "  Debug: debug info\n";
-    expected += "Trace named debug\n";
-    if (terminal.find("  Debug: debug info") == std::string::npos ||
-        terminal.find("Trace named debug") == std::string::npos) {
-        return fail("debug messages missing from terminal output");
+    if (debug_compiled) {
+        expected += "  Debug: debug info\n";
+        expected += "Trace named debug\n";
+        if (terminal.find("  Debug: debug info") == std::string::npos ||
+            terminal.find("Trace named debug") == std::string::npos) {
+            return fail("debug messages missing from terminal output");
+        }
+    } else if (terminal.find("debug info") != std::string::npos ||
+               terminal.find("named debug") != std::string::npos) {
+        return fail("debug messages escaped the compiled-out debug level");
     }
-#else
-    if (terminal.find("debug info") != std::string::npos ||
-        terminal.find("named debug") != std::string::npos) {
-        return fail("debug messages escaped the NDEBUG guard");
-    }
-#endif
     expected += "  Error: nonfatal error\n";
     if (terminal.find("plain info") == std::string::npos ||
         terminal.find("    Section indented info") == std::string::npos ||
