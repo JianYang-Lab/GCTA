@@ -8,7 +8,17 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "regression"))
-from run import ALLOCATOR_ENVIRONMENT, cpu_model, measure, prepare_scenario, sha256, source_state, thread_option
+from run import (
+    ALLOCATOR_ENVIRONMENT,
+    DEVICES,
+    cpu_model,
+    device_arguments,
+    measure,
+    prepare_scenario,
+    sha256,
+    source_state,
+    thread_option,
+)
 
 DEFAULT_SCENARIOS = (
     "grm_legacy",
@@ -45,7 +55,15 @@ def parse_args():
     parser.add_argument("--min-wall-seconds", type=float, default=0.25)
     parser.add_argument("--report-only", action="store_true")
     parser.add_argument("--cpu-affinity", default=None)
+    parser.add_argument("--device", choices=DEVICES, default="cpu", help="device for both sides")
+    parser.add_argument("--baseline-device", choices=DEVICES, default=None, help="override baseline device")
+    parser.add_argument("--candidate-device", choices=DEVICES, default=None, help="override candidate device")
+    parser.add_argument("--gpu-id", type=int, default=0)
     args = parser.parse_args()
+    if args.gpu_id < 0:
+        parser.error("--gpu-id must be a non-negative integer")
+    args.baseline_device = args.baseline_device or args.device
+    args.candidate_device = args.candidate_device or args.device
     assert args.repeat > 0 and all(thread > 0 for thread in args.threads)
     if args.cpu_affinity is not None:
         args.cpu_affinity = [int(cpu) for cpu in args.cpu_affinity.split(",") if cpu]
@@ -53,11 +71,12 @@ def parse_args():
     return args
 
 
-def run_once(binary, arguments, work_dir, name, threads, cpus=None):
+def run_once(binary, arguments, work_dir, name, threads, cpus=None, device_flags=()):
     output = work_dir / "benchmark"
     command = [
         binary,
         *arguments,
+        *device_flags,
         "--out",
         output,
         thread_option(arguments),
@@ -72,31 +91,81 @@ def compare_scenario(args, baseline, candidate, data, work, scenario):
     # on either side.
     scenario_work = work / scenario
     arguments, sample_count, marker_count = prepare_scenario(baseline, data, scenario_work, scenario)
+    baseline_device_flags = device_arguments(arguments, args.baseline_device, args.gpu_id)
+    candidate_device_flags = device_arguments(arguments, args.candidate_device, args.gpu_id)
     results = []
     for threads in args.threads:
         baseline_work = scenario_work / "baseline" / f"threads_{threads}"
         candidate_work = scenario_work / "candidate" / f"threads_{threads}"
         baseline_work.mkdir(parents=True, exist_ok=True)
         candidate_work.mkdir(parents=True, exist_ok=True)
-        run_once(baseline, arguments, baseline_work, "warmup", threads, args.cpu_affinity)
-        run_once(candidate, arguments, candidate_work, "warmup", threads, args.cpu_affinity)
+        run_once(
+            baseline,
+            arguments,
+            baseline_work,
+            "warmup",
+            threads,
+            args.cpu_affinity,
+            device_flags=baseline_device_flags,
+        )
+        run_once(
+            candidate,
+            arguments,
+            candidate_work,
+            "warmup",
+            threads,
+            args.cpu_affinity,
+            device_flags=candidate_device_flags,
+        )
 
         baseline_runs = []
         candidate_runs = []
         for run in range(args.repeat):
             if run % 2 == 0:
                 baseline_runs.append(
-                    run_once(baseline, arguments, baseline_work, f"run_{run}", threads, args.cpu_affinity)
+                    run_once(
+                        baseline,
+                        arguments,
+                        baseline_work,
+                        f"run_{run}",
+                        threads,
+                        args.cpu_affinity,
+                        device_flags=baseline_device_flags,
+                    )
                 )
                 candidate_runs.append(
-                    run_once(candidate, arguments, candidate_work, f"run_{run}", threads, args.cpu_affinity)
+                    run_once(
+                        candidate,
+                        arguments,
+                        candidate_work,
+                        f"run_{run}",
+                        threads,
+                        args.cpu_affinity,
+                        device_flags=candidate_device_flags,
+                    )
                 )
             else:
                 candidate_runs.append(
-                    run_once(candidate, arguments, candidate_work, f"run_{run}", threads, args.cpu_affinity)
+                    run_once(
+                        candidate,
+                        arguments,
+                        candidate_work,
+                        f"run_{run}",
+                        threads,
+                        args.cpu_affinity,
+                        device_flags=candidate_device_flags,
+                    )
                 )
                 baseline_runs.append(
-                    run_once(baseline, arguments, baseline_work, f"run_{run}", threads, args.cpu_affinity)
+                    run_once(
+                        baseline,
+                        arguments,
+                        baseline_work,
+                        f"run_{run}",
+                        threads,
+                        args.cpu_affinity,
+                        device_flags=baseline_device_flags,
+                    )
                 )
 
         baseline_time = statistics.median(item["elapsed_seconds"] for item in baseline_runs)
@@ -166,11 +235,18 @@ def main():
         "max_rss_increase": args.max_rss_increase,
         "min_wall_seconds": args.min_wall_seconds,
         "cpu_affinity": args.cpu_affinity,
+        "baseline_device": args.baseline_device,
+        "candidate_device": args.candidate_device,
+        "gpu_id": args.gpu_id,
         "allocator_environment": ALLOCATOR_ENVIRONMENT,
         "results": [],
     }
     for scenario in args.scenarios:
-        report["results"].append(compare_scenario(args, baseline, candidate, data, work, scenario))
+        try:
+            report["results"].append(compare_scenario(args, baseline, candidate, data, work, scenario))
+        except ValueError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 2
     report_path = work / "compare.json"
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     failed = any(

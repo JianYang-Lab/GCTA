@@ -365,6 +365,42 @@ def thread_option(arguments):
     return "--threads"
 
 
+GPU_COMMANDS = {
+    ("grm", "build"): ("cuda", "metal"),
+    ("ld", "matrix"): ("cuda", "metal"),
+    ("mlma", "model"): ("cuda", "metal"),
+    ("mlma", "loco"): ("cuda", "metal"),
+}
+DEVICES = ("cpu", "cuda", "metal")
+
+
+def device_arguments(arguments, device, gpu_id=0):
+    if device not in DEVICES:
+        raise ValueError(f"Unsupported device '{device}'; expected one of: {', '.join(DEVICES)}")
+    if isinstance(gpu_id, bool) or not isinstance(gpu_id, int) or gpu_id < 0:
+        raise ValueError("--gpu-id must be a non-negative integer")
+    if device == "cpu":
+        return []
+    prefix = tuple(str(argument) for argument in arguments[:2])
+    if prefix[:1] == ("reml",):
+        command = "reml"
+        supported = ("cuda",)
+    elif prefix in GPU_COMMANDS:
+        command = " ".join(prefix)
+        supported = GPU_COMMANDS[prefix]
+    else:
+        command = " ".join(prefix) or "<empty>"
+        raise ValueError(
+            f"Benchmark command '{command}' does not support --device {device}; only the CPU device is available"
+        )
+    if device not in supported:
+        raise ValueError(
+            f"Benchmark command '{command}' does not support --device {device}; "
+            f"supported devices: cpu, {', '.join(supported)}"
+        )
+    return ["--device", device, "--gpu-id", str(gpu_id)]
+
+
 def sha256(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as stream:
@@ -525,7 +561,11 @@ def main():
     parser.add_argument("--threads", nargs="+", type=int, default=(1, 2, 4))
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--cpu-affinity", default=None)
+    parser.add_argument("--device", choices=DEVICES, default="cpu")
+    parser.add_argument("--gpu-id", type=int, default=0)
     args = parser.parse_args()
+    if args.gpu_id < 0:
+        parser.error("--gpu-id must be a non-negative integer")
     assert args.repeat > 0 and all(thread > 0 for thread in args.threads)
     cpus = None
     if args.cpu_affinity is not None:
@@ -536,6 +576,10 @@ def main():
     data = Path(args.data).resolve()
     scenario_work = work / args.scenario
     arguments, sample_count, marker_count = prepare_scenario(gcta, data, scenario_work, args.scenario)
+    try:
+        device_flags = device_arguments(arguments, args.device, args.gpu_id)
+    except ValueError as error:
+        parser.error(str(error))
 
     source_commit, source_dirty = source_state()
     results = {
@@ -551,6 +595,8 @@ def main():
         "cpu": cpu_model(),
         "python": platform.python_version(),
         "cpu_affinity": args.cpu_affinity,
+        "device": args.device,
+        "gpu_id": args.gpu_id,
         "allocator_environment": ALLOCATOR_ENVIRONMENT,
         "measurements": {},
     }
@@ -560,6 +606,7 @@ def main():
         command = [
             gcta,
             *arguments,
+            *device_flags,
             "--out",
             output,
             thread_option(arguments),
