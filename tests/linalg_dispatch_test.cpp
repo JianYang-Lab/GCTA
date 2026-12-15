@@ -1,7 +1,7 @@
 // Check runtime backend dispatch in gcta::linalg: unknown backends and negative
-// thread counts fail loudly, and when GCTA_ENABLE_CUDA is OFF, requesting
-// BackendKind::Cuda throws std::runtime_error instead of silently falling back
-// to CPU.
+// thread counts fail loudly, and the CPU backend serves every operator. The
+// contract of a device backend that is not built lives in that backend's stub
+// test under tests/backend/<backend>/.
 #include "linalg/Buffer.hpp"
 #include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
@@ -292,128 +292,6 @@ int main() {
             }
         }
     }
-
-#if !defined(GCTA_CUDA_ENABLED)
-    // In a CPU-only build, every CUDA dispatch entry point must fail loudly
-    // with std::runtime_error instead of falling back to CPU.
-    {
-        gcta_linalg::ExecutionContext cuda_ctx;
-        cuda_ctx.backend = gcta_linalg::BackendKind::Cuda;
-        const bool ok =
-            throws<std::runtime_error>([&] {
-                gcta_linalg::gemm(cuda_ctx, gcta_linalg::ConstMatrixView<float>(lhs_f.view()),
-                                  gcta_linalg::ConstMatrixView<float>(rhs_f.view()), out_f.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                gcta_linalg::gemm(cuda_ctx, gcta_linalg::ConstMatrixView<double>(lhs_d.view()),
-                                  gcta_linalg::ConstMatrixView<double>(rhs_d.view()), out_d.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                gcta_linalg::syrk_lower(cuda_ctx, gcta_linalg::ConstMatrixView<float>(lhs_f.view()), out_f.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                gcta_linalg::syrk_lower(cuda_ctx, gcta_linalg::ConstMatrixView<double>(lhs_d.view()), out_d.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXf packed = Eigen::MatrixXf::Zero(1, 1);
-                Eigen::MatrixXf cross = Eigen::MatrixXf::Zero(1, 1);
-                Eigen::VectorXf diag = Eigen::VectorXf::Ones(1);
-                (void)gcta_linalg::make_symmetric(cuda_ctx, std::move(packed), std::move(cross), std::move(diag));
-            }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXd packed = Eigen::MatrixXd::Zero(1, 1);
-                Eigen::MatrixXd cross = Eigen::MatrixXd::Zero(1, 1);
-                Eigen::VectorXd diag = Eigen::VectorXd::Ones(1);
-                (void)gcta_linalg::make_symmetric(cuda_ctx, std::move(packed), std::move(cross), std::move(diag));
-            }) &&
-            throws<std::runtime_error>([&] {
-                (void)gcta_linalg::make_partitioned_grm_accumulator(cuda_ctx, 0, 2, out_d.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXd spd = Eigen::MatrixXd::Identity(2, 2);
-                double logdet = 0.0;
-                (void)gcta_linalg::cholesky_inverse(cuda_ctx, spd, logdet);
-            }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXd sym = Eigen::MatrixXd::Identity(2, 2);
-                (void)gcta_linalg::symmetric_eigen(cuda_ctx, sym);
-            }) &&
-            throws<std::runtime_error>([&] { gcta_linalg::require_backend(cuda_ctx); }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXd win = Eigen::MatrixXd::Identity(2, 2);
-                std::vector<uint32_t> bands = {2, 1};
-                gcta_linalg::compute_ld_window(
-                    cuda_ctx, gcta_linalg::ConstMatrixView<double>(win),
-                    gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0), 1.0, bands,
-                    [](int, int, int, int, const float*, const float*) {});
-            });
-        if (!ok) {
-            std::cerr << "CPU-only build did not reject CUDA backend requests loudly\n";
-            return 3;
-        }
-    }
-#endif
-
-#if !defined(GCTA_METAL_ENABLED)
-    // When built without GCTA_ENABLE_METAL, every Metal dispatch entry point
-    // must fail loudly with std::runtime_error instead of falling back to CPU.
-    {
-        gcta_linalg::ExecutionContext metal_ctx;
-        metal_ctx.backend = gcta_linalg::BackendKind::Metal;
-        const bool ok =
-            throws<std::runtime_error>([&] {
-                gcta_linalg::gemm(metal_ctx, gcta_linalg::ConstMatrixView<float>(lhs_f.view()),
-                                  gcta_linalg::ConstMatrixView<float>(rhs_f.view()), out_f.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                gcta_linalg::gemm(metal_ctx, gcta_linalg::ConstMatrixView<double>(lhs_d.view()),
-                                  gcta_linalg::ConstMatrixView<double>(rhs_d.view()), out_d.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                gcta_linalg::syrk_lower(metal_ctx, gcta_linalg::ConstMatrixView<float>(lhs_f.view()), out_f.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                gcta_linalg::syrk_lower(metal_ctx, gcta_linalg::ConstMatrixView<double>(lhs_d.view()), out_d.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXf packed = Eigen::MatrixXf::Zero(1, 1);
-                Eigen::MatrixXf cross = Eigen::MatrixXf::Zero(1, 1);
-                Eigen::VectorXf diag = Eigen::VectorXf::Ones(1);
-                (void)gcta_linalg::make_symmetric(metal_ctx, std::move(packed), std::move(cross), std::move(diag));
-            }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXd packed = Eigen::MatrixXd::Zero(1, 1);
-                Eigen::MatrixXd cross = Eigen::MatrixXd::Zero(1, 1);
-                Eigen::VectorXd diag = Eigen::VectorXd::Ones(1);
-                (void)gcta_linalg::make_symmetric(metal_ctx, std::move(packed), std::move(cross), std::move(diag));
-            }) &&
-            throws<std::runtime_error>([&] {
-                (void)gcta_linalg::make_partitioned_grm_accumulator(metal_ctx, 0, 2, out_d.view());
-            }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXd spd = Eigen::MatrixXd::Identity(2, 2);
-                double logdet = 0.0;
-                (void)gcta_linalg::cholesky_inverse(metal_ctx, spd, logdet);
-            }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXd sym = Eigen::MatrixXd::Identity(2, 2);
-                (void)gcta_linalg::symmetric_eigen(metal_ctx, sym);
-            }) &&
-            throws<std::runtime_error>([&] { gcta_linalg::require_backend(metal_ctx); }) &&
-            throws<std::runtime_error>([&] {
-                Eigen::MatrixXd win = Eigen::MatrixXd::Identity(2, 2);
-                std::vector<uint32_t> bands = {2, 1};
-                gcta_linalg::compute_ld_window(
-                    metal_ctx, gcta_linalg::ConstMatrixView<double>(win),
-                    gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0), 1.0, bands,
-                    [](int, int, int, int, const float*, const float*) {});
-            });
-        if (!ok) {
-            std::cerr << "Non-Metal build did not reject Metal backend requests loudly\n";
-            return 14;
-        }
-    }
-#endif
 
     std::cout << "linalg_dispatch_test: all checks passed\n";
     return 0;

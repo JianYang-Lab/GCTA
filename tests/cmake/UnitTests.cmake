@@ -565,17 +565,17 @@ add_test(NAME linalg.syrk.threads COMMAND syrk_test)
 set_tests_properties(linalg.syrk.threads PROPERTIES
     LABELS "unit;platform-shared;backend;backend-${GCTA_MATH_BACKEND}" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=4;VECLIB_MAXIMUM_THREADS=4")
 
-# Runtime backend dispatch: validates ExecutionContext error paths and ensures
-# CPU-only builds fail loudly on BackendKind::Cuda without silent fallback.
+# Runtime backend dispatch: validates the ExecutionContext error paths. The
+# stub test of a device backend that is not built lives in that backend's
+# directory.
 gcta_add_unit_test(linalg.dispatch linalg_dispatch_test
     LIBRARIES gcta_linalg
     MATH
     ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
     LABELS backend backend-${GCTA_MATH_BACKEND})
+# CMake builds exactly one of the two device tests per backend (the operator
+# suite or the stub test), mirroring src/linalg/CMakeLists.txt.
 if(GCTA_ENABLE_CUDA)
-    target_compile_definitions(linalg_dispatch_test PRIVATE GCTA_CUDA_ENABLED=1)
-    set_property(TEST linalg.dispatch APPEND PROPERTY LABELS backend-cuda)
-
     # CUDA backend operator suite: validates strict-FP32/FP64 GEMM, SYRK (with
     # upper-triangle sentinel protection), device-resident folded apply and
     # BatchCG convergence on an actual CUDA device.
@@ -588,11 +588,17 @@ if(GCTA_ENABLE_CUDA)
     # 77 is the test's own report of a CUDA-enabled build on a host without a
     # device (the compile-only CI image): a skip, not a failure.
     set_tests_properties(linalg.cuda.operators PROPERTIES SKIP_RETURN_CODE 77)
+else()
+    # Without CUDA the archive is CudaStub.cpp and every dispatch entry point
+    # must fail loudly instead of falling back to CPU.
+    gcta_add_unit_test(linalg.cuda.stub linalg_cuda_stub_test
+        LIBRARIES gcta_linalg
+        MATH
+        SOURCE backend/cuda/linalg_cuda_stub_test.cpp
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+        LABELS backend backend-cuda)
 endif()
 if(GCTA_ENABLE_METAL)
-    target_compile_definitions(linalg_dispatch_test PRIVATE GCTA_METAL_ENABLED=1)
-    set_property(TEST linalg.dispatch APPEND PROPERTY LABELS backend-metal)
-
     # Apple Metal/MPS operator suite: validates FP32 GEMM, SYRK (with upper-
     # triangle sentinel protection), folded apply + BatchCG, partitioned GRM
     # accumulation, compute_ld_window, and FP64 loud rejections.
@@ -605,4 +611,13 @@ if(GCTA_ENABLE_METAL)
         LABELS gpu backend backend-metal)
     # 77 skips cleanly on headless hosts without a Metal GPU.
     set_tests_properties(linalg.metal.operators PROPERTIES SKIP_RETURN_CODE 77)
+else()
+    # Without Metal the archive is MetalStub.cpp and every dispatch entry
+    # point must fail loudly instead of falling back to CPU.
+    gcta_add_unit_test(linalg.metal.stub linalg_metal_stub_test
+        LIBRARIES gcta_linalg
+        MATH
+        SOURCE backend/metal/linalg_metal_stub_test.cpp
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+        LABELS backend backend-metal)
 endif()
