@@ -176,6 +176,14 @@ Platform-specific sources live in `tests/platform/<os>/` (C++ shims and Python
 drivers), CUDA/Metal unit tests in `tests/backend/<backend>/`, and shared tests
 stay in `tests/` and `tests/regression/`.
 
+The `PLATFORM` argument of `gcta_add_unit_test` decides where CMake builds and
+registers the test: `shared` (the default) everywhere, `unix` on Linux and
+macOS, and `linux`, `macos` or `windows` on that system only. A test that does
+not apply to the configured OS leaves no target and no CTest entry, so a
+POSIX-only test needs no platform `#if`. `gcta_add_regression_test` takes
+`PLATFORM` as a label only: its Python drivers decide at run time what the host
+can run.
+
 CTest labels describe what an entry covers. `platform-shared` marks a shared
 test entry that may still contain narrow platform assertions; `platform-unix`,
 `platform-linux` and `platform-macos` mark entries, or the mixed parts of an

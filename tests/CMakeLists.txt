@@ -113,14 +113,38 @@ function(gcta_link_math target)
     target_link_libraries(${target} gcta::math_abi)
 endfunction()
 
+# Whether a unit test is built on the configured operating system. GCTA_OS is
+# resolved in cmake/GCTAPlatform.cmake: a shared test builds everywhere, unix
+# tests on Linux and macOS, and the other values on that system alone. CMake
+# selects the tests per platform the way it selects the per-OS sources under
+# src/infra/os/, so a test source needs no platform #if.
+function(gcta_unit_test_applies out_var test_name platform)
+    set(applies OFF)
+    if(platform STREQUAL "shared" OR platform STREQUAL "${GCTA_OS}")
+        set(applies ON)
+    elseif(platform STREQUAL "unix" AND GCTA_OS MATCHES "^(linux|macos)$")
+        set(applies ON)
+    elseif(NOT platform MATCHES "^(unix|linux|macos|windows)$")
+        message(FATAL_ERROR
+            "${test_name}: unknown test PLATFORM '${platform}'; expected shared, unix, linux, macos or windows")
+    endif()
+    set(${out_var} "${applies}" PARENT_SCOPE)
+endfunction()
+
 # Every unit test target builds one .cpp of the same name by default. The
 # helper keeps the executable, include directory and test registration in one
 # place; the keywords carry the per-test deviations, and SOURCE names the file
-# of a test that lives outside tests/ itself.
+# of a test that lives outside tests/ itself. PLATFORM both labels the test
+# and decides where CMake builds and registers it: a test that does not apply
+# to the configured OS leaves no target and no CTest entry.
 function(gcta_add_unit_test test_name target)
     cmake_parse_arguments(PARSE_ARGV 2 arg "MATH" "PLATFORM;SOURCE" "LIBRARIES;ARGS;ENVIRONMENT;LABELS")
     if(NOT arg_PLATFORM)
         set(arg_PLATFORM shared)
+    endif()
+    gcta_unit_test_applies(unit_test_applies "${test_name}" "${arg_PLATFORM}")
+    if(NOT unit_test_applies)
+        return()
     endif()
     if(NOT arg_SOURCE)
         set(arg_SOURCE "${target}.cpp")
