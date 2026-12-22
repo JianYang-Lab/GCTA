@@ -194,7 +194,7 @@ if(GCTA_COMBINATION STREQUAL "linux+mkl")
     if(DEFINED CMAKE_REQUIRED_INCLUDES)
         set(gcta_saved_required_includes "${CMAKE_REQUIRED_INCLUDES}")
     endif()
-    set(CMAKE_REQUIRED_INCLUDES "${CMAKE_SOURCE_DIR}/include")
+    set(CMAKE_REQUIRED_INCLUDES "${PROJECT_SOURCE_DIR}/include")
     check_cxx_source_compiles([[
         #include "infra/architecture.h"
         #if GCTA_CPU_x86
@@ -252,11 +252,11 @@ endif()
 
 # The shared headers reach the private header of the selected backend through
 # a generated forwarding header, never through include-directory ordering.
-if(NOT EXISTS "${CMAKE_SOURCE_DIR}/include/infra/backends/${GCTA_MATH_BACKEND}/blas.h")
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/include/infra/backends/${GCTA_MATH_BACKEND}/blas.h")
     message(FATAL_ERROR "${GCTA_COMBINATION}: missing backend header include/infra/backends/${GCTA_MATH_BACKEND}/blas.h")
 endif()
-set(GCTA_GENERATED_INCLUDE_DIR "${CMAKE_BINARY_DIR}/generated/include")
-configure_file("${CMAKE_SOURCE_DIR}/include/infra/backend_selection.h.in"
+set(GCTA_GENERATED_INCLUDE_DIR "${PROJECT_BINARY_DIR}/generated/include")
+configure_file("${PROJECT_SOURCE_DIR}/include/infra/backend_selection.h.in"
     "${GCTA_GENERATED_INCLUDE_DIR}/infra/backend_selection.h" @ONLY)
 
 # Resolves implementation files selected by a platform axis, given relative to

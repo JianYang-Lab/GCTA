@@ -40,7 +40,7 @@ if(GCTA_ENABLE_CUDA)
         backends/cuda/LdWindowCuda.cpp
         backends/cuda/PartitionedGrmCuda.cpp
         backends/cuda/SyrkCuda.cpp)
-    target_include_directories(gcta_linalg_cuda PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cuda")
+    target_include_directories(gcta_linalg_cuda PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/backends/cuda")
     target_link_libraries(gcta_linalg_cuda PRIVATE
         CUDA::cudart CUDA::cublas CUDA::cusolver
         OpenMP::OpenMP_CXX)
@@ -89,7 +89,7 @@ endif()
 target_link_libraries(gcta_linalg PRIVATE gcta_linalg_cpu gcta_linalg_cuda gcta_linalg_metal)
 target_link_libraries(gcta_linalg_cpu PRIVATE gcta_infra OpenMP::OpenMP_CXX)
 # The folded header is private to the CPU backend.
-target_include_directories(gcta_linalg_cpu PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cpu")
+target_include_directories(gcta_linalg_cpu PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/backends/cpu")
 
 add_library(gcta::linalg ALIAS gcta_linalg)
 add_library(gcta::backend_cpu ALIAS gcta_linalg_cpu)
