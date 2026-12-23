@@ -41,6 +41,11 @@ interface declared elsewhere, and `main.cpp` has none. The per-directory
 commands, `data` data and format handling, `analysis/<family>` methods, `infra`
 platform/numeric code, and `linalg` operators/backends.
 
+`linalg/` is the standalone CMake project of `gcta::linalg`: it builds the
+operator library with one math backend and none of the other modules, and
+installs it as a package for other projects ([The `gcta_linalg`
+package](../build.md#the-gcta_linalg-package)).
+
 Workflow orchestration lives in `gcta_workflows` even under `analysis/<family>`:
 the univariate, bivariate and SNP-BLUP REML workflows are there, while
 `WithinFamilyREML` remains in `gcta_analysis_reml`. PC adjustment uses the shared
@@ -154,7 +159,9 @@ Canonical interfaces and selected files:
 [include/infra/symmetric_eigen.h](../../include/infra/symmetric_eigen.h),
 [src/infra/CMakeLists.txt](../../src/infra/CMakeLists.txt) and
 [src/linalg/CMakeLists.txt](../../src/linalg/CMakeLists.txt); OpenBLAS lives in
-`src/infra/backends/openblas/`. The folded operator uses `HostFoldedBlas.cpp` on
+`src/infra/backends/openblas/`, and the Eigen fallback that `linalg/` selects
+with `GCTA_LINALG_MATH_BACKEND=eigen` in `src/infra/backends/eigen/` and
+`include/infra/backends/eigen/`. The folded operator uses `HostFoldedBlas.cpp` on
 `macos+accelerate` and `HostFoldedEigen.cpp` on MKL pairs; K23 in
 [Known issues](known_issues.md#k23) records why.
 
