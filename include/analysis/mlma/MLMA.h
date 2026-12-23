@@ -102,6 +102,14 @@ Result<Scalar> run(const Input<Scalar>& input);
 template <typename Scalar>
 Result<Scalar> run_with_covariates(const CovariateInput<Scalar>& input);
 
+// Batched association scan through the backend of the execution context: one
+// GEMM per sub-batch. run and run_with_covariates select it for a non-CPU
+// backend; with a CPU context it executes the same arithmetic on the CPU.
+template <typename Scalar>
+Result<Scalar> run_batched(const Input<Scalar>& input);
+template <typename Scalar>
+Result<Scalar> run_with_covariates_batched(const CovariateInput<Scalar>& input);
+
 extern template std::vector<float> association_phenotype<float>(const Vector<float>&,
                                                                 const Matrix<float>&, const Vector<float>&, bool);
 extern template std::vector<float> association_phenotype<double>(const Vector<double>&,
@@ -124,4 +132,8 @@ extern template Result<float> run<float>(const Input<float>&);
 extern template Result<double> run<double>(const Input<double>&);
 extern template Result<float> run_with_covariates<float>(const CovariateInput<float>&);
 extern template Result<double> run_with_covariates<double>(const CovariateInput<double>&);
+extern template Result<float> run_batched<float>(const Input<float>&);
+extern template Result<double> run_batched<double>(const Input<double>&);
+extern template Result<float> run_with_covariates_batched<float>(const CovariateInput<float>&);
+extern template Result<double> run_with_covariates_batched<double>(const CovariateInput<double>&);
 } // namespace mlma

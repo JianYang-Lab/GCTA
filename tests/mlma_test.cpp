@@ -546,14 +546,14 @@ bool test_large_blocks(double tolerance) {
                  "MLMA covariate second-block estimate differs");
 }
 
-// The device scan dispatches to the batched helper on any GPU backend; the
-// host's Metal device is the only one a macOS build can reach, so a host
-// without it skips this comparison instead of failing. The CPU run on the same
-// data stays the reference: only the projection is batched, the per-marker
-// statistics keep the CPU arithmetic.
+// The batched scan runs through the backend of its execution context, so the
+// CPU backend executes it on every host and a host with a Metal device adds
+// the dispatch from run and run_with_covariates. The per-marker CPU run on the
+// same data stays the reference: only the projection is batched, the
+// per-marker statistics keep the CPU arithmetic.
 template <typename Scalar>
-bool compare_device_association(const mlma::Result<Scalar>& actual, const mlma::Result<Scalar>& reference,
-                                double tolerance, const char* label) {
+bool compare_batched_association(const mlma::Result<Scalar>& actual, const mlma::Result<Scalar>& reference,
+                                 double tolerance, const char* label) {
     for (Eigen::Index marker = 0; marker < reference.beta_.size(); marker++) {
         if (!check(close(actual.beta_[marker], reference.beta_[marker], tolerance), label) ||
             !check(close(actual.se_[marker], reference.se_[marker], tolerance), label) ||
@@ -562,23 +562,40 @@ bool compare_device_association(const mlma::Result<Scalar>& actual, const mlma::
     return true;
 }
 
-bool metal_available() {
-    gcta_linalg::ExecutionContext context;
-    context.backend = gcta_linalg::BackendKind::Metal;
-    try {
-        gcta_linalg::require_backend(context);
-    } catch (const std::runtime_error&) {
-        return false;
-    }
-    return true;
+// The CPU backend keeps the pinned per-marker path in run and
+// run_with_covariates, so a CPU context reaches the batched scan through its
+// own entry points; a device context goes through the dispatch.
+template <typename Scalar>
+mlma::Result<Scalar> batched_scan(const mlma::Input<Scalar>& input) {
+    if (input.execution_context_.backend == gcta_linalg::BackendKind::Cpu) return mlma::run_batched(input);
+    return mlma::run(input);
 }
 
 template <typename Scalar>
-bool test_device_batched(double tolerance) {
-    if (!metal_available()) return true;
+mlma::Result<Scalar> batched_scan(const mlma::CovariateInput<Scalar>& input) {
+    if (input.execution_context_.backend == gcta_linalg::BackendKind::Cpu) {
+        return mlma::run_with_covariates_batched(input);
+    }
+    return mlma::run_with_covariates(input);
+}
+
+// The Metal device is the only one a macOS build can reach, so a host without
+// it compares the CPU batched scan alone instead of failing.
+std::vector<gcta_linalg::ExecutionContext> batched_contexts() {
+    std::vector<gcta_linalg::ExecutionContext> contexts(1);
     gcta_linalg::ExecutionContext device;
     device.backend = gcta_linalg::BackendKind::Metal;
+    try {
+        gcta_linalg::require_backend(device);
+    } catch (const std::runtime_error&) {
+        return contexts;
+    }
+    contexts.push_back(device);
+    return contexts;
+}
 
+template <typename Scalar>
+bool test_batched(double tolerance) {
     const int num_indi = 6;
     const int num_marker = 7;
     Eigen::MatrixXf block(num_indi, num_marker);
@@ -610,22 +627,6 @@ bool test_device_batched(double tolerance) {
                 static_cast<Scalar>((row == column ? 4.0 : 0.0) + 0.01 * (row + 1) * (num_indi - column));
         }
     }
-
-    mlma::Matrix<Scalar> reference_variance = inverse_variance;
-    const mlma::Input<Scalar> reference_input{
-        phenotype_values.data(), reference_variance, num_indi, num_marker, reader};
-    const mlma::Result<Scalar> reference = mlma::run(reference_input);
-
-    mlma::Matrix<Scalar> device_variance = inverse_variance;
-    const mlma::Input<Scalar> device_input{
-        phenotype_values.data(), device_variance, num_indi, num_marker, reader, device};
-    const mlma::Result<Scalar> device_result = mlma::run(device_input);
-    if (!check(reference.pval_[num_marker - 1] == 2.0, "MLMA device sentinel reference differs") ||
-        !check(device_variance.rows() == 0 && device_variance.cols() == 0,
-               "MLMA device run did not clear Vi") ||
-        !compare_device_association(device_result, reference, tolerance, "MLMA device estimate differs"))
-        return false;
-
     // The unadjusted projection is compared on the asymmetric matrix above;
     // the covariate path fills the information matrix from XtViX and XtVig, so
     // it needs the symmetric Vi of a real variance-covariance inverse.
@@ -637,7 +638,6 @@ bool test_device_batched(double tolerance) {
                 0.005 * ((row + 1) * (num_indi - column) + (column + 1) * (num_indi - row)));
         }
     }
-
     const int covariate_count = 3;
     mlma::Matrix<Scalar> fixed_effects(num_indi, covariate_count);
     for (int sample = 0; sample < num_indi; sample++) {
@@ -647,24 +647,18 @@ bool test_device_batched(double tolerance) {
         fixed_effects(sample, 1) = static_cast<Scalar>(sample % 2 == 0 ? 1.0 : -0.5);
         fixed_effects(sample, 2) = static_cast<Scalar>((sample * 2 + 1) % 3 - 1);
     }
+
+    mlma::Matrix<Scalar> reference_variance = inverse_variance;
+    const mlma::Input<Scalar> reference_input{
+        phenotype_values.data(), reference_variance, num_indi, num_marker, reader};
+    const mlma::Result<Scalar> reference = mlma::run(reference_input);
+
     mlma::Matrix<Scalar> reference_fixed = fixed_effects;
     mlma::Matrix<Scalar> reference_covariance = symmetric_variance;
     const mlma::CovariateInput<Scalar> reference_covariate_input{
         phenotype_values.data(), reference_covariance, reference_fixed, covariate_count, num_indi, num_marker,
         reader, invert};
     const mlma::Result<Scalar> reference_adjusted = mlma::run_with_covariates(reference_covariate_input);
-
-    mlma::Matrix<Scalar> device_fixed = fixed_effects;
-    mlma::Matrix<Scalar> device_covariance = symmetric_variance;
-    const mlma::CovariateInput<Scalar> device_covariate_input{
-        phenotype_values.data(), device_covariance, device_fixed, covariate_count, num_indi, num_marker,
-        reader, invert, device};
-    const mlma::Result<Scalar> device_adjusted = mlma::run_with_covariates(device_covariate_input);
-    if (!check(device_covariance.rows() == 0 && device_covariance.cols() == 0,
-               "MLMA device covariate run did not clear Vi") ||
-        !compare_device_association(device_adjusted, reference_adjusted, tolerance,
-                                    "MLMA device covariate estimate differs"))
-        return false;
 
     // The screened spelling of the adjusted path (no covariates) keeps the
     // same statistics as the CPU path.
@@ -674,27 +668,50 @@ bool test_device_batched(double tolerance) {
         phenotype_values.data(), reference_empty_covariance, reference_empty_fixed, 0, num_indi, num_marker,
         reader, invert};
     const mlma::Result<Scalar> reference_empty = mlma::run_with_covariates(reference_empty_input);
+    if (!check(reference.pval_[num_marker - 1] == 2.0, "MLMA batched sentinel reference differs") ||
+        !check(reference_empty.pval_[num_marker - 1] == 2.0,
+               "MLMA batched empty-covariate sentinel reference differs"))
+        return false;
 
-    mlma::Matrix<Scalar> device_empty_fixed(num_indi, 0);
-    mlma::Matrix<Scalar> device_empty_covariance = symmetric_variance;
-    const mlma::CovariateInput<Scalar> device_empty_input{
-        phenotype_values.data(), device_empty_covariance, device_empty_fixed, 0, num_indi, num_marker,
-        reader, invert, device};
-    const mlma::Result<Scalar> device_empty = mlma::run_with_covariates(device_empty_input);
-    return check(reference_empty.pval_[num_marker - 1] == 2.0,
-                 "MLMA device empty-covariate sentinel reference differs") &&
-           compare_device_association(device_empty, reference_empty, tolerance,
-                                      "MLMA device empty-covariate estimate differs");
+    for (const gcta_linalg::ExecutionContext& context : batched_contexts()) {
+        mlma::Matrix<Scalar> batched_variance = inverse_variance;
+        const mlma::Input<Scalar> batched_input{
+            phenotype_values.data(), batched_variance, num_indi, num_marker, reader, context};
+        const mlma::Result<Scalar> batched = batched_scan(batched_input);
+        if (!check(batched_variance.rows() == 0 && batched_variance.cols() == 0,
+                   "MLMA batched run did not clear Vi") ||
+            !compare_batched_association(batched, reference, tolerance, "MLMA batched estimate differs"))
+            return false;
+
+        mlma::Matrix<Scalar> batched_fixed = fixed_effects;
+        mlma::Matrix<Scalar> batched_covariance = symmetric_variance;
+        const mlma::CovariateInput<Scalar> batched_covariate_input{
+            phenotype_values.data(), batched_covariance, batched_fixed, covariate_count, num_indi, num_marker,
+            reader, invert, context};
+        const mlma::Result<Scalar> batched_adjusted = batched_scan(batched_covariate_input);
+        if (!check(batched_covariance.rows() == 0 && batched_covariance.cols() == 0,
+                   "MLMA batched covariate run did not clear Vi") ||
+            !compare_batched_association(batched_adjusted, reference_adjusted, tolerance,
+                                         "MLMA batched covariate estimate differs"))
+            return false;
+
+        mlma::Matrix<Scalar> batched_empty_fixed(num_indi, 0);
+        mlma::Matrix<Scalar> batched_empty_covariance = symmetric_variance;
+        const mlma::CovariateInput<Scalar> batched_empty_input{
+            phenotype_values.data(), batched_empty_covariance, batched_empty_fixed, 0, num_indi, num_marker,
+            reader, invert, context};
+        const mlma::Result<Scalar> batched_empty = batched_scan(batched_empty_input);
+        if (!compare_batched_association(batched_empty, reference_empty, tolerance,
+                                         "MLMA batched empty-covariate estimate differs"))
+            return false;
+    }
+    return true;
 }
 
 // A block past 10000 markers splits the read in two, and each block runs in
 // sub-batches of at most 1024 markers: this pins both batch loops.
 template <typename Scalar>
-bool test_device_batched_blocks(double tolerance) {
-    if (!metal_available()) return true;
-    gcta_linalg::ExecutionContext device;
-    device.backend = gcta_linalg::BackendKind::Metal;
-
+bool test_batched_blocks(double tolerance) {
     const int num_indi = 2;
     const int num_marker = 10001;
     const auto large_block = [](int start, int count) {
@@ -710,26 +727,14 @@ bool test_device_batched_blocks(double tolerance) {
         reference_calls.emplace_back(start, count);
         return large_block(start, count);
     };
-    std::vector<std::pair<int, int>> device_calls;
-    const mlma::BlockReader device_reader = [&device_calls, &large_block](int start, int count) {
-        device_calls.emplace_back(start, count);
-        return large_block(start, count);
-    };
     const float phenotype[] = {0.0f, 1.0f};
 
     mlma::Matrix<Scalar> reference_variance = mlma::Matrix<Scalar>::Identity(num_indi, num_indi);
     const mlma::Input<Scalar> reference_input{
         phenotype, reference_variance, num_indi, num_marker, reference_reader};
     const mlma::Result<Scalar> reference = mlma::run(reference_input);
-
-    mlma::Matrix<Scalar> device_variance = mlma::Matrix<Scalar>::Identity(num_indi, num_indi);
-    const mlma::Input<Scalar> device_input{
-        phenotype, device_variance, num_indi, num_marker, device_reader, device};
-    const mlma::Result<Scalar> device_result = mlma::run(device_input);
     if (!check(reference_calls == std::vector<std::pair<int, int>>{{0, 10000}, {10000, 1}},
-               "MLMA device large block calls differ") ||
-        !check(device_calls == reference_calls, "MLMA device split block calls differ") ||
-        !compare_device_association(device_result, reference, tolerance, "MLMA device batch estimate differs"))
+               "MLMA batched large block reference calls differ"))
         return false;
 
     mlma::Matrix<Scalar> reference_fixed(num_indi, 1);
@@ -740,19 +745,42 @@ bool test_device_batched_blocks(double tolerance) {
         phenotype, reference_covariance, reference_fixed, 1, num_indi, num_marker, reference_reader, invert};
     const mlma::Result<Scalar> reference_adjusted = mlma::run_with_covariates(reference_covariate_input);
 
-    reference_calls.clear();
-    device_calls.clear();
-    mlma::Matrix<Scalar> device_fixed(num_indi, 1);
-    device_fixed(0, 0) = 1.0;
-    device_fixed(1, 0) = 0.0;
-    mlma::Matrix<Scalar> device_covariance = mlma::Matrix<Scalar>::Identity(num_indi, num_indi);
-    const mlma::CovariateInput<Scalar> device_covariate_input{
-        phenotype, device_covariance, device_fixed, 1, num_indi, num_marker, device_reader, invert, device};
-    const mlma::Result<Scalar> device_adjusted = mlma::run_with_covariates(device_covariate_input);
-    return check(device_calls == std::vector<std::pair<int, int>>{{0, 10000}, {10000, 1}},
-                 "MLMA device covariate large block calls differ") &&
-           compare_device_association(device_adjusted, reference_adjusted, tolerance,
-                                      "MLMA device covariate batch estimate differs");
+    for (const gcta_linalg::ExecutionContext& context : batched_contexts()) {
+        std::vector<std::pair<int, int>> batched_calls;
+        const mlma::BlockReader batched_reader = [&batched_calls, &large_block](int start, int count) {
+            batched_calls.emplace_back(start, count);
+            return large_block(start, count);
+        };
+        mlma::Matrix<Scalar> batched_variance = mlma::Matrix<Scalar>::Identity(num_indi, num_indi);
+        const mlma::Input<Scalar> batched_input{
+            phenotype, batched_variance, num_indi, num_marker, batched_reader, context};
+        const mlma::Result<Scalar> batched = batched_scan(batched_input);
+        if (!check(batched_calls == std::vector<std::pair<int, int>>{{0, 10000}, {10000, 1}},
+                   "MLMA batched split block calls differ") ||
+            !compare_batched_association(batched, reference, tolerance, "MLMA batched batch estimate differs"))
+            return false;
+
+        std::vector<std::pair<int, int>> batched_covariate_calls;
+        const mlma::BlockReader batched_covariate_reader = [&batched_covariate_calls, &large_block](int start,
+                                                                                                    int count) {
+            batched_covariate_calls.emplace_back(start, count);
+            return large_block(start, count);
+        };
+        mlma::Matrix<Scalar> batched_fixed(num_indi, 1);
+        batched_fixed(0, 0) = 1.0;
+        batched_fixed(1, 0) = 0.0;
+        mlma::Matrix<Scalar> batched_covariance = mlma::Matrix<Scalar>::Identity(num_indi, num_indi);
+        const mlma::CovariateInput<Scalar> batched_covariate_input{
+            phenotype, batched_covariance, batched_fixed, 1, num_indi, num_marker, batched_covariate_reader, invert,
+            context};
+        const mlma::Result<Scalar> batched_adjusted = batched_scan(batched_covariate_input);
+        if (!check(batched_covariate_calls == std::vector<std::pair<int, int>>{{0, 10000}, {10000, 1}},
+                   "MLMA batched covariate large block calls differ") ||
+            !compare_batched_association(batched_adjusted, reference_adjusted, tolerance,
+                                         "MLMA batched covariate batch estimate differs"))
+            return false;
+    }
+    return true;
 }
 
 } // namespace
@@ -767,8 +795,8 @@ int main() {
                    test_small<float>(2e-5) && test_small<double>(2e-5) &&
                    test_batch_blocks<float>(2e-5) && test_batch_blocks<double>(2e-5) &&
                    test_large_blocks<float>(2e-5) && test_large_blocks<double>(2e-5) &&
-                   test_device_batched<float>(1e-4) && test_device_batched<double>(1e-4) &&
-                   test_device_batched_blocks<float>(1e-4) && test_device_batched_blocks<double>(1e-4)
+                   test_batched<float>(1e-4) && test_batched<double>(1e-4) &&
+                   test_batched_blocks<float>(1e-4) && test_batched_blocks<double>(1e-4)
                ? 0
                : 1;
 }

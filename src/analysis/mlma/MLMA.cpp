@@ -191,7 +191,7 @@ void mlma::subtract_grm(Matrix<Scalar>& base, const Eigen::MatrixXf& base_n,
 
 namespace {
 
-// The device scan needs the inverse-variance matrix in column-major storage,
+// The batched scan needs the inverse-variance matrix in column-major storage,
 // which is the same layout the floating-point views expect. Taking it clears
 // the Eigen source exactly like the legacy path, so both routes free it at the
 // same point of the run.
@@ -216,11 +216,15 @@ int device_batch_cap(unsigned long num_indi) {
                                                 (std::max<std::size_t>(1, num_indi) * sizeof(float)))));
 }
 
-// Batched association scan on a GPU backend: one GEMM per sub-batch replaces
-// the per-marker gemv of the pinned CPU path. Only the projection is batched;
-// the per-marker statistics below keep the CPU path's arithmetic order.
+} // namespace
+
+// Batched association scan: one GEMM per sub-batch through the backend of the
+// execution context replaces the per-marker gemv of the pinned CPU path. run
+// and run_with_covariates select it for a non-CPU backend; only the projection
+// is batched, the per-marker statistics below keep the CPU path's arithmetic
+// order.
 template <typename Scalar>
-mlma::Result<Scalar> run_batched_device(const mlma::Input<Scalar>& input) {
+mlma::Result<Scalar> mlma::run_batched(const mlma::Input<Scalar>& input) {
     const int max_block_size = 10000;
     const unsigned long num_indi = input.sample_count_;
     const unsigned long num_marker = input.marker_count_;
@@ -270,7 +274,7 @@ mlma::Result<Scalar> run_batched_device(const mlma::Input<Scalar>& input) {
 // sub-batch only adds the SNP columns before inverting the small information
 // matrix per marker.
 template <typename Scalar>
-mlma::Result<Scalar> run_with_covariates_batched_device(const mlma::CovariateInput<Scalar>& input) {
+mlma::Result<Scalar> mlma::run_with_covariates_batched(const mlma::CovariateInput<Scalar>& input) {
     const int max_block_size = 10000;
     const unsigned long num_indi = input.sample_count_;
     const unsigned long num_marker = input.marker_count_;
@@ -352,11 +356,9 @@ mlma::Result<Scalar> run_with_covariates_batched_device(const mlma::CovariateInp
     return result;
 }
 
-} // namespace
-
 template <typename Scalar>
 mlma::Result<Scalar> mlma::run(const Input<Scalar>& input) {
-    if (input.execution_context_.backend != gcta_linalg::BackendKind::Cpu) return run_batched_device(input);
+    if (input.execution_context_.backend != gcta_linalg::BackendKind::Cpu) return run_batched(input);
     const int max_block_size = 10000;
     const unsigned long num_indi = input.sample_count_;
     const unsigned long num_marker = input.marker_count_;
@@ -412,7 +414,7 @@ mlma::Result<Scalar> mlma::run(const Input<Scalar>& input) {
 template <typename Scalar>
 mlma::Result<Scalar> mlma::run_with_covariates(const CovariateInput<Scalar>& input) {
     if (input.execution_context_.backend != gcta_linalg::BackendKind::Cpu) {
-        return run_with_covariates_batched_device(input);
+        return run_with_covariates_batched(input);
     }
     const int max_block_size = 10000;
     const unsigned long num_indi = input.sample_count_;
@@ -570,3 +572,7 @@ template mlma::Result<float> mlma::run<float>(const Input<float>&);
 template mlma::Result<double> mlma::run<double>(const Input<double>&);
 template mlma::Result<float> mlma::run_with_covariates<float>(const CovariateInput<float>&);
 template mlma::Result<double> mlma::run_with_covariates<double>(const CovariateInput<double>&);
+template mlma::Result<float> mlma::run_batched<float>(const Input<float>&);
+template mlma::Result<double> mlma::run_batched<double>(const Input<double>&);
+template mlma::Result<float> mlma::run_with_covariates_batched<float>(const CovariateInput<float>&);
+template mlma::Result<double> mlma::run_with_covariates_batched<double>(const CovariateInput<double>&);
