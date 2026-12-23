@@ -239,9 +239,10 @@ endif()
 
 # The installable gcta::linalg package comes from the standalone linalg/
 # project, so its smoke test configures that project on its own, installs the
-# mkl and eigen variants and consumes both installed packages. Eigen is this
-# build's CPM tree, so the test needs no network.
-if(LINUX)
+# variants of the platform (mkl and eigen on Linux, eigen on macOS) and
+# consumes every installed package. Eigen is this build's CPM tree, so the
+# test needs no network.
+if(LINUX OR APPLE)
     set(gcta_linalg_smoke_arguments
         -DGCTA_LINALG_SOURCE_DIR=${CMAKE_SOURCE_DIR}/linalg
         -DGCTA_LINALG_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/output/install.linalg_package
@@ -250,13 +251,22 @@ if(LINUX)
     if(MKL_DIR)
         list(APPEND gcta_linalg_smoke_arguments -DMKL_DIR=${MKL_DIR})
     endif()
+    if(GCTA_LIBOMP_ROOT)
+        list(APPEND gcta_linalg_smoke_arguments -DGCTA_LIBOMP_ROOT=${GCTA_LIBOMP_ROOT})
+    endif()
     add_test(
         NAME install.linalg_package
         COMMAND ${CMAKE_COMMAND} ${gcta_linalg_smoke_arguments}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/linalg_package_smoke.cmake
     )
-    set_tests_properties(install.linalg_package PROPERTIES LABELS "integration;platform-linux" TIMEOUT 600)
+    if(APPLE)
+        set(gcta_linalg_smoke_labels "platform-unix")
+    else()
+        set(gcta_linalg_smoke_labels "platform-linux")
+    endif()
+    set_tests_properties(install.linalg_package PROPERTIES LABELS "integration;${gcta_linalg_smoke_labels}" TIMEOUT 600)
     unset(gcta_linalg_smoke_arguments)
+    unset(gcta_linalg_smoke_labels)
 endif()
 
 get_property(GCTA_LEDGER_DEPENDENCIES GLOBAL PROPERTY GCTA_LEDGER_TESTS)

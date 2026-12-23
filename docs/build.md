@@ -86,12 +86,12 @@ On Linux the install RPATH contains `$ORIGIN/../lib` and the configured external
 The `gcta::linalg` operator library is not part of that installation. It ships as its own relocatable CMake package, built from the standalone [linalg/](../linalg/) project, which needs none of the GCTA third-party stack:
 
 ```sh
-scripts/package_linalg.sh                # build/gcta_linalg-linux-<arch>.tar.gz
+scripts/package_linalg.sh                # build/gcta_linalg-<os>-<arch>.tar.gz
 ```
 
-The tarball has one install tree per math backend, `mkl/` and `eigen/`, each with `include/` and `lib/cmake/gcta_linalg/`. The script builds both variants into `build/Linalg/` and has [tests/linalg_package_consumer](../tests/linalg_package_consumer) consume both trees, staged and again after extraction, before it publishes the archive. `MKL_DIR` names the directory of `MKLConfig.cmake`, `Eigen3_DIR` the directory of `Eigen3Config.cmake` (the default fetches Eigen 3.4.0 through CPM), `GCTA_LINALG_ARCH` sets the `-march` flag compiled into the archives and `JOBS` the build parallelism.
+The tarball has one install tree per math backend, each with `include/` and `lib/cmake/gcta_linalg/`: `mkl/` and `eigen/` on Linux, `eigen/` on macOS. The script builds the variants into `build/Linalg/` and has [tests/linalg_package_consumer](../tests/linalg_package_consumer) consume every tree, staged and again after extraction, before it publishes the archive. `MKL_DIR` names the directory of `MKLConfig.cmake`, `Eigen3_DIR` the directory of `Eigen3Config.cmake` (the default fetches Eigen 3.4.0 through CPM), `GCTA_LIBOMP_ROOT` the libomp prefix on macOS (default: the Homebrew prefixes), `GCTA_LINALG_ARCH` sets the `-march` flag compiled into the archives and `JOBS` the build parallelism.
 
-A project consumes a tree with `find_package(gcta_linalg)` after pointing `gcta_linalg_DIR` at its `lib/cmake/gcta_linalg` directory, or `CMAKE_PREFIX_PATH` at the tree, and links `gcta::linalg`. The imported targets need CMake 3.18 or newer, the target `Eigen3::Eigen` at version 3.4.0 and, for the `mkl` tree, `MKL::MKL` with the LP64 interface; they find what is missing themselves when it is not provided. They carry the Eigen definitions, the `-march` flag and the math library, so a consumer adds none of them itself and must not override the architecture flag: Eigen types cross the library boundary. The package is validated on Linux only; `linalg/CMakeLists.txt` stops at configure time for the CUDA backend, macOS and Windows.
+A project consumes a tree with `find_package(gcta_linalg)` after pointing `gcta_linalg_DIR` at its `lib/cmake/gcta_linalg` directory, or `CMAKE_PREFIX_PATH` at the tree, and links `gcta::linalg`. The imported targets need CMake 3.18 or newer, the target `Eigen3::Eigen` at version 3.4.0 and, for the `mkl` tree, `MKL::MKL` with the LP64 interface; they find what is missing themselves when it is not provided. They carry the Eigen definitions, the `-march` flag and the math library, so a consumer adds none of them itself and must not override the architecture flag: Eigen types cross the library boundary. The CI of Linux and macOS builds and consumes the package; `linalg/CMakeLists.txt` stops at configure time for the CUDA backend and Windows, and on macOS for the Accelerate backend, which reports through GCTA's Logger.
 
 ## Portable packages and automated releases
 
@@ -99,7 +99,7 @@ A project consumes a tree with `find_package(gcta_linalg)` after pointing `gcta_
 
 `scripts/mac/build.sh` creates `build/gcta-macos-<arch>.tar.gz` with the same flat portable layout, using `@executable_path` for bundled dylibs. Both packaging paths run smoke checks; the Linux release workflow additionally tests the tarball and AppImage in an Ubuntu 22.04 container without the build dependencies and compares their MKL and OpenBLAS results.
 
-The Linux release workflow also runs `scripts/package_linalg.sh` and publishes `gcta_linalg-linux-<arch>.tar.gz`, the CMake package of the `gcta::linalg` library ([The `gcta_linalg` package](#the-gcta_linalg-package)), with the other assets.
+The Linux and macOS release workflows also run `scripts/package_linalg.sh` and publish `gcta_linalg-<os>-<arch>.tar.gz`, the CMake package of the `gcta::linalg` library ([The `gcta_linalg` package](#the-gcta_linalg-package)), with the other assets.
 
 The nightly workflow builds `main` and `dev` every day and updates the rolling `nightly-main` and `nightly-dev` prereleases. Every other pushed tag, regardless of its source branch, builds the same three packages and creates or updates a permanent release for that tag. Each release includes SHA-256 checksums; only the publish job receives `contents: write`.
 

@@ -210,12 +210,16 @@ jobs:
         run: ctest --test-dir build/Release --output-on-failure -j 4
       - name: Package and test portable tarball
         run: scripts/mac/build.sh
+      - name: Package gcta_linalg
+        run: JOBS="$(sysctl -n hw.ncpu)" scripts/package_linalg.sh
       - id: upload
         name: Upload macOS package
         uses: actions/upload-artifact@v4
         with:
           name: macos-${{ needs.prepare.outputs.artifact_suffix }}
-          path: build/gcta-macos-arm64.tar.gz
+          path: |
+            build/gcta-macos-arm64.tar.gz
+            build/gcta_linalg-macos-*.tar.gz
           if-no-files-found: error
 
   publish:
@@ -249,6 +253,7 @@ jobs:
           cp dist/linux/gcta-linux-*.AppImage dist/release/
           cp dist/linux/gcta_linalg-*.tar.gz dist/release/
           cp dist/macos/gcta-macos-arm64.tar.gz dist/release/
+          cp dist/macos/gcta_linalg-macos-*.tar.gz dist/release/
           chmod +x dist/release/*.AppImage
           (cd dist/release && sha256sum gcta-*.tar.gz gcta-*.AppImage gcta_linalg-*.tar.gz > SHA256SUMS)
       - name: Create or update GitHub Release

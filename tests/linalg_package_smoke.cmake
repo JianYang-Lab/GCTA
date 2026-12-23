@@ -7,12 +7,13 @@
 #   GCTA_LINALG_SOURCE_DIR   the linalg/ directory of the GCTA source tree
 #   GCTA_LINALG_WORK_DIR     scratch directory; its contents are replaced
 # Optional:
-#   GCTA_LINALG_VARIANTS     math backends to cover (default mkl and eigen)
+#   GCTA_LINALG_VARIANTS     math backends to cover (default mkl and eigen on
+#                            Linux, eigen on macOS)
 #   GCTA_LINALG_PREFIX_MKL, GCTA_LINALG_PREFIX_EIGEN
 #                            installed packages to validate as they are
 #   GCTA_LINALG_ARCH         -march policy for the builds (default auto)
 #   GCTA_LINALG_JOBS         parallel build jobs (default 4)
-#   CMAKE_GENERATOR, MKL_DIR, Eigen3_DIR, CPM_SOURCE_CACHE
+#   CMAKE_GENERATOR, MKL_DIR, Eigen3_DIR, CPM_SOURCE_CACHE, GCTA_LIBOMP_ROOT
 #                            forwarded to every configure step
 
 cmake_minimum_required(VERSION 3.16)
@@ -28,7 +29,12 @@ if(NOT DEFINED CMAKE_GENERATOR)
     set(CMAKE_GENERATOR "Unix Makefiles")
 endif()
 if(NOT DEFINED GCTA_LINALG_VARIANTS)
-    set(GCTA_LINALG_VARIANTS mkl eigen)
+    if(APPLE)
+        # The standalone project builds the Eigen fallback on macOS.
+        set(GCTA_LINALG_VARIANTS eigen)
+    else()
+        set(GCTA_LINALG_VARIANTS mkl eigen)
+    endif()
 endif()
 if(NOT DEFINED GCTA_LINALG_ARCH)
     set(GCTA_LINALG_ARCH auto)
@@ -57,7 +63,7 @@ endfunction()
 
 # The settings every configure step of this test shares.
 set(_gcta_linalg_configure_arguments)
-foreach(_gcta_linalg_option MKL_DIR Eigen3_DIR CPM_SOURCE_CACHE)
+foreach(_gcta_linalg_option MKL_DIR Eigen3_DIR CPM_SOURCE_CACHE GCTA_LIBOMP_ROOT)
     if(DEFINED ${_gcta_linalg_option})
         list(APPEND _gcta_linalg_configure_arguments "-D${_gcta_linalg_option}=${${_gcta_linalg_option}}")
     endif()

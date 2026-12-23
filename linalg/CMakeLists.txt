@@ -9,15 +9,17 @@ cmake_minimum_required(VERSION 3.16)
 # already provides Eigen3::Eigen it defines the targets and installs nothing.
 #
 # GCTA_LINALG_MATH_BACKEND selects the math library behind gcta::math_abi:
-#   auto               the platform backend of cmake/GCTAPlatform.cmake
+#   auto               the platform backend of cmake/GCTAPlatform.cmake on
+#                      Linux, the Eigen fallback on macOS
 #   mkl | accelerate   that platform backend
 #   eigen              the portable fallback without a math library
 # GCTA_LINALG_ARCH is the -march flag compiled into the library and exported
 # to its consumers: auto (default), none, or a value such as x86-64-v3.
 #
-# The package is validated on Linux with MKL and with the Eigen fallback.
-# The real CUDA backend and the other operating systems stop at configure
-# time until they have a package-level test.
+# The package is validated on Linux with MKL and with the Eigen fallback and
+# on macOS with the Eigen fallback. The real CUDA and Metal backends, the
+# Accelerate backend and Windows stop at configure time until they have a
+# package-level test.
 
 get_filename_component(GCTA_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 file(STRINGS "${GCTA_ROOT}/include/infra/version.h" _gcta_version_line
@@ -25,6 +27,10 @@ file(STRINGS "${GCTA_ROOT}/include/infra/version.h" _gcta_version_line
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" _gcta_version "${_gcta_version_line}")
 if(NOT _gcta_version)
     message(FATAL_ERROR "cannot read the GCTA version from ${GCTA_ROOT}/include/infra/version.h")
+endif()
+# The same default as the root project, which the platform backends rely on.
+if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 15.0)
 endif()
 project(gcta_linalg VERSION ${_gcta_version} LANGUAGES CXX)
 unset(_gcta_version_line)
@@ -35,14 +41,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # The static archives also link into shared libraries and plugins.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-if(UNIX AND NOT APPLE)
-    set(LINUX TRUE)
-endif()
-
-if(GCTA_ENABLE_CUDA OR APPLE OR WIN32)
+if(GCTA_ENABLE_CUDA OR WIN32)
     message(FATAL_ERROR
-        "The standalone gcta::linalg project is validated for Linux with MKL and for the Eigen "
-        "fallback only; GCTA_ENABLE_CUDA, macOS and Windows need a package-level consumer test first.")
+        "The standalone gcta::linalg project is validated for Linux and macOS; the CUDA backend and Windows "
+        "need a package-level consumer test first.")
 endif()
 
 set(_gcta_linalg_standalone OFF)
@@ -132,6 +134,19 @@ endif()
 
 set(GCTA_LINALG_MATH_BACKEND "auto" CACHE STRING
     "Math library behind gcta::math_abi: auto, mkl, accelerate or eigen")
+if(APPLE)
+    # The Accelerate backend reports its failures through GCTA's Logger, which
+    # the package does not carry, and the Metal backend has no package-level
+    # test yet: macOS ships the Eigen fallback.
+    if(GCTA_LINALG_MATH_BACKEND STREQUAL "auto")
+        set(GCTA_LINALG_MATH_BACKEND "eigen" CACHE STRING
+            "Math library behind gcta::math_abi: auto, mkl, accelerate or eigen" FORCE)
+    elseif(NOT GCTA_LINALG_MATH_BACKEND STREQUAL "eigen")
+        message(FATAL_ERROR
+            "The standalone gcta::linalg project builds the eigen backend on macOS; "
+            "GCTA_LINALG_MATH_BACKEND is '${GCTA_LINALG_MATH_BACKEND}'.")
+    endif()
+endif()
 set_property(CACHE GCTA_LINALG_MATH_BACKEND PROPERTY STRINGS auto mkl accelerate eigen)
 
 # What the installed package has to tell its consumers about the math library
@@ -140,7 +155,9 @@ set(GCTA_LINALG_MKL_INTERFACE "")
 set(GCTA_LINALG_MKL_THREADING "")
 
 if(GCTA_LINALG_MATH_BACKEND STREQUAL "eigen")
-    # cmake/GCTAPlatform.cmake finds OpenMP for the platform backends.
+    # cmake/GCTAPlatform.cmake finds OpenMP for the platform backends; the
+    # fallback finds it itself, with the libomp lookup of Apple Clang.
+    include("${GCTA_ROOT}/cmake/GCTALibOMP.cmake")
     find_package(OpenMP REQUIRED)
     set(GCTA_LINALG_BACKEND_NAME eigen)
     set(GCTA_MATH_BACKEND eigen)
@@ -299,6 +316,7 @@ if(_gcta_linalg_standalone)
         VERSION ${PROJECT_VERSION}
         COMPATIBILITY SameMajorVersion)
     install(FILES
+        "${GCTA_ROOT}/cmake/GCTALibOMP.cmake"
         "${PROJECT_BINARY_DIR}/gcta_linalgConfig.cmake"
         "${PROJECT_BINARY_DIR}/gcta_linalgConfigVersion.cmake"
         DESTINATION "${_gcta_linalg_install_cmakedir}")

@@ -19,10 +19,11 @@ library's compiler interface to be reconstructed by hand.
   links `gcta::linalg`; the GCTA build itself does not include `linalg/` and
   its installation stays runtime-only.
 - **One install tree per math backend**: the release tarball
-  `gcta_linalg-linux-<arch>.tar.gz` carries `mkl/` and `eigen/`, built from
-  the same sources with `GCTA_LINALG_MATH_BACKEND`. A project selects the tree
-  that matches the math library it links itself; the two trees never share a
-  prefix, so their generated `backend_selection.h` cannot collide.
+  `gcta_linalg-<os>-<arch>.tar.gz` carries `mkl/` and `eigen/` on Linux and
+  `eigen/` on macOS, built from the same sources with
+  `GCTA_LINALG_MATH_BACKEND`. A project selects the tree that matches the math
+  library it links itself; the trees never share a prefix, so their generated
+  `backend_selection.h` cannot collide.
 - **The package names only what a consumer provides again**: the exported
   targets reference `Eigen3::Eigen`, `OpenMP::OpenMP_CXX` and `MKL::MKL`, and
   the configuration file finds what the consumer did not already provide. The
@@ -36,17 +37,21 @@ library's compiler interface to be reconstructed by hand.
   them itself and cannot drop the architecture flag.
 - **The package is validated by consuming it**: the CTest
   `install.linalg_package` runs `tests/linalg_package_smoke.cmake`, which
-  configures `linalg/` on its own, installs both variants, checks that no
-  installed file names the tree it was built in, and builds and runs
-  `tests/linalg_package_consumer` against each installed tree.
+  configures `linalg/` on its own, installs the variants of the platform,
+  checks that no installed file names the tree it was built in, and builds and
+  runs `tests/linalg_package_consumer` against each installed tree.
   `scripts/package_linalg.sh` runs the same consumer against the staged
-  and the extracted trees before publishing the tarball, and the Linux release
-  workflow publishes the archive with the other assets.
-- **Linux with MKL and the Eigen fallback only**: `linalg/CMakeLists.txt`
-  stops at configure time for `GCTA_ENABLE_CUDA`, macOS and Windows. The
-  Accelerate include directory and the Metal frameworks are properties of the
-  build machine that no test covers yet, and an untested package would fail
-  at the consumer instead of at configure time.
+  and the extracted trees before publishing the tarball, and the release
+  workflows of Linux and macOS publish the archives with the other assets.
+- **Validated platforms and backends only**: the package covers Linux with MKL
+  and the Eigen fallback and macOS with the Eigen fallback, where
+  `GCTA_LINALG_MATH_BACKEND=auto` selects it. `linalg/CMakeLists.txt` stops at
+  configure time for `GCTA_ENABLE_CUDA`, Windows and, on macOS, for `mkl` and
+  `accelerate`: the Accelerate backend reports its failures through GCTA's
+  Logger, which the package does not carry, and the Metal frameworks and the
+  Accelerate include directory are properties of the build machine that no
+  consumer test covers yet. An untested package would fail at the consumer
+  instead of at configure time.
 
 ## Consequences
 
@@ -61,5 +66,10 @@ library's compiler interface to be reconstructed by hand.
   MKL with the LP64 interface. A consumer that found a different MKL interface
   first gets a `gcta_linalg_NOT_FOUND_MESSAGE` instead of a link that
   silently mismatches.
-- Publishing a package for another platform or for the CUDA backend requires a
-  consumer test on that platform first.
+- The lookup of the keg-only Homebrew libomp that Apple Clang needs lives in
+  `cmake/GCTALibOMP.cmake`, which the GCTA build, the standalone project and
+  the installed configuration include, so the package and its consumers find
+  the same OpenMP on macOS.
+- Publishing the package for another math backend, for the CUDA or Metal
+  backend or for another operating system requires a consumer test for it
+  first.
