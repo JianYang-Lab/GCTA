@@ -237,6 +237,28 @@ if(UNIX)
     set_tests_properties(install.runtime PROPERTIES LABELS "integration;platform-unix" TIMEOUT 120)
 endif()
 
+# The installable gcta::linalg package comes from the standalone linalg/
+# project, so its smoke test configures that project on its own, installs the
+# mkl and eigen variants and consumes both installed packages. Eigen is this
+# build's CPM tree, so the test needs no network.
+if(LINUX)
+    set(gcta_linalg_smoke_arguments
+        -DGCTA_LINALG_SOURCE_DIR=${CMAKE_SOURCE_DIR}/linalg
+        -DGCTA_LINALG_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/output/install.linalg_package
+        -DEigen3_DIR=${eigen_BINARY_DIR}
+        -DCMAKE_GENERATOR=${CMAKE_GENERATOR})
+    if(MKL_DIR)
+        list(APPEND gcta_linalg_smoke_arguments -DMKL_DIR=${MKL_DIR})
+    endif()
+    add_test(
+        NAME install.linalg_package
+        COMMAND ${CMAKE_COMMAND} ${gcta_linalg_smoke_arguments}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/linalg_package_smoke.cmake
+    )
+    set_tests_properties(install.linalg_package PROPERTIES LABELS "integration;platform-linux" TIMEOUT 600)
+    unset(gcta_linalg_smoke_arguments)
+endif()
+
 get_property(GCTA_LEDGER_DEPENDENCIES GLOBAL PROPERTY GCTA_LEDGER_TESTS)
 add_test(
     NAME cli.ledger.coverage

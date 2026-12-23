@@ -1,0 +1,179 @@
+# Builds and installs the standalone gcta::linalg project for each math
+# backend variant, then configures, builds and runs the consumer project in
+# tests/linalg_package_consumer against every installed package. An install
+# prefix passed for a variant is validated as it is instead of being built.
+#
+# Required:
+#   GCTA_LINALG_SOURCE_DIR   the linalg/ directory of the GCTA source tree
+#   GCTA_LINALG_WORK_DIR     scratch directory; its contents are replaced
+# Optional:
+#   GCTA_LINALG_VARIANTS     math backends to cover (default mkl and eigen)
+#   GCTA_LINALG_PREFIX_MKL, GCTA_LINALG_PREFIX_EIGEN
+#                            installed packages to validate as they are
+#   GCTA_LINALG_ARCH         -march policy for the builds (default auto)
+#   GCTA_LINALG_JOBS         parallel build jobs (default 4)
+#   CMAKE_GENERATOR, MKL_DIR, Eigen3_DIR, CPM_SOURCE_CACHE
+#                            forwarded to every configure step
+
+cmake_minimum_required(VERSION 3.16)
+
+foreach(_gcta_linalg_required GCTA_LINALG_SOURCE_DIR GCTA_LINALG_WORK_DIR)
+    if(NOT DEFINED ${_gcta_linalg_required})
+        message(FATAL_ERROR "${_gcta_linalg_required} is required")
+    endif()
+endforeach()
+unset(_gcta_linalg_required)
+
+if(NOT DEFINED CMAKE_GENERATOR)
+    set(CMAKE_GENERATOR "Unix Makefiles")
+endif()
+if(NOT DEFINED GCTA_LINALG_VARIANTS)
+    set(GCTA_LINALG_VARIANTS mkl eigen)
+endif()
+if(NOT DEFINED GCTA_LINALG_ARCH)
+    set(GCTA_LINALG_ARCH auto)
+endif()
+if(NOT DEFINED GCTA_LINALG_JOBS)
+    set(GCTA_LINALG_JOBS 4)
+endif()
+
+file(REMOVE_RECURSE "${GCTA_LINALG_WORK_DIR}")
+file(MAKE_DIRECTORY "${GCTA_LINALG_WORK_DIR}")
+
+# Runs a command and stops at its first failure.
+function(run)
+    execute_process(
+        COMMAND ${ARGN}
+        RESULT_VARIABLE _gcta_linalg_result
+        OUTPUT_VARIABLE _gcta_linalg_output
+        ERROR_VARIABLE _gcta_linalg_output
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_STRIP_TRAILING_WHITESPACE)
+    if(NOT _gcta_linalg_result EQUAL 0)
+        message(FATAL_ERROR
+            "command failed with exit code ${_gcta_linalg_result}: ${ARGN}\n${_gcta_linalg_output}")
+    endif()
+endfunction()
+
+# The settings every configure step of this test shares.
+set(_gcta_linalg_configure_arguments)
+foreach(_gcta_linalg_option MKL_DIR Eigen3_DIR CPM_SOURCE_CACHE)
+    if(DEFINED ${_gcta_linalg_option})
+        list(APPEND _gcta_linalg_configure_arguments "-D${_gcta_linalg_option}=${${_gcta_linalg_option}}")
+    endif()
+endforeach()
+unset(_gcta_linalg_option)
+
+function(check_variant variant)
+    string(TOUPPER "${variant}" _gcta_linalg_variant_upper)
+    set(_gcta_linalg_build "${GCTA_LINALG_WORK_DIR}/${variant}/build")
+
+    if(DEFINED GCTA_LINALG_PREFIX_${_gcta_linalg_variant_upper})
+        set(_gcta_linalg_prefix "${GCTA_LINALG_PREFIX_${_gcta_linalg_variant_upper}}")
+        message(STATUS "gcta_linalg package: checking the installed ${variant} variant at ${_gcta_linalg_prefix}")
+    else()
+        set(_gcta_linalg_prefix "${GCTA_LINALG_WORK_DIR}/${variant}/prefix")
+        message(STATUS "gcta_linalg package: building the ${variant} variant")
+        run("${CMAKE_COMMAND}"
+            -S "${GCTA_LINALG_SOURCE_DIR}"
+            -B "${_gcta_linalg_build}"
+            -G "${CMAKE_GENERATOR}"
+            -DCMAKE_BUILD_TYPE=Release
+            "-DGCTA_LINALG_MATH_BACKEND=${variant}"
+            "-DGCTA_LINALG_ARCH=${GCTA_LINALG_ARCH}"
+            "-DCMAKE_INSTALL_PREFIX=${_gcta_linalg_prefix}"
+            ${_gcta_linalg_configure_arguments})
+        run("${CMAKE_COMMAND}" --build "${_gcta_linalg_build}" --parallel "${GCTA_LINALG_JOBS}")
+        run("${CMAKE_COMMAND}" --install "${_gcta_linalg_build}")
+    endif()
+
+    # The layout a consumer relies on: the public headers with the infra
+    # headers they include, the five archives and one package configuration.
+    foreach(_gcta_linalg_file
+        include/linalg/DenseSolvers.h
+        include/linalg/Gemm.h
+        include/linalg/Syrk.h
+        include/infra/numeric_backend.h
+        include/infra/backend_selection.h
+        "include/infra/backends/${variant}/blas.h")
+        if(NOT EXISTS "${_gcta_linalg_prefix}/${_gcta_linalg_file}")
+            message(FATAL_ERROR
+                "the installed gcta_linalg package is missing ${_gcta_linalg_prefix}/${_gcta_linalg_file}")
+        endif()
+    endforeach()
+    unset(_gcta_linalg_file)
+    file(GLOB _gcta_linalg_archives "${_gcta_linalg_prefix}/lib*/libgcta_linalg*.a")
+    file(GLOB _gcta_linalg_configs "${_gcta_linalg_prefix}/lib*/cmake/gcta_linalg/gcta_linalgConfig.cmake")
+    list(LENGTH _gcta_linalg_archives _gcta_linalg_archive_count)
+    list(LENGTH _gcta_linalg_configs _gcta_linalg_config_count)
+    if(NOT _gcta_linalg_archive_count EQUAL 5)
+        message(FATAL_ERROR
+            "the installed gcta_linalg package has ${_gcta_linalg_archive_count} archives instead of 5: "
+            "${_gcta_linalg_archives}")
+    endif()
+    if(NOT _gcta_linalg_config_count EQUAL 1)
+        message(FATAL_ERROR
+            "the installed gcta_linalg package has ${_gcta_linalg_config_count} package configurations "
+            "instead of 1: ${_gcta_linalg_configs}")
+    endif()
+
+    # A package that names the tree it was built in only works there.
+    file(GLOB _gcta_linalg_package_files
+        "${_gcta_linalg_prefix}/lib*/cmake/gcta_linalg/*.cmake"
+        "${_gcta_linalg_prefix}/include/infra/backend_selection.h")
+    foreach(_gcta_linalg_file IN LISTS _gcta_linalg_package_files)
+        file(READ "${_gcta_linalg_file}" _gcta_linalg_text)
+        foreach(_gcta_linalg_build_path "${GCTA_LINALG_SOURCE_DIR}" "${GCTA_LINALG_WORK_DIR}")
+            string(FIND "${_gcta_linalg_text}" "${_gcta_linalg_build_path}" _gcta_linalg_position)
+            if(NOT _gcta_linalg_position EQUAL -1)
+                message(FATAL_ERROR
+                    "${_gcta_linalg_file} refers to the tree it was built in through ${_gcta_linalg_build_path}")
+            endif()
+        endforeach()
+    endforeach()
+
+    set(_gcta_linalg_consumer "${GCTA_LINALG_WORK_DIR}/${variant}/consumer")
+    run("${CMAKE_COMMAND}"
+        -S "${GCTA_LINALG_SOURCE_DIR}/../tests/linalg_package_consumer"
+        -B "${_gcta_linalg_consumer}"
+        -G "${CMAKE_GENERATOR}"
+        "-DCMAKE_PREFIX_PATH=${_gcta_linalg_prefix}"
+        ${_gcta_linalg_configure_arguments})
+    run("${CMAKE_COMMAND}" --build "${_gcta_linalg_consumer}" --parallel "${GCTA_LINALG_JOBS}")
+
+    execute_process(
+        COMMAND "${_gcta_linalg_consumer}/linalg_package_consumer_test"
+        RESULT_VARIABLE _gcta_linalg_result
+        OUTPUT_VARIABLE _gcta_linalg_output
+        ERROR_VARIABLE _gcta_linalg_output
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_STRIP_TRAILING_WHITESPACE)
+    if(NOT _gcta_linalg_result EQUAL 0)
+        message(FATAL_ERROR
+            "the consumer of the ${variant} package failed with exit code ${_gcta_linalg_result}:\n"
+            "${_gcta_linalg_output}")
+    endif()
+    # The backend name comes from the archive's numeric backend, so it shows
+    # which math library the installed package routes through.
+    if(variant STREQUAL "mkl")
+        set(_gcta_linalg_fragments "backend=MKL")
+    else()
+        set(_gcta_linalg_fragments "backend=EIGEN")
+    endif()
+    list(APPEND _gcta_linalg_fragments "gemm=1" "syrk=1" "eigen=1" "cholesky=1")
+    foreach(_gcta_linalg_fragment IN LISTS _gcta_linalg_fragments)
+        string(FIND "${_gcta_linalg_output}" "${_gcta_linalg_fragment}" _gcta_linalg_position)
+        if(_gcta_linalg_position EQUAL -1)
+            message(FATAL_ERROR
+                "the consumer of the ${variant} package did not report '${_gcta_linalg_fragment}': "
+                "${_gcta_linalg_output}")
+        endif()
+    endforeach()
+    message(STATUS "gcta_linalg package: the ${variant} variant passed at ${_gcta_linalg_prefix}")
+endfunction()
+
+foreach(_gcta_linalg_variant IN LISTS GCTA_LINALG_VARIANTS)
+    check_variant("${_gcta_linalg_variant}")
+endforeach()
+
+message(STATUS "gcta_linalg package smoke passed for: ${GCTA_LINALG_VARIANTS}")
