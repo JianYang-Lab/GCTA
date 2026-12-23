@@ -120,7 +120,7 @@ jobs:
           APP_IMAGE_RUNTIME_FILE: ${{ runner.temp }}/runtime-x86_64
         run: scripts/linux/package.sh
       - name: Package gcta_linalg
-        run: JOBS="$(nproc)" scripts/linux/package_linalg.sh
+        run: JOBS="$(nproc)" scripts/package_linalg.sh
       - name: Test both packages without development libraries
         env:
           TARBALL: /src/build/gcta-linux-x86_64.tar.gz

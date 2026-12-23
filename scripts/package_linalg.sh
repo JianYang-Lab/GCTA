@@ -25,7 +25,7 @@ set -euo pipefail
 #   JOBS              parallel build jobs (default 4)
 #   KEEP_STAGE=1      keep the staging directory after success
 
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MACHINE="$(uname -m)"
 
 BUILD_DIR="${BUILD_DIR:-build/Linalg}"

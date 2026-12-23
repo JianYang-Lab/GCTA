@@ -39,7 +39,7 @@ library's compiler interface to be reconstructed by hand.
   configures `linalg/` on its own, installs both variants, checks that no
   installed file names the tree it was built in, and builds and runs
   `tests/linalg_package_consumer` against each installed tree.
-  `scripts/linux/package_linalg.sh` runs the same consumer against the staged
+  `scripts/package_linalg.sh` runs the same consumer against the staged
   and the extracted trees before publishing the tarball, and the Linux release
   workflow publishes the archive with the other assets.
 - **Linux with MKL and the Eigen fallback only**: `linalg/CMakeLists.txt`
