@@ -1,74 +1,150 @@
 cmake_minimum_required(VERSION 3.16)
 
-# Standalone CMake entry point for consuming gcta::linalg (and gcta::math_abi)
-# from external projects (such as SMR) via add_subdirectory() without building
-# the full GCTA executable, CLI, data layer, or third-party stack.
+# gcta::linalg as a standalone CMake project and an installable package.
 #
-# Math backend selection:
-#   GCTA_LINALG_MATH_BACKEND = auto (default: uses GCTAPlatform.cmake MKL/Accelerate)
-#                            | mkl | accelerate | eigen (portable Eigen-only)
-project(gcta_linalg_standalone LANGUAGES C CXX)
+# This entry point builds the operator library and one math backend without
+# the GCTA executable, CLI, data layer or third-party stack. Configured as
+# its own project it installs a relocatable package for
+# find_package(gcta_linalg); added with add_subdirectory() to a build that
+# already provides Eigen3::Eigen it defines the targets and installs nothing.
+#
+# GCTA_LINALG_MATH_BACKEND selects the math library behind gcta::math_abi:
+#   auto               the platform backend of cmake/GCTAPlatform.cmake
+#   mkl | accelerate   that platform backend
+#   eigen              the portable fallback without a math library
+# GCTA_LINALG_ARCH is the -march flag compiled into the library and exported
+# to its consumers: auto (default), none, or a value such as x86-64-v3.
+#
+# The package is validated on Linux with MKL and with the Eigen fallback.
+# The real CUDA backend and the other operating systems stop at configure
+# time until they have a package-level test.
 
-set(GCTA_ROOT "${CMAKE_CURRENT_LIST_DIR}/..")
+get_filename_component(GCTA_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+file(STRINGS "${GCTA_ROOT}/include/infra/version.h" _gcta_version_line
+    REGEX "#define GCTA_VERSION")
+string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" _gcta_version "${_gcta_version_line}")
+if(NOT _gcta_version)
+    message(FATAL_ERROR "cannot read the GCTA version from ${GCTA_ROOT}/include/infra/version.h")
+endif()
+project(gcta_linalg VERSION ${_gcta_version} LANGUAGES CXX)
+unset(_gcta_version_line)
+unset(_gcta_version)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# The static archives also link into shared libraries and plugins.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if(UNIX AND NOT APPLE)
     set(LINUX TRUE)
 endif()
 
-set(GCTA_LINALG_MATH_BACKEND "auto" CACHE STRING "Math backend for standalone gcta_linalg: auto, mkl, accelerate, eigen")
-set_property(CACHE GCTA_LINALG_MATH_BACKEND PROPERTY STRINGS auto mkl accelerate eigen)
-
-option(GCTA_ENABLE_CUDA "Build the optional CUDA backend for gcta::linalg (Linux/Windows with CUDA Toolkit)" OFF)
-if(GCTA_ENABLE_CUDA)
-    if(APPLE)
-        message(FATAL_ERROR "GCTA_ENABLE_CUDA is not supported on macOS")
-    endif()
-    if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
-        set(CMAKE_CUDA_ARCHITECTURES native CACHE STRING "Target CUDA architectures")
-    endif()
-    set(CMAKE_CUDA_STANDARD 17)
-    set(CMAKE_CUDA_STANDARD_REQUIRED ON)
-    enable_language(CUDA)
-    find_package(CUDAToolkit REQUIRED)
+if(GCTA_ENABLE_CUDA OR APPLE OR WIN32)
+    message(FATAL_ERROR
+        "The standalone gcta::linalg project is validated for Linux with MKL and for the Eigen "
+        "fallback only; GCTA_ENABLE_CUDA, macOS and Windows need a package-level consumer test first.")
 endif()
 
-option(GCTA_ENABLE_METAL "Build the optional Apple Metal/MPS backend for gcta::linalg (macOS)" ${APPLE})
-if(GCTA_ENABLE_METAL)
-    if(NOT APPLE)
-        message(FATAL_ERROR "GCTA_ENABLE_METAL is only supported on macOS")
+set(_gcta_linalg_standalone OFF)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(_gcta_linalg_standalone ON)
+endif()
+
+if(_gcta_linalg_standalone)
+    include(GNUInstallDirs)
+    set(_gcta_linalg_install_libdir "${CMAKE_INSTALL_LIBDIR}")
+    set(_gcta_linalg_install_includedir "${CMAKE_INSTALL_INCLUDEDIR}")
+    set(_gcta_linalg_install_cmakedir "${CMAKE_INSTALL_LIBDIR}/cmake/gcta_linalg")
+else()
+    set(_gcta_linalg_install_libdir "lib")
+    set(_gcta_linalg_install_includedir "include")
+    set(_gcta_linalg_install_cmakedir "lib/cmake/gcta_linalg")
+endif()
+
+# gcta::linalg instantiates Eigen kernels on both sides of the library
+# boundary, so this build and its consumers have to share one Eigen version.
+set(GCTA_LINALG_EIGEN_VERSION 3.4.0)
+if(NOT TARGET Eigen3::Eigen)
+    find_package(Eigen3 ${GCTA_LINALG_EIGEN_VERSION} EXACT QUIET NO_MODULE)
+    if(NOT EIGEN3_FOUND AND _gcta_linalg_standalone)
+        include("${GCTA_ROOT}/cmake/CPM.cmake")
+        CPMAddPackage(
+            NAME eigen
+            GITHUB_REPOSITORY eigen-mirror/eigen
+            GIT_TAG ${GCTA_LINALG_EIGEN_VERSION}
+            OPTIONS
+            "EIGEN_BUILD_DOC OFF"
+            "EIGEN_BUILD_PKGCONFIG OFF")
     endif()
-    enable_language(OBJCXX)
-    set(CMAKE_OBJCXX_STANDARD 17)
-    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
-    find_library(GCTA_METAL_FRAMEWORK Metal REQUIRED)
-    find_library(GCTA_MPS_FRAMEWORK MetalPerformanceShaders REQUIRED)
-    find_library(GCTA_FOUNDATION_FRAMEWORK Foundation REQUIRED)
+    if(NOT TARGET Eigen3::Eigen)
+        message(FATAL_ERROR
+            "gcta::linalg needs Eigen ${GCTA_LINALG_EIGEN_VERSION} as Eigen3::Eigen: install it, point Eigen3_DIR "
+            "at its Eigen3Config.cmake directory, or provide the target before add_subdirectory().")
+    endif()
 endif()
 
-if(NOT TARGET gcta_config)
-    add_library(gcta_config INTERFACE)
-    add_library(gcta::config ALIAS gcta_config)
-    target_compile_options(gcta_config INTERFACE -Wshadow -Wsign-compare)
+# The -march flag is part of the library's ABI: Eigen's types and kernels
+# differ between architectures, so the flag compiled into the archives is
+# exported through gcta_math_abi and applied to every consumer target.
+set(GCTA_LINALG_ARCH "auto" CACHE STRING
+    "-march flag compiled into gcta::linalg and exported to its consumers: auto, none, or a value such as x86-64-v3")
+set_property(CACHE GCTA_LINALG_ARCH PROPERTY STRINGS auto none x86-64-v2 x86-64-v3 x86-64-v4 native armv8.5-a)
+set(GCTA_LINALG_ARCH_FLAG "")
+set(_gcta_linalg_arch_candidate "")
+if(GCTA_LINALG_ARCH STREQUAL "auto")
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+        set(_gcta_linalg_arch_candidate "-march=x86-64-v3")
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64|ARM64")
+        set(_gcta_linalg_arch_candidate "-march=armv8.5-a")
+    else()
+        message(FATAL_ERROR
+            "GCTA_LINALG_ARCH=auto has no default for ${CMAKE_SYSTEM_PROCESSOR}; set it to a -march value or to none.")
+    endif()
+elseif(NOT GCTA_LINALG_ARCH STREQUAL "none")
+    if(GCTA_LINALG_ARCH MATCHES "^-march=")
+        set(_gcta_linalg_arch_candidate "${GCTA_LINALG_ARCH}")
+    else()
+        set(_gcta_linalg_arch_candidate "-march=${GCTA_LINALG_ARCH}")
+    endif()
 endif()
+if(_gcta_linalg_arch_candidate)
+    include(CheckCXXCompilerFlag)
+    string(MAKE_C_IDENTIFIER "GCTA_LINALG_HAS_${_gcta_linalg_arch_candidate}" _gcta_linalg_arch_test)
+    check_cxx_compiler_flag("${_gcta_linalg_arch_candidate}" ${_gcta_linalg_arch_test})
+    if(NOT ${_gcta_linalg_arch_test})
+        message(FATAL_ERROR "the compiler does not accept GCTA_LINALG_ARCH='${GCTA_LINALG_ARCH}'")
+    endif()
+    set(GCTA_LINALG_ARCH_FLAG "${_gcta_linalg_arch_candidate}")
+endif()
+unset(_gcta_linalg_arch_candidate)
+unset(_gcta_linalg_arch_test)
 
+# Without cmake/GCTAOptions.cmake there is no gcta_config interface target.
+# The warning flags stay private, so an exported target never names a target
+# that exists only in the GCTA build.
 if(NOT COMMAND gcta_enable_project_warnings)
     function(gcta_enable_project_warnings target)
         if(CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-            set_property(TARGET ${target} APPEND PROPERTY LINK_LIBRARIES gcta_config)
+            target_compile_options(${target} PRIVATE -Wshadow -Wsign-compare)
         endif()
     endfunction()
 endif()
 
-if(NOT TARGET Eigen3::Eigen)
-    find_package(Eigen3 3.4 REQUIRED NO_MODULE)
-endif()
+set(GCTA_LINALG_MATH_BACKEND "auto" CACHE STRING
+    "Math library behind gcta::math_abi: auto, mkl, accelerate or eigen")
+set_property(CACHE GCTA_LINALG_MATH_BACKEND PROPERTY STRINGS auto mkl accelerate eigen)
+
+# What the installed package has to tell its consumers about the math library
+# it was built with; the Eigen fallback sets none of them.
+set(GCTA_LINALG_MKL_INTERFACE "")
+set(GCTA_LINALG_MKL_THREADING "")
 
 if(GCTA_LINALG_MATH_BACKEND STREQUAL "eigen")
+    # cmake/GCTAPlatform.cmake finds OpenMP for the platform backends.
     find_package(OpenMP REQUIRED)
-    set(GCTA_GENERATED_INCLUDE_DIR "${PROJECT_BINARY_DIR}/generated/include")
+    set(GCTA_LINALG_BACKEND_NAME eigen)
     set(GCTA_MATH_BACKEND eigen)
+    set(GCTA_GENERATED_INCLUDE_DIR "${PROJECT_BINARY_DIR}/generated/include")
     configure_file("${GCTA_ROOT}/include/infra/backend_selection.h.in"
         "${GCTA_GENERATED_INCLUDE_DIR}/infra/backend_selection.h" @ONLY)
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
@@ -76,47 +152,158 @@ if(GCTA_LINALG_MATH_BACKEND STREQUAL "eigen")
         set(sources)
         foreach(source ${ARGN})
             if(NOT EXISTS "${base_dir}/${source}")
-                message(FATAL_ERROR "standalone eigen backend: missing ${base_dir}/${source}")
+                message(FATAL_ERROR "standalone Eigen backend: missing implementation file ${base_dir}/${source}")
             endif()
             list(APPEND sources ${source})
         endforeach()
         set(${out_var} "${sources}" PARENT_SCOPE)
     endfunction()
-    if(NOT TARGET gcta_math_abi)
-        add_library(gcta_math_abi INTERFACE)
-        add_library(gcta::math_abi ALIAS gcta_math_abi)
-    endif()
+    add_library(gcta_math_abi INTERFACE)
+    add_library(gcta::math_abi ALIAS gcta_math_abi)
     set(_gcta_linalg_runtime_sources
         "${GCTA_ROOT}/src/infra/backends/eigen/numeric_backend.cpp"
         "${GCTA_ROOT}/src/infra/backends/mkl/symmetric_eigen.cpp")
 else()
     if(NOT GCTA_LINALG_MATH_BACKEND STREQUAL "auto")
-        set(GCTA_BLAS_BACKEND "${GCTA_LINALG_MATH_BACKEND}" CACHE STRING "" FORCE)
+        set(GCTA_BLAS_BACKEND "${GCTA_LINALG_MATH_BACKEND}" CACHE STRING
+            "Math library backend: mkl or accelerate; empty selects the platform default" FORCE)
     endif()
-    set(_gcta_saved_project_source_dir "${PROJECT_SOURCE_DIR}")
-    set(PROJECT_SOURCE_DIR "${GCTA_ROOT}")
+    # cmake/GCTAPlatform.cmake finds MKL through MKL_DIR and has no preset
+    # for a standalone build, so look where oneMKL installs its config. The
+    # interface and threading layer are the ones the platform file selects
+    # for Linux; a first find_package(MKL) fixes them for MKL::MKL.
+    if(NOT MKL_DIR AND NOT TARGET MKL::MKL)
+        set(MKL_INTERFACE lp64)
+        set(MKL_THREADING gnu_thread)
+        find_package(MKL CONFIG QUIET HINTS
+            "$ENV{MKLROOT}/lib/cmake/mkl"
+            /opt/intel/oneapi/mkl/latest/lib/cmake/mkl)
+    endif()
+    set(GCTA_SOURCE_DIR "${GCTA_ROOT}")
     include("${GCTA_ROOT}/cmake/GCTAPlatform.cmake")
-    set(PROJECT_SOURCE_DIR "${_gcta_saved_project_source_dir}")
-    unset(_gcta_saved_project_source_dir)
+    set(GCTA_LINALG_BACKEND_NAME "${GCTA_MATH_BACKEND}")
+    set(GCTA_LINALG_MKL_INTERFACE "${MKL_INTERFACE}")
+    set(GCTA_LINALG_MKL_THREADING "${MKL_THREADING}")
     set(_gcta_linalg_runtime_sources
         "${GCTA_ROOT}/src/infra/${GCTA_NUMERIC_BACKEND_SOURCE}"
         "${GCTA_ROOT}/src/infra/${GCTA_SYMMETRIC_EIGEN_SOURCE}"
         "${GCTA_ROOT}/src/infra/backends/openblas/no_override.cpp")
-    if(APPLE)
-        list(APPEND _gcta_linalg_runtime_sources "${GCTA_ROOT}/src/infra/os/macos/environment.cpp")
-    endif()
 endif()
 
 set(COMMON_INCLUDES "${GCTA_ROOT}/include" "${GCTA_GENERATED_INCLUDE_DIR}")
 
-if(NOT TARGET gcta_infra)
-    add_library(gcta_linalg_runtime STATIC ${_gcta_linalg_runtime_sources})
-    gcta_enable_project_warnings(gcta_linalg_runtime)
-    target_include_directories(gcta_linalg_runtime
-        PUBLIC ${COMMON_INCLUDES}
-        PRIVATE "${GCTA_ROOT}/src/infra")
-    target_link_libraries(gcta_linalg_runtime PUBLIC Eigen3::Eigen gcta::math_abi OpenMP::OpenMP_CXX)
-    add_library(gcta_infra ALIAS gcta_linalg_runtime)
+# The numeric backend and the symmetric eigendecomposition that the GCTA
+# build keeps in gcta_infra. src/linalg/CMakeLists.txt links the CPU backend
+# against that name, which stays an alias of this archive here.
+add_library(gcta_linalg_runtime STATIC ${_gcta_linalg_runtime_sources})
+unset(_gcta_linalg_runtime_sources)
+gcta_enable_project_warnings(gcta_linalg_runtime)
+target_include_directories(gcta_linalg_runtime
+    PUBLIC
+        "$<BUILD_INTERFACE:${GCTA_ROOT}/include>"
+        "$<BUILD_INTERFACE:${GCTA_GENERATED_INCLUDE_DIR}>"
+        "$<INSTALL_INTERFACE:${_gcta_linalg_install_includedir}>"
+    PRIVATE "${GCTA_ROOT}/src/infra")
+target_link_libraries(gcta_linalg_runtime
+    PUBLIC
+        "$<BUILD_INTERFACE:Eigen3::Eigen>"
+        "$<INSTALL_INTERFACE:Eigen3::Eigen>"
+        gcta_math_abi
+        OpenMP::OpenMP_CXX)
+add_library(gcta_infra ALIAS gcta_linalg_runtime)
+
+# The math library is a dependency the consumer provides again: the build
+# tree's include directory belongs to this machine, so it stays on the build
+# side of the interface.
+if(GCTA_MATH_INCLUDE_DIRS)
+    set(_gcta_linalg_math_includes)
+    foreach(_gcta_linalg_include IN LISTS GCTA_MATH_INCLUDE_DIRS)
+        list(APPEND _gcta_linalg_math_includes "$<BUILD_INTERFACE:${_gcta_linalg_include}>")
+    endforeach()
+    set_property(TARGET gcta_math_abi PROPERTY INTERFACE_INCLUDE_DIRECTORIES
+        "${_gcta_linalg_math_includes}")
+    set_property(TARGET gcta_math_abi PROPERTY INTERFACE_SYSTEM_INCLUDE_DIRECTORIES
+        "${_gcta_linalg_math_includes}")
+    unset(_gcta_linalg_math_includes)
+    unset(_gcta_linalg_include)
+endif()
+if(GCTA_LINALG_ARCH_FLAG)
+    target_compile_options(gcta_math_abi INTERFACE "${GCTA_LINALG_ARCH_FLAG}")
 endif()
 
 add_subdirectory("${GCTA_ROOT}/src/linalg" "${CMAKE_CURRENT_BINARY_DIR}/src_linalg")
+
+# src/linalg/CMakeLists.txt links the operator library against the targets of
+# this build. The installed package may name only what gcta_linalgConfig.cmake
+# finds again (Eigen3::Eigen, OpenMP::OpenMP_CXX and MKL::MKL) and what the
+# export set contains, so every interface is split into its BUILD_INTERFACE
+# and INSTALL_INTERFACE forms before the targets are installed.
+function(gcta_linalg_split_interface target)
+    get_target_property(_gcta_linalg_libraries ${target} INTERFACE_LINK_LIBRARIES)
+    get_target_property(_gcta_linalg_includes ${target} INTERFACE_INCLUDE_DIRECTORIES)
+    set(_gcta_linalg_libraries_out)
+    foreach(_gcta_linalg_library IN LISTS _gcta_linalg_libraries)
+        string(REPLACE "gcta_infra" "gcta_linalg_runtime" _gcta_linalg_library "${_gcta_linalg_library}")
+        string(REPLACE "gcta::math_abi" "gcta_math_abi" _gcta_linalg_library "${_gcta_linalg_library}")
+        if(_gcta_linalg_library STREQUAL "Eigen3::Eigen")
+            list(APPEND _gcta_linalg_libraries_out
+                "$<BUILD_INTERFACE:Eigen3::Eigen>" "$<INSTALL_INTERFACE:Eigen3::Eigen>")
+        else()
+            list(APPEND _gcta_linalg_libraries_out "${_gcta_linalg_library}")
+        endif()
+    endforeach()
+    set(_gcta_linalg_includes_out)
+    foreach(_gcta_linalg_include IN LISTS _gcta_linalg_includes)
+        list(APPEND _gcta_linalg_includes_out "$<BUILD_INTERFACE:${_gcta_linalg_include}>")
+    endforeach()
+    list(APPEND _gcta_linalg_includes_out "$<INSTALL_INTERFACE:${_gcta_linalg_install_includedir}>")
+    set_property(TARGET ${target} PROPERTY INTERFACE_LINK_LIBRARIES "${_gcta_linalg_libraries_out}")
+    set_property(TARGET ${target} PROPERTY INTERFACE_INCLUDE_DIRECTORIES "${_gcta_linalg_includes_out}")
+endfunction()
+
+foreach(_gcta_linalg_target gcta_linalg gcta_linalg_cpu gcta_linalg_cuda gcta_linalg_metal)
+    gcta_linalg_split_interface(${_gcta_linalg_target})
+endforeach()
+unset(_gcta_linalg_target)
+
+if(_gcta_linalg_standalone)
+    install(TARGETS gcta_linalg gcta_linalg_cpu gcta_linalg_cuda gcta_linalg_metal gcta_linalg_runtime
+                  gcta_math_abi
+        EXPORT gcta_linalg_targets
+        ARCHIVE DESTINATION "${_gcta_linalg_install_libdir}"
+        LIBRARY DESTINATION "${_gcta_linalg_install_libdir}"
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(EXPORT gcta_linalg_targets
+        FILE gcta_linalgTargets.cmake
+        DESTINATION "${_gcta_linalg_install_cmakedir}")
+
+    # The public headers, the infra headers they include and the generated
+    # backend selection header.
+    install(DIRECTORY "${GCTA_ROOT}/include/linalg"
+        DESTINATION "${_gcta_linalg_install_includedir}")
+    install(FILES
+        "${GCTA_ROOT}/include/infra/architecture.h"
+        "${GCTA_ROOT}/include/infra/fortran_blas.h"
+        "${GCTA_ROOT}/include/infra/numeric_backend.h"
+        "${GCTA_ROOT}/include/infra/symmetric_eigen.h"
+        DESTINATION "${_gcta_linalg_install_includedir}/infra")
+    install(FILES "${GCTA_ROOT}/include/infra/backends/${GCTA_LINALG_BACKEND_NAME}/blas.h"
+        DESTINATION "${_gcta_linalg_install_includedir}/infra/backends/${GCTA_LINALG_BACKEND_NAME}")
+    install(FILES "${GCTA_GENERATED_INCLUDE_DIR}/infra/backend_selection.h"
+        DESTINATION "${_gcta_linalg_install_includedir}/infra")
+
+    include(CMakePackageConfigHelpers)
+    configure_file(cmake/gcta_linalgConfig.cmake.in
+        "${PROJECT_BINARY_DIR}/gcta_linalgConfig.cmake" @ONLY)
+    write_basic_package_version_file("${PROJECT_BINARY_DIR}/gcta_linalgConfigVersion.cmake"
+        VERSION ${PROJECT_VERSION}
+        COMPATIBILITY SameMajorVersion)
+    install(FILES
+        "${PROJECT_BINARY_DIR}/gcta_linalgConfig.cmake"
+        "${PROJECT_BINARY_DIR}/gcta_linalgConfigVersion.cmake"
+        DESTINATION "${_gcta_linalg_install_cmakedir}")
+endif()
+
+message(STATUS
+    "gcta::linalg ${PROJECT_VERSION}: math backend ${GCTA_LINALG_BACKEND_NAME}, "
+    "arch ${GCTA_LINALG_ARCH_FLAG}, install rules ${_gcta_linalg_standalone}")
