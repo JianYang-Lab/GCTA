@@ -119,6 +119,8 @@ jobs:
           APP_IMAGE_TOOL_BIN: ${{ runner.temp }}/appimagetool
           APP_IMAGE_RUNTIME_FILE: ${{ runner.temp }}/runtime-x86_64
         run: scripts/linux/package.sh
+      - name: Package gcta_linalg
+        run: JOBS="$(nproc)" scripts/linux/package_linalg.sh
       - name: Test both packages without development libraries
         env:
           TARBALL: /src/build/gcta-linux-x86_64.tar.gz
@@ -157,6 +159,7 @@ jobs:
           path: |
             build/gcta-linux-*.tar.gz
             build/gcta-linux-*.AppImage
+            build/gcta_linalg-*.tar.gz
           if-no-files-found: error
 
   macos:
@@ -244,9 +247,10 @@ jobs:
           mkdir -p dist/release
           cp dist/linux/gcta-linux-*.tar.gz dist/release/
           cp dist/linux/gcta-linux-*.AppImage dist/release/
+          cp dist/linux/gcta_linalg-*.tar.gz dist/release/
           cp dist/macos/gcta-macos-arm64.tar.gz dist/release/
           chmod +x dist/release/*.AppImage
-          (cd dist/release && sha256sum gcta-*.tar.gz gcta-*.AppImage > SHA256SUMS)
+          (cd dist/release && sha256sum gcta-*.tar.gz gcta-*.AppImage gcta_linalg-*.tar.gz > SHA256SUMS)
       - name: Create or update GitHub Release
         run: |
           set -euo pipefail
@@ -259,6 +263,7 @@ jobs:
 
           Linux packages require Ubuntu 22.04 / glibc 2.35 or newer.
           Portable tarballs contain the executable and non-system runtime libraries together.
+          gcta_linalg-linux-<arch>.tar.gz is the CMake package of the linear algebra library.
           EOF
           assets=("${PWD}/dist/release/"*)
           if [[ "${ROLLING}" == "true" ]]; then

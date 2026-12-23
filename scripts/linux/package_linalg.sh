@@ -1,0 +1,223 @@
+#!/bin/bash
+
+set -euo pipefail
+
+# Packages gcta::linalg as a relocatable CMake package:
+#   ${OUTPUT_DIR}/gcta_linalg-linux-<arch>.tar.gz
+#
+# The tarball has one top-level directory, gcta_linalg-linux-<arch>, with one
+# install tree per math backend so that a project selects the tree matching
+# its own math library through gcta_linalg_DIR or CMAKE_PREFIX_PATH:
+#   mkl/    built against MKL
+#   eigen/  the Eigen fallback without a math library
+# tests/linalg_package_smoke.cmake consumes both trees, staged and extracted,
+# before the archive is published.
+#
+# Environment:
+#   BUILD_DIR         build trees of the two variants (default build/Linalg)
+#   OUTPUT_DIR        artifact directory (default <repo>/build)
+#   MKL_DIR           directory of MKLConfig.cmake (default: oneMKL under
+#                     MKLROOT or /opt/intel/oneapi)
+#   Eigen3_DIR        directory of Eigen3Config.cmake (default: Eigen 3.4.0
+#                     fetched through CPM)
+#   CPM_SOURCE_CACHE  CPM source cache, read by CPM itself
+#   GCTA_LINALG_ARCH  -march policy for the package (default auto)
+#   JOBS              parallel build jobs (default 4)
+#   KEEP_STAGE=1      keep the staging directory after success
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+MACHINE="$(uname -m)"
+
+BUILD_DIR="${BUILD_DIR:-build/Linalg}"
+case "${BUILD_DIR}" in
+    /*) ;;
+    *) BUILD_DIR="${PROJECT_ROOT}/${BUILD_DIR}" ;;
+esac
+
+OUTPUT_DIR="${OUTPUT_DIR:-${PROJECT_ROOT}/build}"
+case "${OUTPUT_DIR}" in
+    /*) ;;
+    *) OUTPUT_DIR="${PROJECT_ROOT}/${OUTPUT_DIR}" ;;
+esac
+
+JOBS="${JOBS:-4}"
+ARCH="${GCTA_LINALG_ARCH:-auto}"
+
+step() {
+    printf '\n==> %s\n' "$*"
+}
+
+die() {
+    printf 'error: %s\n' "$*" >&2
+    exit 1
+}
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0")
+
+Package gcta::linalg, the linear algebra operator library, as a relocatable
+CMake package:
+  ${OUTPUT_DIR}/gcta_linalg-linux-${MACHINE}.tar.gz
+
+The tar contains one top-level directory, gcta_linalg-linux-<arch>, with an
+install tree per math backend. A project consumes the tree that matches its
+math library with find_package(gcta_linalg) after pointing gcta_linalg_DIR at
+<tree>/lib/cmake/gcta_linalg or CMAKE_PREFIX_PATH at the tree:
+  mkl/    built against MKL
+  eigen/  the Eigen fallback without a math library
+
+Both trees are consumed by tests/linalg_package_consumer, staged and again
+after extraction, before the archive is published.
+
+Environment:
+  BUILD_DIR                 Build trees of the two variants (default build/Linalg)
+  OUTPUT_DIR                Artifact directory (default <repo>/build)
+  MKL_DIR                   Directory of MKLConfig.cmake (default: oneMKL under
+                            MKLROOT or /opt/intel/oneapi)
+  Eigen3_DIR                Directory of Eigen3Config.cmake (default: Eigen 3.4.0
+                            fetched through CPM)
+  CPM_SOURCE_CACHE          CPM source cache, read by CPM itself
+  GCTA_LINALG_ARCH          -march policy for the package (default auto)
+  JOBS                      Parallel build jobs (default 4)
+  KEEP_STAGE=1              Keep the staging directory after success
+
+The package carries no binaries of MKL; a consumer provides the same MKL
+itself. The archives are position independent, so they also link into shared
+libraries and plugins.
+EOF
+}
+
+if [ "$#" -gt 0 ]; then
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; die "unexpected argument: $1" ;;
+    esac
+fi
+
+for tool in tar cmake ninja sha256sum; do
+    command -v "${tool}" >/dev/null 2>&1 || die "required tool not found: ${tool}"
+done
+
+VERSION="$(sed -n 's/^#define GCTA_VERSION "v\{0,1\}\([0-9.]*\)"$/\1/p' \
+    "${PROJECT_ROOT}/include/infra/version.h")"
+[ -n "${VERSION}" ] || die "cannot read the GCTA version from include/infra/version.h"
+
+mkdir -p "${PROJECT_ROOT}/build" "${OUTPUT_DIR}"
+WORK="$(mktemp -d "${PROJECT_ROOT}/build/linux-linalg-package.XXXXXX")"
+
+cleanup() {
+    local status=$?
+    if [ "${status}" -ne 0 ] || [ "${KEEP_STAGE:-0}" = "1" ]; then
+        printf 'staging retained: %s\n' "${WORK}" >&2
+    else
+        rm -rf "${WORK}"
+    fi
+}
+trap cleanup EXIT
+
+PACKAGE_NAME="gcta_linalg-linux-${MACHINE}"
+STAGE_DIR="${WORK}/stage/${PACKAGE_NAME}"
+mkdir -p "${STAGE_DIR}"
+
+# The settings every build of this script shares.
+configure_arguments=()
+if [ -n "${MKL_DIR:-}" ]; then
+    configure_arguments+=("-DMKL_DIR=${MKL_DIR}")
+fi
+if [ -n "${Eigen3_DIR:-}" ]; then
+    configure_arguments+=("-DEigen3_DIR=${Eigen3_DIR}")
+fi
+
+run_logged() {
+    local log="$1"
+    shift
+    if ! "$@" >"${log}" 2>&1; then
+        cat "${log}" >&2
+        die "command failed: $*"
+    fi
+}
+
+CONSUMER_EIGEN_DIR="${Eigen3_DIR:-}"
+for variant in mkl eigen; do
+    step "Build and install the ${variant} variant"
+    build="${BUILD_DIR}/${variant}"
+    prefix="${STAGE_DIR}/${variant}"
+    run_logged "${WORK}/configure-${variant}.log" \
+        cmake -S "${PROJECT_ROOT}/linalg" -B "${build}" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            "-DGCTA_LINALG_MATH_BACKEND=${variant}" \
+            "-DGCTA_LINALG_ARCH=${ARCH}" \
+            "-DCMAKE_INSTALL_PREFIX=${prefix}" \
+            "${configure_arguments[@]}"
+    run_logged "${WORK}/build-${variant}.log" cmake --build "${build}" --parallel "${JOBS}"
+    run_logged "${WORK}/install-${variant}.log" cmake --install "${build}"
+    ls "${prefix}"/lib*/cmake/gcta_linalg/gcta_linalgConfig.cmake >/dev/null 2>&1 \
+        || die "the ${variant} variant did not install its package configuration"
+    # The package build fetched Eigen through CPM when no Eigen3_DIR was
+    # given; its configuration directory serves the consumer as well.
+    if [ -z "${CONSUMER_EIGEN_DIR}" ] && [ -f "${build}/_deps/eigen-build/Eigen3Config.cmake" ]; then
+        CONSUMER_EIGEN_DIR="${build}/_deps/eigen-build"
+    fi
+done
+if [ -n "${CONSUMER_EIGEN_DIR}" ]; then
+    configure_arguments+=("-DEigen3_DIR=${CONSUMER_EIGEN_DIR}")
+fi
+
+# Consumes the installed packages of one directory tree: both variants of the
+# staging area before archiving and of the extracted tarball afterwards.
+consume() {
+    local root="$1"
+    local work="$2"
+    cmake \
+        -DGCTA_LINALG_SOURCE_DIR="${PROJECT_ROOT}/linalg" \
+        -DGCTA_LINALG_WORK_DIR="${work}" \
+        -DGCTA_LINALG_JOBS="${JOBS}" \
+        -DGCTA_LINALG_ARCH="${ARCH}" \
+        -DGCTA_LINALG_PREFIX_MKL="${root}/mkl" \
+        -DGCTA_LINALG_PREFIX_EIGEN="${root}/eigen" \
+        -DCMAKE_GENERATOR=Ninja \
+        "${configure_arguments[@]}" \
+        -P "${PROJECT_ROOT}/tests/linalg_package_smoke.cmake"
+}
+
+step "Consume the staged packages"
+consume "${STAGE_DIR}" "${WORK}/smoke-stage"
+
+TAR_NAME="${PACKAGE_NAME}.tar.gz"
+TMP_TAR="${WORK}/${TAR_NAME}"
+
+step "Create tarball"
+tar -czf "${TMP_TAR}" -C "${WORK}/stage" -- "${PACKAGE_NAME}"
+
+step "Validate tarball"
+EXTRACT_DIR="${WORK}/extract"
+mkdir -p "${EXTRACT_DIR}"
+tar -xzf "${TMP_TAR}" -C "${EXTRACT_DIR}"
+STAGED_ENTRIES="$(cd "${WORK}/stage" && find "${PACKAGE_NAME}" | LC_ALL=C sort)"
+EXTRACTED_ENTRIES="$(cd "${EXTRACT_DIR}" && find "${PACKAGE_NAME}" | LC_ALL=C sort)"
+if [ "${STAGED_ENTRIES}" != "${EXTRACTED_ENTRIES}" ]; then
+    printf 'extracted tar entries:\n%s\n' "${EXTRACTED_ENTRIES}" >&2
+    die "the tarball does not reproduce the staged package"
+fi
+while IFS= read -r entry; do
+    case "${entry}" in
+        "${PACKAGE_NAME}"|"${PACKAGE_NAME}/mkl"|"${PACKAGE_NAME}/eigen") ;;
+        "${PACKAGE_NAME}/mkl/"*|"${PACKAGE_NAME}/eigen/"*) ;;
+        *) die "tar entry is outside the two install trees: ${entry}" ;;
+    esac
+done <<<"${EXTRACTED_ENTRIES}"
+if find "${EXTRACT_DIR}" -type l | grep -q .; then
+    die "the package contains symbolic links"
+fi
+
+step "Consume the extracted packages"
+consume "${EXTRACT_DIR}/${PACKAGE_NAME}" "${WORK}/smoke-extract"
+
+step "Publish artifact"
+mv -f "${TMP_TAR}" "${OUTPUT_DIR}/${TAR_NAME}"
+
+printf '\nCreated:\n'
+printf '  %s\n' "${OUTPUT_DIR}/${TAR_NAME}"
+printf '\ngcta_linalg %s, %s files:\n' "${VERSION}" "$(printf '%s\n' "${EXTRACTED_ENTRIES}" | wc -l)"
+sha256sum "${OUTPUT_DIR}/${TAR_NAME}"
