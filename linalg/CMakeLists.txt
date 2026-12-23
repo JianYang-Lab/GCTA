@@ -68,9 +68,9 @@ endif()
 if(GCTA_LINALG_MATH_BACKEND STREQUAL "eigen")
     find_package(OpenMP REQUIRED)
     set(GCTA_GENERATED_INCLUDE_DIR "${PROJECT_BINARY_DIR}/generated/include")
-    file(MAKE_DIRECTORY "${GCTA_GENERATED_INCLUDE_DIR}/infra")
-    file(WRITE "${GCTA_GENERATED_INCLUDE_DIR}/infra/backend_selection.h"
-        "#pragma once\n#include \"${CMAKE_CURRENT_LIST_DIR}/eigen_blas.h\"\n")
+    set(GCTA_MATH_BACKEND eigen)
+    configure_file("${GCTA_ROOT}/include/infra/backend_selection.h.in"
+        "${GCTA_GENERATED_INCLUDE_DIR}/infra/backend_selection.h" @ONLY)
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
     function(gcta_axis_sources out_var base_dir)
         set(sources)
@@ -87,7 +87,7 @@ if(GCTA_LINALG_MATH_BACKEND STREQUAL "eigen")
         add_library(gcta::math_abi ALIAS gcta_math_abi)
     endif()
     set(_gcta_linalg_runtime_sources
-        "${CMAKE_CURRENT_LIST_DIR}/eigen_numeric_backend.cpp"
+        "${GCTA_ROOT}/src/infra/backends/eigen/numeric_backend.cpp"
         "${GCTA_ROOT}/src/infra/backends/mkl/symmetric_eigen.cpp")
 else()
     if(NOT GCTA_LINALG_MATH_BACKEND STREQUAL "auto")
