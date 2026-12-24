@@ -95,13 +95,16 @@ export LD_PRELOAD="${ASAN_LIBRARY}"
 export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
 ctest --test-dir "${BUILD}" --output-on-failure --no-tests=error -j "${JOBS}" -L integration
 
-# Every unit test except two documented ASan exceptions must stay bounds-checked;
-# running only bgen.payload would hide regressions in the rest of the label.
-# analysis.cojo is the documented sanitizer exception, and
+# Every unit test except the documented ASan exceptions must stay
+# bounds-checked; running only bgen.payload would hide regressions in the rest
+# of the label. analysis.cojo is the documented sanitizer exception, and
 # infra.memory_info.linux asserts positive VmSize/VmPeak counters, which ASan's
 # shadow mapping pushes past the 2 TB parser limit in src/infra/memory_info.cpp.
+# infra.memory_info.macos asserts a positive virtual size too, which ASan's
+# shadow mapping pushes past the int KiB range of get_v_mem_kb() in
+# src/infra/os/macos/memory_info.cpp, where the range guard returns -1.
 ctest --test-dir "${BUILD}" --output-on-failure --no-tests=error -j "${JOBS}" \
-    -L unit -E '^(analysis\.cojo|infra\.memory_info\.linux)$'
+    -L unit -E '^(analysis\.cojo|infra\.memory_info\.(linux|macos))$'
 
 # LSan cannot run through ctest because the test environment rewrites LD_PRELOAD,
 # so drive the leak-sensitive scenarios through a wrapper that sets it directly.

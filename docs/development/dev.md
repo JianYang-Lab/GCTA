@@ -222,9 +222,9 @@ Release suite and applicable gates pass:
   per-file floor has the documented `ReferenceData.h` artifact exemption in
   `tests/audit_coverage.py`. Default 8 jobs.
 - **Sanitizers** (`tests/run_sanitizer.sh`): integration tests and all unit tests
-  except `analysis.cojo` and `infra.memory_info.linux` under ASan/UBSan. LSan is
-  Linux-only and drives exactly LD, ACAT, BED GRM and BED univariate REML; fastGWA
-  is excluded because every BED fastGWA run reports
+  except `analysis.cojo`, `infra.memory_info.linux` and `infra.memory_info.macos`
+  under ASan/UBSan. LSan is Linux-only and drives exactly LD, ACAT, BED GRM and BED
+  univariate REML; fastGWA is excluded because every BED fastGWA run reports
   [K14](known_issues.md#k14-pgenreader-64-byte-leak). Default 4 jobs.
 - **Reference differentials**: typed commands against `GCTA_LEGACY_REFERENCE`
   must match covered artifacts byte-for-byte. Linux-only; macOS runs typed-only.
