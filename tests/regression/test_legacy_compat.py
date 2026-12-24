@@ -40,12 +40,8 @@ def invoke_raw(gcta, work, name, arguments):
 
 
 def assert_pair_identical(gcta, work, name, legacy_args, typed_args, suffixes):
-    legacy_out = run_gcta(
-        gcta, work, f"{name}_legacy", legacy_args, threads=1, thread_flag="--thread-num"
-    )
-    typed_out = run_gcta(
-        gcta, work, f"{name}_typed", typed_args, threads=1, thread_flag="--threads"
-    )
+    legacy_out = run_gcta(gcta, work, f"{name}_legacy", legacy_args, threads=1, thread_flag="--thread-num")
+    typed_out = run_gcta(gcta, work, f"{name}_typed", typed_args, threads=1, thread_flag="--threads")
     for suffix in suffixes:
         left = Path(f"{legacy_out}{suffix}").read_bytes()
         right = Path(f"{typed_out}{suffix}").read_bytes()
