@@ -122,5 +122,7 @@ if [ -f "${TOY}.bed" ]; then
     done
 fi
 
-tar -czf "${ARCHIVE}" -C "${PROJECT_ROOT}" "${PACKAGE_DIR}"
+# COPYFILE_DISABLE keeps macOS tar from adding AppleDouble ._* entries for the
+# extended attributes of the packaged files.
+COPYFILE_DISABLE=1 tar -czf "${ARCHIVE}" -C "${PROJECT_ROOT}" "${PACKAGE_DIR}"
 echo "完成：${ARCHIVE}"

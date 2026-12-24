@@ -216,7 +216,9 @@ TAR_NAME="${PACKAGE_NAME}.tar.gz"
 TMP_TAR="${WORK}/${TAR_NAME}"
 
 step "Create tarball"
-tar -czf "${TMP_TAR}" -C "${WORK}/stage" -- "${PACKAGE_NAME}"
+# COPYFILE_DISABLE keeps macOS tar from adding AppleDouble ._* entries for the
+# extended attributes of the staged files; GNU tar ignores the variable.
+COPYFILE_DISABLE=1 tar -czf "${TMP_TAR}" -C "${WORK}/stage" -- "${PACKAGE_NAME}"
 
 step "Validate tarball"
 EXTRACT_DIR="${WORK}/extract"
