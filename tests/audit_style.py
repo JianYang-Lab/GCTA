@@ -287,10 +287,26 @@ def check_ruff(root, ruff):
         check=False,
     )
     if result.returncode != 0:
-        for line in (result.stdout + result.stderr).splitlines():
+        lines = (result.stdout + result.stderr).splitlines()
+        matched = False
+        for index, line in enumerate(lines):
             match = re.match(r"^Would reformat: (.+)$", line)
             if match:
                 report(match.group(1), 1, "would be reformatted by ruff format")
+                matched = True
+                continue
+            # Current ruff names the file only in the location line that follows
+            # its heading: "unformatted: File would be reformatted" for a file
+            # to reformat, "io:" or "invalid-syntax:" for a file it cannot read.
+            match = re.match(r"^\s*--> (.*?):(\d+):\d+$", line)
+            if match:
+                heading = lines[index - 1] if index else ""
+                if heading.startswith("unformatted: "):
+                    heading = "would be reformatted by ruff format"
+                report(match.group(1), match.group(2), heading or "ruff format failed")
+                matched = True
+        if not matched:
+            report("ruff", 1, "\n".join(lines).strip() or "ruff format failed")
     result = subprocess.run(
         [ruff, "check", "--output-format", "concise", *files],
         cwd=root,
