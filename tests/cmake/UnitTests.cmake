@@ -404,6 +404,8 @@ gcta_add_unit_test(cli.ld_cli ld_cli_test LIBRARIES gcta_cli)
 
 gcta_add_unit_test(cli.blup_snp_cli blup_snp_cli_test LIBRARIES gcta_cli)
 
+gcta_add_unit_test(cli.variance_runners variance_runners_test LIBRARIES gcta_cli)
+
 gcta_add_unit_test(cli.simulation_cli simulation_cli_test LIBRARIES gcta_cli)
 
 gcta_add_unit_test(cli.hapmap_distance_cli hapmap_distance_cli_test LIBRARIES gcta_cli)
