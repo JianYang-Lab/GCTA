@@ -1,13 +1,16 @@
 // Unit tests for the root entry: grouped help, version line, retired-spelling
 // hints and top-level command typo suggestions.
 
+#include "cli/LegacyTranslator.h"
 #include "cli/NextCli.h"
 
 #include "infra/version.h"
 
+#include <algorithm>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -69,6 +72,77 @@ void check_root_help() {
     expect_contains(help, "Simulation:");
     expect_missing(help, "erm gz");
     expect_missing(help, "erm alg");
+}
+
+std::vector<std::string> split_words(const std::string& text) {
+    std::istringstream input(text);
+    std::vector<std::string> words;
+    std::string word;
+    while (input >> word) words.push_back(word);
+    return words;
+}
+
+void expect_wrapped_lines(const std::string& body) {
+    std::istringstream input(body);
+    std::string line;
+    while (std::getline(input, line)) {
+        if (line.empty()) continue;
+        check(line.size() <= 80 && line.compare(0, 2, "  ") == 0 &&
+                  line.substr(2).find("  ") == std::string::npos,
+              "help flag line has wrong indent, spacing or width: " + line);
+    }
+}
+
+void check_root_help_flag_sections() {
+    const std::string legacy_note =
+        "Legacy raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
+        "are also accepted and translated to the equivalent subcommand automatically.";
+    const std::string raw_heading = "Legacy raw flags:\n";
+    const std::string noop_heading = "Compatibility no-ops (accepted and ignored):\n";
+    const std::string doc_line =
+        "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
+    const std::string help = capture(cli::print_root_help);
+    check(help == capture(cli::print_root_help), "consecutive root help outputs differ");
+
+    const std::size_t note_pos = help.find(legacy_note);
+    const std::size_t raw_pos = help.find(raw_heading);
+    const std::size_t noop_pos = help.find(noop_heading);
+    const std::size_t doc_pos = help.find(doc_line);
+    if (!check(note_pos != std::string::npos && raw_pos != std::string::npos &&
+                   noop_pos != std::string::npos && doc_pos != std::string::npos,
+               "root help is missing one of the legacy sections or documentation URL")) {
+        return;
+    }
+    check(note_pos < raw_pos && raw_pos < noop_pos && noop_pos < doc_pos,
+          "legacy raw/no-op sections or documentation URL are out of order");
+    const std::string note_to_raw_gap = help.substr(note_pos + legacy_note.size(), raw_pos - note_pos - legacy_note.size());
+    check(note_to_raw_gap == "\n\n" || note_to_raw_gap == "\033[0m\n\n",
+          "raw legacy flag section must immediately follow the legacy note");
+    check(help.find(raw_heading, raw_pos + 1) == std::string::npos,
+          "raw legacy flag heading appears more than once");
+    check(help.find(noop_heading, noop_pos + 1) == std::string::npos,
+          "compatibility no-op heading appears more than once");
+
+    const std::string raw_body = help.substr(raw_pos + raw_heading.size(), noop_pos - raw_pos - raw_heading.size());
+    const std::string noop_body = help.substr(noop_pos + noop_heading.size(), doc_pos - noop_pos - noop_heading.size());
+    expect_wrapped_lines(raw_body);
+    expect_wrapped_lines(noop_body);
+
+    const std::vector<std::string> raw_tokens = split_words(raw_body);
+    const std::vector<std::string> noop_tokens = split_words(noop_body);
+    const std::vector<std::string_view>& raw_view = cli::legacy_raw_flags();
+    const std::vector<std::string_view>& noop_view = cli::legacy_compatibility_noop_flags();
+    const std::vector<std::string> expected_raw(raw_view.begin(), raw_view.end());
+    const std::vector<std::string> expected_noops(noop_view.begin(), noop_view.end());
+    check(raw_tokens == expected_raw, "root help raw flag tokens differ from exported view");
+    check(noop_tokens == expected_noops, "root help no-op tokens differ from exported view");
+    check(raw_tokens.size() == 277 && noop_tokens.size() == 11,
+          "root help legacy flag section counts differ");
+    check(std::find(raw_tokens.begin(), raw_tokens.end(), "--fastGWA") == raw_tokens.end() &&
+              std::find(raw_tokens.begin(), raw_tokens.end(), "--fastGWA-lr") != raw_tokens.end() &&
+              std::find(raw_tokens.begin(), raw_tokens.end(), "--HEreg") != raw_tokens.end() &&
+              std::find(raw_tokens.begin(), raw_tokens.end(), "--dosage") == raw_tokens.end(),
+          "root help exact-token check failed for special-case spellings");
 }
 
 void check_version() {
@@ -136,6 +210,7 @@ void check_config_without_command() {
 
 int main() {
     check_root_help();
+    check_root_help_flag_sections();
     check_version();
     check_retired_flag_hints();
     check_typo_suggestions();

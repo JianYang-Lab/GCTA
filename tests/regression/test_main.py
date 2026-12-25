@@ -20,6 +20,57 @@ from gcta_runner import run_gcta
 
 SCENARIOS = ("contract",)
 
+EXPECTED_LEGACY_RAW_FLAGS = tuple(
+    """
+--HEreg --HEreg-bivar --acat --autosome --autosome-num --bfile --bgen --bim --blup-snp --bpfile
+--burden --c-inf --c-inf-no-filter --cg --chr --clump-kb --clump-r2 --cojo-backward
+--cojo-collinear --cojo-cond --cojo-file --cojo-forward --cojo-gc --cojo-joint --cojo-p
+--cojo-sblup --cojo-slct --cojo-stepwise --cojo-top-SNPs --cojo-wind --covar --covar-maxlevel
+--cutoff-detail --cv-threshold --cvblup --dc --device --diff-freq --dominance --dosage-beagle
+--dosage-call --dosage-mach --dosage-mach-gz --e-cor --ecojo --ecojo-blup --ecojo-collinear
+--ecojo-p --ecojo-slct --effect-plot --efile --envir --est-vg --exclude --exclude-region-bp
+--exclude-region-snp --exclude-snp --extract --extract-region-bp --extract-region-snp
+--extract-snp --fam --fastBAT --fastBAT-gene-list --fastBAT-ld-cutoff --fastBAT-seg
+--fastBAT-set-list --fastBAT-wind --fastBAT-write-snpset --fastGWA-lr --fastGWA-mlm
+--fastGWA-mlm-binary --fastGWA-mlm-exact --force-gwa --freq --freq-v1 --freqx --fst --ge
+--gencall --gene-list --geno --gpu-id --grid-size --grm --grm-adj --grm-align --grm-bin
+--grm-cutoff --grm-cutoff-v1 --grm-gz --grm-singleton --grm-sparse --gsmr-direction --gsmr-file
+--gsmr-ld-fdr --gsmr-snp --gsmr-snp-min --gsmr-so --gsmr2-beta --gwas-adj-pc --gwas-adj-pc-wind
+--gwas-thresh --gxe --gxqe --h2-limit --hapmap-genet-dst --hard-call-thresh --heidi-thresh --ibc
+--ibc-all --imput-rsq --info --inv-t1 --joint-covar --keep --ld --ld-file --ld-i --ld-matrix
+--ld-max-rsq --ld-pruning --ld-pruning-wind --ld-rsq-cutoff --ld-score --ld-score-adj
+--ld-score-multi --ld-score-region --ld-sig --ld-wind --ldlt --llt --load-inv --load-model
+--lscg --mBAT-combo --mBAT-gene-list --mBAT-print-all-p --mBAT-set-list --mBAT-svd-gamma
+--mBAT-wind --mBAT-write-snpset --maf --make-bK --make-bK-sparse --make-bed --make-erm
+--make-erm-alg --make-erm-gz --make-grm --make-grm-alg --make-grm-bin --make-grm-d
+--make-grm-d-bin --make-grm-d-gz --make-grm-d-part --make-grm-d-v1 --make-grm-f3 --make-grm-gz
+--make-grm-inbred --make-grm-inbred-bin --make-grm-inbred-gz --make-grm-part --make-grm-v1
+--make-grm-wt-wind --make-grm-xchr --make-grm-xchr-bin --make-grm-xchr-gz --make-grm-xchr-part
+--max-maf --mbfile --mbgen --mbpfile --mgrm --mgrm-bin --mgrm-gz --min-mac --mlma --mlma-loco
+--mlma-no-adj-covar --mlma-no-preadj-covar --mlma-subtract-grm --model-only --mpfile --mpheno
+--mtcojo-bxy --mtcojo-file --noSandwich --nofilter --optimal-rho --out --paa --pardiso
+--pc-loading --pca --pfile --pheno --prevalence --project-loading --qcovar --r --r2 --raw-files
+--raw-summary --rcovar --recode --recode-nomiss --recode-std --recodet --ref-ld-chr --rel-only
+--reml --reml-alg --reml-allow-no-converge --reml-amzvc --reml-bending --reml-bivar
+--reml-bivar-lrt-rg --reml-bivar-no-constrain --reml-bivar-nocove --reml-bivar-prevalence
+--reml-detail --reml-diag-mul --reml-diag-one --reml-diagV-adj --reml-est-fix
+--reml-est-fix-varcov --reml-fixed-var --reml-force-converge --reml-inv-mtd --reml-lrt
+--reml-maxit --reml-no-constrain --reml-no-lrt --reml-pred-rand --reml-priors --reml-priors-var
+--reml-res-diag --reml-wfam --remove --restrict-output-pC --rm-high-ld --sample --save-bin
+--save-fastGWA-mlm-residual --save-inv --save-pheno --seed --set-list --simu-causal-loci
+--simu-cc --simu-eff-mod --simu-embayesb --simu-hsq --simu-k --simu-ouput-causal --simu-qt
+--simu-rep --simu-seed --snp-list --sparse-cutoff --sub-popu --subtract-grm --sum-geno-x
+--tao-start --tcg --test-covar --thread-num --threads --unify-grm --update-freq
+--update-imput-rsq --update-ref-allele --update-sex --verbose --w-ld-chr --wind
+    """.split()
+)
+EXPECTED_COMPATIBILITY_NOOP_FLAGS = tuple(
+    """
+--bfile2 --cojo-actual-geno --gwa-no-constrain --ld-step --no-marker --noblas --num-vec
+--reml-bendV --save-ram --ssq --trace-exact
+    """.split()
+)
+
 
 def invoke(gcta, work, name, arguments):
     work.mkdir(parents=True, exist_ok=True)
@@ -68,12 +119,45 @@ def check_root_help(gcta, work):
         "Legacy raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
         "are also accepted and translated to the equivalent subcommand automatically."
     )
+    raw_heading = "Legacy raw flags:\n"
+    noop_heading = "Compatibility no-ops (accepted and ignored):\n"
+    doc_line = "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n"
+    help_outputs = []
     for name, flag in (("root_help", "--help"), ("root_help_short", "-h")):
         directory = work / name
         result = invoke(gcta, directory, name, [flag])
         assert result.returncode == 0, f"{flag}: expected exit 0, got {result.returncode}:\n{result.stdout}"
         assert "Usage: gcta <command> [options]" in result.stdout, result.stdout
         assert legacy_note in result.stdout, f"{flag} changed the legacy invocation note:\n{result.stdout}"
+        help_outputs.append(result.stdout)
+        note_pos = result.stdout.find(legacy_note)
+        raw_pos = result.stdout.find(raw_heading)
+        noop_pos = result.stdout.find(noop_heading)
+        doc_pos = result.stdout.find(doc_line)
+        assert -1 < note_pos < raw_pos < noop_pos < doc_pos, (
+            f"{flag} legacy flag sections are missing or out of order:\n{result.stdout}"
+        )
+        assert result.stdout.find(legacy_note + "\n\n" + raw_heading) == note_pos, (
+            f"{flag} raw legacy flag section does not immediately follow the legacy note"
+        )
+        assert result.stdout.find(raw_heading, raw_pos + 1) == -1
+        assert result.stdout.find(noop_heading, noop_pos + 1) == -1
+        raw_body = result.stdout[raw_pos + len(raw_heading) : noop_pos]
+        noop_body = result.stdout[noop_pos + len(noop_heading) : doc_pos]
+        for body in (raw_body, noop_body):
+            for line in body.splitlines():
+                if line:
+                    assert len(line) <= 80 and line.startswith("  ") and "  " not in line[2:], (
+                        f"{flag} malformed legacy flag help line: {line!r}"
+                    )
+        raw_tokens = raw_body.split()
+        noop_tokens = noop_body.split()
+        assert tuple(raw_tokens) == EXPECTED_LEGACY_RAW_FLAGS, f"{flag} raw legacy flag tokens differ"
+        assert tuple(noop_tokens) == EXPECTED_COMPATIBILITY_NOOP_FLAGS, f"{flag} compatibility no-op tokens differ"
+        for tokens, expected_count in ((raw_tokens, 277), (noop_tokens, 11)):
+            assert len(tokens) == expected_count
+            assert tokens == sorted(set(tokens)), f"{flag} legacy flags not sorted and unique: {tokens}"
+        assert set(raw_tokens).isdisjoint(noop_tokens)
         assert "\x1b" not in result.stdout, f"{flag} emitted ANSI to redirected output:\n{result.stdout!r}"
         assert "cojo select|joint" in result.stdout, result.stdout
         assert "reml univariate" in result.stdout, result.stdout
@@ -88,6 +172,7 @@ def check_root_help(gcta, work):
         )
         logs = list(directory.glob("*.log"))
         assert not logs, f"{flag} created log files: {logs}"
+    assert help_outputs[0] == help_outputs[1], "--help and -h root help output differs"
 
 
 def check_version(gcta, work):

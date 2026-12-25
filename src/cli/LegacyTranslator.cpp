@@ -1823,6 +1823,35 @@ bool is_legacy_flag_invocation(int argc, char* argv[]) {
     return true;
 }
 
+const std::vector<std::string_view>& legacy_raw_flags() {
+    static const std::vector<std::string_view> FLAGS = [] {
+        std::vector<std::string_view> flags;
+        for (const std::string_view flag : known_legacy_flags()) {
+            if (is_noop_flag(flag) || flag == "--save-ram" ||
+                !unsupported_flag_error(flag).empty()) {
+                continue;
+            }
+            flags.push_back(flag);
+        }
+        return flags;
+    }();
+    return FLAGS;
+}
+
+const std::vector<std::string_view>& legacy_compatibility_noop_flags() {
+    static const std::vector<std::string_view> FLAGS = [] {
+        std::vector<std::string_view> flags;
+        for (const std::string_view flag : known_legacy_flags()) {
+            if ((is_noop_flag(flag) || flag == "--save-ram") &&
+                unsupported_flag_error(flag).empty()) {
+                flags.push_back(flag);
+            }
+        }
+        return flags;
+    }();
+    return FLAGS;
+}
+
 LegacyTranslateResult translate_legacy_argv(int argc, char* argv[]) {
     if (argc < 2 || argv == nullptr || argv[0] == nullptr) {
         return fail("no analysis has been launched by the option(s)");

@@ -32,6 +32,7 @@
 #include <cstddef>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cli {
@@ -177,6 +178,28 @@ std::string retired_flag_hint(const std::vector<std::string>& tokens) {
     return hint;
 }
 
+void print_wrapped_flag_list(const std::vector<std::string_view>& flags) {
+    constexpr std::size_t LINE_WIDTH = 80;
+    std::size_t line_length = 2;
+    bool first_on_line = true;
+    std::cout << "  ";
+    for (const std::string_view flag : flags) {
+        if (!first_on_line && line_length + 1 + flag.size() > LINE_WIDTH) {
+            std::cout << "\n  ";
+            line_length = 2;
+            first_on_line = true;
+        }
+        if (!first_on_line) {
+            std::cout << ' ';
+            ++line_length;
+        }
+        std::cout << flag;
+        line_length += flag.size();
+        first_on_line = false;
+    }
+    std::cout << '\n';
+}
+
 } // namespace
 
 void print_version_banner() {
@@ -247,7 +270,11 @@ void print_root_help() {
               << style_reset
               << "\n"
                  "\n"
-                 "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
+                 "Legacy raw flags:\n";
+    print_wrapped_flag_list(legacy_raw_flags());
+    std::cout << "\nCompatibility no-ops (accepted and ignored):\n";
+    print_wrapped_flag_list(legacy_compatibility_noop_flags());
+    std::cout << "\nSee https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
 }
 
 void print_version() {
