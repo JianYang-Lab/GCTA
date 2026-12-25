@@ -228,10 +228,10 @@ collect_from() {
     fi
     while IFS= read -r soname; do
         [ -n "${soname}" ] || continue
-        path="$(resolve_dependency "${file}" "${soname}")"
         if is_system_library "${soname}"; then
             continue
         fi
+        path="$(resolve_dependency "${file}" "${soname}")"
         register_library "${soname}" "${path}"
     done <<<"${names}"
 }

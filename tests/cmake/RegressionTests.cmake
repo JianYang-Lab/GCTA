@@ -222,6 +222,15 @@ if(LINUX AND GCTA_TARGET_IS_X86)
         ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GCTA_TEST_DLOPEN_OPENBLAS_UNAVAILABLE_LIBRARY=$<TARGET_FILE:gcta_test_dlopen_openblas_unavailable>")
 endif()
 
+if(LINUX)
+    add_test(
+        NAME package.linux_dependencies
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/package_dependencies_test.sh"
+            "${CMAKE_SOURCE_DIR}/scripts/linux/package.sh"
+    )
+    set_tests_properties(package.linux_dependencies PROPERTIES LABELS "unit;platform-linux" TIMEOUT 30)
+endif()
+
 # Linux and macOS share the runtime-only install contract; the smoke test
 # runs wherever it is registered and says on macOS what it cannot prove.
 if(UNIX)
