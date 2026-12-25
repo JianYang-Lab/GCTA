@@ -315,10 +315,15 @@ def check_ruff(root, ruff):
         check=False,
     )
     if result.returncode != 0:
-        for line in (result.stdout + result.stderr).splitlines():
+        lines = (result.stdout + result.stderr).splitlines()
+        matched = False
+        for line in lines:
             match = re.match(r"^(.*?):(\d+):\d+: (\w+) (.*)$", line)
             if match:
                 report(match.group(1), match.group(2), f"{match.group(3)} {match.group(4)}")
+                matched = True
+        if not matched:
+            report("ruff", 1, "\n".join(lines).strip() or "ruff check failed")
 
 
 def check_pragma_omp(files):
