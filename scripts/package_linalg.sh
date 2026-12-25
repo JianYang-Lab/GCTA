@@ -189,7 +189,9 @@ check_variant_tree() {
     done <<<"$(cd "${prefix}" && find . -mindepth 1 | LC_ALL=C sort | sed 's#^\./##')"
 }
 
-CONSUMER_EIGEN_DIR="${Eigen3_DIR:-}"
+# Reused build trees can resolve different Eigen configurations per variant.
+consumer_eigen_dirs=()
+variant_index=0
 for variant in ${VARIANTS}; do
     step "Build and install the ${variant} variant"
     build="${BUILD_DIR}/${variant}"
@@ -213,10 +215,11 @@ for variant in ${VARIANTS}; do
     # Eigen3_DIR, so a value that names an existing directory is handed to the
     # consumer; find_package leaves NOTFOUND there instead when the package
     # build fell back to the sources configured below.
-    if [ -z "${CONSUMER_EIGEN_DIR}" ]; then
+    consumer_eigen_dir="${Eigen3_DIR:-}"
+    if [ -z "${consumer_eigen_dir}" ]; then
         eigen_dir="$(sed -n 's/^Eigen3_DIR:[^=]*=//p' "${build}/CMakeCache.txt")"
         if [ -n "${eigen_dir}" ] && [ -d "${eigen_dir}" ]; then
-            CONSUMER_EIGEN_DIR="${eigen_dir}"
+            consumer_eigen_dir="${eigen_dir}"
         fi
     fi
     # The package build fetched the Eigen sources through CPM when no
@@ -224,40 +227,48 @@ for variant in ${VARIANTS}; do
     # configuration of its own, without tests and without an entry in the CMake
     # user package registry; it lives in the staging directory.
     eigen_source="$(sed -n 's/^GCTA_LINALG_EIGEN_SOURCE_DIR:[^=]*=//p' "${build}/CMakeCache.txt")"
-    if [ -z "${CONSUMER_EIGEN_DIR}" ] && [ -n "${eigen_source}" ]; then
-        CONSUMER_EIGEN_DIR="${WORK}/eigen-config"
-        run_logged "${WORK}/configure-eigen.log" \
-            cmake -S "${eigen_source}" -B "${CONSUMER_EIGEN_DIR}" -G Ninja \
+    if [ -z "${consumer_eigen_dir}" ] && [ -n "${eigen_source}" ]; then
+        consumer_eigen_dir="${WORK}/eigen-config-${variant}"
+        run_logged "${WORK}/configure-eigen-${variant}.log" \
+            cmake -S "${eigen_source}" -B "${consumer_eigen_dir}" -G Ninja \
                 -DBUILD_TESTING=OFF -DCMAKE_EXPORT_NO_PACKAGE_REGISTRY=ON
     fi
+    consumer_eigen_dirs[${variant_index}]="${consumer_eigen_dir}"
+    if [ -n "${consumer_eigen_dir}" ]; then
+        printf 'The %s consumer uses the Eigen configuration at %s\n' \
+            "${variant}" "${consumer_eigen_dir}"
+    fi
+    variant_index=$((variant_index + 1))
 done
-if [ -n "${CONSUMER_EIGEN_DIR}" ]; then
-    configure_arguments+=("-DEigen3_DIR=${CONSUMER_EIGEN_DIR}")
-    printf 'Consumers use the Eigen configuration at %s\n' "${CONSUMER_EIGEN_DIR}"
-fi
 
 # Consumes the installed packages of one directory tree: every variant of the
 # staging area before archiving and of the extracted tarball afterwards.
 consume() {
     local root="$1"
     local work="$2"
-    local variant_arguments=()
+    local consumer_arguments=()
     local variant
     local upper
+    local variant_index=0
     for variant in ${VARIANTS}; do
         upper="$(printf '%s' "${variant}" | tr '[:lower:]' '[:upper:]')"
-        variant_arguments+=("-DGCTA_LINALG_PREFIX_${upper}=${root}/${variant}")
+        consumer_arguments=()
+        if [ -n "${consumer_eigen_dirs[${variant_index}]}" ]; then
+            consumer_arguments+=("-DEigen3_DIR=${consumer_eigen_dirs[${variant_index}]}")
+        fi
+        cmake \
+            -DGCTA_LINALG_SOURCE_DIR="${PROJECT_ROOT}/linalg" \
+            -DGCTA_LINALG_WORK_DIR="${work}/${variant}" \
+            -DGCTA_LINALG_JOBS="${JOBS}" \
+            -DGCTA_LINALG_ARCH="${ARCH}" \
+            "-DGCTA_LINALG_VARIANTS=${variant}" \
+            "-DGCTA_LINALG_PREFIX_${upper}=${root}/${variant}" \
+            -DCMAKE_GENERATOR=Ninja \
+            ${configure_arguments[@]+"${configure_arguments[@]}"} \
+            ${consumer_arguments[@]+"${consumer_arguments[@]}"} \
+            -P "${PROJECT_ROOT}/tests/linalg_package_smoke.cmake"
+        variant_index=$((variant_index + 1))
     done
-    cmake \
-        -DGCTA_LINALG_SOURCE_DIR="${PROJECT_ROOT}/linalg" \
-        -DGCTA_LINALG_WORK_DIR="${work}" \
-        -DGCTA_LINALG_JOBS="${JOBS}" \
-        -DGCTA_LINALG_ARCH="${ARCH}" \
-        "-DGCTA_LINALG_VARIANTS=${VARIANTS// /;}" \
-        ${variant_arguments[@]+"${variant_arguments[@]}"} \
-        -DCMAKE_GENERATOR=Ninja \
-        ${configure_arguments[@]+"${configure_arguments[@]}"} \
-        -P "${PROJECT_ROOT}/tests/linalg_package_smoke.cmake"
 }
 
 step "Consume the staged packages"
