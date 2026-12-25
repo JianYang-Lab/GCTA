@@ -407,6 +407,13 @@ def selected_names(output):
     return [row[1] for row in rows[1:]], rows
 
 
+def assert_select_artifacts_byte_identical(first, second):
+    for suffix in SELECT_ARTIFACTS:
+        first_path = Path(f"{first}{suffix}")
+        second_path = Path(f"{second}{suffix}")
+        assert first_path.read_bytes() == second_path.read_bytes(), (first, second, suffix)
+
+
 def assert_cma_matches_conditional(output, conditional, context):
     actual_rows = read_table(Path(f"{output}.cma.cojo"))[1:]
     expected_by_name = {row[1]: row for row in read_table(Path(f"{conditional}.cma.cojo"))[1:]}
@@ -464,6 +471,15 @@ def check_conditional_recalculation(gcta, work):
         ["cojo", "select", "--bfile", prefix, "--summary-file", meta],
         thread_flag="--threads",
     )
+    selected_threads4 = run_gcta(
+        gcta,
+        work,
+        "issue20_last_rejection_threads4",
+        ["cojo", "select", "--bfile", prefix, "--summary-file", meta],
+        threads=4,
+        thread_flag="--threads",
+    )
+    assert_select_artifacts_byte_identical(selected, selected_threads4)
     selected_names_actual, _ = selected_names(selected)
     assert selected_names_actual == top_names, selected_names_actual
     assert Path(f"{selected}.jma.cojo").read_bytes() == Path(f"{top}.jma.cojo").read_bytes()
@@ -497,6 +513,15 @@ def check_equal_remaining_conditional(gcta, work):
         ["cojo", "select", "--top-snps", 2, "--bfile", prefix, "--summary-file", meta],
         thread_flag="--threads",
     )
+    top_threads4 = run_gcta(
+        gcta,
+        work,
+        "issue19_equal_top_threads4",
+        ["cojo", "select", "--top-snps", 2, "--bfile", prefix, "--summary-file", meta],
+        threads=4,
+        thread_flag="--threads",
+    )
+    assert_select_artifacts_byte_identical(top, top_threads4)
     loose = run_gcta(
         gcta,
         work,
@@ -557,6 +582,16 @@ def check_zero_p_selection(gcta, work):
         )
         names, _ = selected_names(output)
         assert names == ["rsY", "rsS"], (case, names)
+        if case == "xy":
+            output_threads4 = run_gcta(
+                gcta,
+                work,
+                "issue18_xy_threads4",
+                ["cojo", "select", "--bfile", prefix, "--summary-file", meta],
+                threads=4,
+                thread_flag="--threads",
+            )
+            assert_select_artifacts_byte_identical(output, output_threads4)
 
         conditional = run_gcta(
             gcta,
