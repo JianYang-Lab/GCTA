@@ -18,6 +18,7 @@
 
 #include <cstdlib>
 #include <string>
+#include <sys/sysctl.h>
 #include <unistd.h>
 
 std::string get_host_name() {
@@ -39,4 +40,14 @@ std::string get_host_name() {
 
 std::string get_os_name() {
     return "Mac";
+}
+
+std::string get_cpu_name() {
+    char buffer[256] = {};
+    std::size_t size = sizeof(buffer);
+    if (sysctlbyname("machdep.cpu.brand_string", buffer, &size, nullptr, 0) != 0) return "unknown";
+    const std::string name(buffer);
+    const std::size_t first = name.find_first_not_of(" \t\n\r");
+    const std::size_t last = name.find_last_not_of(" \t\n\r");
+    return first == std::string::npos ? "unknown" : name.substr(first, last - first + 1);
 }

@@ -17,6 +17,7 @@
 #include "infra/system_info.h"
 
 #include <cstdlib>
+#include <fstream>
 #include <string>
 #include <unistd.h>
 
@@ -39,4 +40,19 @@ std::string get_host_name() {
 
 std::string get_os_name() {
     return "Linux";
+}
+
+std::string get_cpu_name() {
+    std::ifstream cpuinfo("/proc/cpuinfo");
+    std::string line;
+    while (std::getline(cpuinfo, line)) {
+        if (line.rfind("model name", 0) != 0) continue;
+        const std::size_t colon = line.find(':');
+        if (colon == std::string::npos) continue;
+        const std::string value = line.substr(colon + 1);
+        const std::size_t first = value.find_first_not_of(" \t");
+        const std::size_t last = value.find_last_not_of(" \t");
+        if (first != std::string::npos) return value.substr(first, last - first + 1);
+    }
+    return "unknown";
 }

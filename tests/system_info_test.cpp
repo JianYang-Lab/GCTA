@@ -11,6 +11,10 @@ int fail(const char* message) {
 
 int main() {
     if (get_os_name().empty() || get_ss_evar().empty() || get_local_time().empty()) return fail("system helpers failed");
+    const std::string cpu_name = get_cpu_name();
+    if (cpu_name.empty() || cpu_name.find('\n') != std::string::npos || cpu_name.find('\r') != std::string::npos) {
+        return fail("CPU name was empty or contained a newline");
+    }
 
     // HOSTNAME wins when it is set and gethostname answers otherwise. The
     // original value is restored, so the environment of the process is the

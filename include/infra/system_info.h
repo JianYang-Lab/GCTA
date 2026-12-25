@@ -18,6 +18,7 @@
 
 #include <string>
 
+std::string get_cpu_name();
 std::string get_host_name();
 std::string get_local_time();
 std::string get_os_name();
