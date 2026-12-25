@@ -73,6 +73,8 @@ unset(_gcta_linalg_option)
 function(check_variant variant)
     string(TOUPPER "${variant}" _gcta_linalg_variant_upper)
     set(_gcta_linalg_build "${GCTA_LINALG_WORK_DIR}/${variant}/build")
+    set(_gcta_linalg_consumer_arguments)
+    set(_gcta_linalg_eigen_config "")
 
     if(DEFINED GCTA_LINALG_PREFIX_${_gcta_linalg_variant_upper})
         set(_gcta_linalg_prefix "${GCTA_LINALG_PREFIX_${_gcta_linalg_variant_upper}}")
@@ -91,6 +93,25 @@ function(check_variant variant)
             ${_gcta_linalg_configure_arguments})
         run("${CMAKE_COMMAND}" --build "${_gcta_linalg_build}" --parallel "${GCTA_LINALG_JOBS}")
         run("${CMAKE_COMMAND}" --install "${_gcta_linalg_build}")
+
+        # The package build fetched the Eigen sources through CPM when no
+        # Eigen3_DIR was given. It uses the headers only, so the consumer gets
+        # a configuration of its own, without tests and without an entry in
+        # the CMake user package registry; it is removed once the variant
+        # passed.
+        file(STRINGS "${_gcta_linalg_build}/CMakeCache.txt" _gcta_linalg_eigen_source_line
+            REGEX "^GCTA_LINALG_EIGEN_SOURCE_DIR:")
+        if(_gcta_linalg_eigen_source_line)
+            string(REGEX REPLACE "^[^=]*=" "" _gcta_linalg_eigen_source "${_gcta_linalg_eigen_source_line}")
+            set(_gcta_linalg_eigen_config "${GCTA_LINALG_WORK_DIR}/${variant}/eigen-config")
+            run("${CMAKE_COMMAND}"
+                -S "${_gcta_linalg_eigen_source}"
+                -B "${_gcta_linalg_eigen_config}"
+                -G "${CMAKE_GENERATOR}"
+                -DBUILD_TESTING=OFF
+                -DCMAKE_EXPORT_NO_PACKAGE_REGISTRY=ON)
+            list(APPEND _gcta_linalg_consumer_arguments "-DEigen3_DIR=${_gcta_linalg_eigen_config}")
+        endif()
     endif()
 
     # The layout a consumer relies on: the public headers with the infra
@@ -144,6 +165,7 @@ function(check_variant variant)
         -B "${_gcta_linalg_consumer}"
         -G "${CMAKE_GENERATOR}"
         "-DCMAKE_PREFIX_PATH=${_gcta_linalg_prefix}"
+        ${_gcta_linalg_consumer_arguments}
         ${_gcta_linalg_configure_arguments})
     run("${CMAKE_COMMAND}" --build "${_gcta_linalg_consumer}" --parallel "${GCTA_LINALG_JOBS}")
 
@@ -175,6 +197,9 @@ function(check_variant variant)
                 "${_gcta_linalg_output}")
         endif()
     endforeach()
+    if(_gcta_linalg_eigen_config)
+        file(REMOVE_RECURSE "${_gcta_linalg_eigen_config}")
+    endif()
     message(STATUS "gcta_linalg package: the ${variant} variant passed at ${_gcta_linalg_prefix}")
 endfunction()
 

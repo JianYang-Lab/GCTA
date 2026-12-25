@@ -69,14 +69,27 @@ set(GCTA_LINALG_EIGEN_VERSION 3.4.0)
 if(NOT TARGET Eigen3::Eigen)
     find_package(Eigen3 ${GCTA_LINALG_EIGEN_VERSION} EXACT QUIET NO_MODULE)
     if(NOT EIGEN3_FOUND AND _gcta_linalg_standalone)
+        # Only the headers of Eigen are needed here, and the consumer provides
+        # it again: the standalone build takes its sources and none of its build
+        # system, whose install rules, test suite and Fortran detection would
+        # otherwise become part of this build. Eigen's own configuration exports
+        # Eigen3::Eigen as an interface library over its source directory and
+        # nothing else, which is what this target repeats.
         include("${GCTA_ROOT}/cmake/CPM.cmake")
         CPMAddPackage(
             NAME eigen
             GITHUB_REPOSITORY eigen-mirror/eigen
             GIT_TAG ${GCTA_LINALG_EIGEN_VERSION}
-            OPTIONS
-            "EIGEN_BUILD_DOC OFF"
-            "EIGEN_BUILD_PKGCONFIG OFF")
+            DOWNLOAD_ONLY YES)
+        if(eigen_SOURCE_DIR)
+            add_library(Eigen3::Eigen INTERFACE IMPORTED)
+            set_target_properties(Eigen3::Eigen PROPERTIES
+                INTERFACE_INCLUDE_DIRECTORIES "${eigen_SOURCE_DIR}")
+            # scripts/package_linalg.sh and tests/linalg_package_smoke.cmake
+            # configure these sources once for the consumer of the package.
+            set(GCTA_LINALG_EIGEN_SOURCE_DIR "${eigen_SOURCE_DIR}" CACHE INTERNAL
+                "Eigen ${GCTA_LINALG_EIGEN_VERSION} sources fetched through CPM for this build")
+        endif()
     endif()
     if(NOT TARGET Eigen3::Eigen)
         message(FATAL_ERROR

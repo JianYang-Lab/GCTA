@@ -159,6 +159,36 @@ run_logged() {
     fi
 }
 
+# The install tree of one variant holds the package alone: its headers below
+# include/linalg and include/infra, and below the library directory (lib or
+# lib64) the archives beside cmake/gcta_linalg. A consumer provides the
+# dependencies of the package again, so anything else in the tree, such as an
+# Eigen below include/eigen3, is a packaging defect.
+check_variant_tree() {
+    local variant="$1"
+    local prefix="$2"
+    local entry
+    local library
+    local below
+    while IFS= read -r entry; do
+        [ -n "${entry}" ] || continue
+        library="${entry%%/*}"
+        below="${entry#*/}"
+        case "${entry}" in
+            include|include/linalg|include/infra|include/linalg/*|include/infra/*) continue ;;
+        esac
+        case "${library}" in
+            lib*) ;;
+            *) die "the ${variant} variant installed unexpected content: ${entry}" ;;
+        esac
+        case "${below}" in
+            "${entry}") continue ;;
+            cmake|cmake/gcta_linalg|cmake/gcta_linalg/*|libgcta_linalg*.a) continue ;;
+        esac
+        die "the ${variant} variant installed unexpected content: ${entry}"
+    done <<<"$(cd "${prefix}" && find . -mindepth 1 | LC_ALL=C sort | sed 's#^\./##')"
+}
+
 CONSUMER_EIGEN_DIR="${Eigen3_DIR:-}"
 for variant in ${VARIANTS}; do
     step "Build and install the ${variant} variant"
@@ -175,10 +205,17 @@ for variant in ${VARIANTS}; do
     run_logged "${WORK}/install-${variant}.log" cmake --install "${build}"
     ls "${prefix}"/lib*/cmake/gcta_linalg/gcta_linalgConfig.cmake >/dev/null 2>&1 \
         || die "the ${variant} variant did not install its package configuration"
-    # The package build fetched Eigen through CPM when no Eigen3_DIR was
-    # given; its configuration directory serves the consumer as well.
-    if [ -z "${CONSUMER_EIGEN_DIR}" ] && [ -f "${build}/_deps/eigen-build/Eigen3Config.cmake" ]; then
-        CONSUMER_EIGEN_DIR="${build}/_deps/eigen-build"
+    check_variant_tree "${variant}" "${prefix}"
+    # The package build fetched the Eigen sources through CPM when no
+    # Eigen3_DIR was given. It uses the headers only, so the consumer gets a
+    # configuration of its own, without tests and without an entry in the CMake
+    # user package registry; it lives in the staging directory.
+    eigen_source="$(sed -n 's/^GCTA_LINALG_EIGEN_SOURCE_DIR:[^=]*=//p' "${build}/CMakeCache.txt")"
+    if [ -z "${CONSUMER_EIGEN_DIR}" ] && [ -n "${eigen_source}" ]; then
+        CONSUMER_EIGEN_DIR="${WORK}/eigen-config"
+        run_logged "${WORK}/configure-eigen.log" \
+            cmake -S "${eigen_source}" -B "${CONSUMER_EIGEN_DIR}" -G Ninja \
+                -DBUILD_TESTING=OFF -DCMAKE_EXPORT_NO_PACKAGE_REGISTRY=ON
     fi
 done
 if [ -n "${CONSUMER_EIGEN_DIR}" ]; then
