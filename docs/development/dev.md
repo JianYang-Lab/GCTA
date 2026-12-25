@@ -223,9 +223,12 @@ Release suite and applicable gates pass:
   `tests/audit_coverage.py`. Default 8 jobs.
 - **Sanitizers** (`tests/run_sanitizer.sh`): integration tests and all unit tests
   except `analysis.cojo`, `infra.memory_info.linux` and `infra.memory_info.macos`
-  under ASan/UBSan. LSan is Linux-only and drives exactly LD, ACAT, BED GRM and BED
+  under ASan/UBSan. Leak checking (LeakSanitizer on Linux, the macOS `leaks` tool on
+  an unsanitized build on Apple Clang) drives exactly LD, ACAT, BED GRM and BED
   univariate REML; fastGWA is excluded because every BED fastGWA run reports
-  [K14](known_issues.md#k14-pgenreader-64-byte-leak). Default 4 jobs.
+  [K14](known_issues.md#k14-pgenreader-64-byte-leak), and the macOS tool excludes
+  only the OpenMP runtime's own
+  [K48](known_issues.md#k48-libomp-registration-retry-leak). Default 4 jobs.
 - **Reference differentials**: typed commands against `GCTA_LEGACY_REFERENCE`
   must match covered artifacts byte-for-byte. Linux-only; macOS runs typed-only.
   `GCTA_REQUIRE_REFERENCE=ON` errors on a missing reference and

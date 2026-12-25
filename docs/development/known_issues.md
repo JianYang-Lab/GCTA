@@ -16,6 +16,7 @@ many of the defects below.
 | K21 | The pinned legacy reference crashes (SIGSEGV in `FastFAM::process_fam_reg`, reading GLMM/SPA state that model loading never initializes) on the burden second step (`--load-model --burden --set-list`) built from an LR/MLM/exact `--model-only` save; the GLMM (`binary`) chain is valid and is the oracle. The typed command fails those models with a clean runtime error instead of reproducing the crash | `src/analysis/fastgwa/FastFAM.cpp` (reference build `2357c4a`) | burden adjudication, 2026-12; pinned by `analysis.fastgwa_matrix.burden_features` |
 | K22 | PGEN X-chromosome GRM construction drifted scientifically between HEAD and the pinned reference: the typed `grm build --pfile ... --xchr` matches HEAD raw, not the reference. The X scenario is pinned by the independent numerical oracle and must not be forced to a pinned byte comparison; BGEN X and the other BGEN/PGEN builds keep the normal reference differentials | X-chromosome GRM construction (reference build `2357c4a`) | production adjudication of the BGEN/PGEN typed inputs, 2026-12; pinned by `cli.typed_grm.v2_artifacts` pgen X oracle row |
 | K26 | `grm_manipulation::dosage_compensate` scales `matrix(i, j)` while testing `sex[keep[i]] * sex[keep[j]]`, so with `--keep`/`--remove` (which run before the subset) it scales the top-left block of the GRM instead of the kept entries; the pinned reference shares this across `grm write`, univariate and bivariate REML | `src/analysis/grm/GRMManipulation.cpp` | code review during the bivariate adjustment fix, 2026-12 |
+| K48 | On Apple Clang the macOS `leaks` step of the sanitizer gate excludes libomp's own registration retry: when a dead process has left `/tmp/__KMP_REGISTERED_LIB_<pid>` behind, the next gcta process that gets that pid leaks one 512-byte string of the OpenMP runtime at startup (details below) | Homebrew libomp 23.1.6, `__kmp_register_library_startup()` in `libomp.dylib` | macOS leak gate, 2026-12 |
 
 ### K14: PgenReader 64-byte leak
 
@@ -45,6 +46,60 @@ env LD_PRELOAD="$(gcc -print-file-name=libasan.so.8)" \
 The analysis itself completes, after which LeakSanitizer reports
 `64 byte(s) leaked in 1 allocation(s)` with `PgenReader::Load()` in the
 allocation stack.
+
+### K48: libomp registration retry leak
+
+Excluded on 2026-12-25: the allocation is the OpenMP runtime's,
+not GCTA's, and no change in this tree can free it.
+
+The macOS `leaks` tool reports `1 leak for 640 total leaked bytes` for one
+gcta process, with `__kmp_str_format` under `__kmp_register_library_startup`
+in the allocation stack, reached from the first OpenMP call of the process
+(`cli::RuntimeScope`). The 640 bytes are the size class of a 512-byte buffer.
+
+libomp registers itself in `/tmp/__KMP_REGISTERED_LIB_<pid>` and removes the
+file when `__kmp_unregister_library` runs at exit. A process that dies before
+then leaves the file behind: on macOS every unit-test executable that ends
+through `abort()`, `_exit()` or `std::terminate()` after initializing OpenMP,
+about 16 per `ctest` run. The next process that gets the same pid finds the
+stale registration, decides that the other copy of the runtime is dead, unlinks
+the file and registers again. The second round of the loop in
+`__kmp_register_library_startup` overwrites its global
+`temp_reg_status_file_name`, the string it formatted with `__kmp_str_format`
+for the first round, without freeing it. Process ids on macOS run up to 99998
+before they wrap around, so each stale file is hit again by about one process
+per 100000 launches; one leak step of the gate checks about 100 gcta processes.
+
+To reproduce on Apple Clang, give the process a stale registration file for
+every pid it could get:
+
+```sh
+first=$(($(sh -c 'echo $$') + 1))
+for pid in $(seq "${first}" "$((first + 400))"); do
+    printf '0x5dead000000-cafe1234-libomp.dylib' > "/tmp/__KMP_REGISTERED_LIB_${pid}"
+done
+leaks -atExit -- build/Sanitizer-leaks/gcta ld matrix \
+    --bfile tests/data/gcta_legacy/test --out /tmp/gcta-k48-probe --threads 1
+for pid in $(seq "${first}" "$((first + 400))"); do
+    rm -f "/tmp/__KMP_REGISTERED_LIB_${pid}"
+done
+```
+
+`tests/leaks_wrapper.sh` therefore runs `leaks` with
+`-exclude __kmp_str_format`. That is libomp's string formatter; GCTA code never
+calls it (`nm -u build/Sanitizer-leaks/gcta` lists only the `__kmpc_*` and
+`omp_*` entry points of the runtime), so the exclusion can only hide
+allocations of the runtime itself. An excluded allocation is still counted in
+the summary line, followed by `1 leak excluded (not printed)`, and `leaks`
+exits 0. K14 is not affected: its allocation stack runs through
+`PgenReader::Load()` and `Geno::read_geno_bed()`, not through
+`__kmp_str_format`; with both leaks in one process `leaks` prints the K14
+stack and exits 1.
+
+A libomp update that renames `__kmp_str_format` makes the exclusion stop
+matching. The gate then fails again on the first leak-checked process that
+hits a stale file, with the renamed function in the stack, instead of passing
+silently; update the exclusion and this entry together.
 
 ## Preserved legacy quirks
 

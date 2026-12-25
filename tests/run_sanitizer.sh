@@ -35,8 +35,8 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
     # assignments below stay empty.
     ASAN_LIBRARY=""
     # Apple's runtime aborts on detect_leaks=1 ("detect_leaks is not supported
-    # on this platform") and ships no LeakSanitizer, so the scenarios below can
-    # only run without leak checking.
+    # on this platform") and ships no LeakSanitizer, so the scenarios below get
+    # their leak check from the macOS leaks tool instead (see the LSan step).
     DETECT_LEAKS=0
 else
     # ASan aborts when its runtime is not first in the preload list. Configure
@@ -111,17 +111,27 @@ ctest --test-dir "${BUILD}" --output-on-failure --no-tests=error -j "${JOBS}" \
 unset LD_PRELOAD
 LSAN_WORK="${BUILD}/output/lsan"
 mkdir -p "${LSAN_WORK}"
-LSAN_WRAPPER="${BUILD}/gcta-lsan"
-cat > "${LSAN_WRAPPER}" <<EOF
+
+if [[ "${DETECT_LEAKS}" == "1" ]]; then
+    LSAN_WRAPPER="${BUILD}/gcta-lsan"
+    cat > "${LSAN_WRAPPER}" <<EOF
 #!/bin/sh
 LD_PRELOAD="${ASAN_LIBRARY}" ASAN_OPTIONS="detect_leaks=${DETECT_LEAKS}:abort_on_error=1:allocator_may_return_null=1" exec "${BUILD}/gcta" "\$@"
 EOF
-chmod +x "${LSAN_WRAPPER}"
-
-if [[ "${DETECT_LEAKS}" == "1" ]]; then
+    chmod +x "${LSAN_WRAPPER}"
     echo "Running LSan on non-PGEN workflows, including BED genotype loading; the known PgenReader leak is not suppressed."
 else
-    echo "Apple Clang's sanitizer runtime has no LeakSanitizer; running the non-PGEN scenarios under ASan and UBSan only."
+    # Apple Clang's runtime has no LeakSanitizer and the macOS leaks tool cannot
+    # inspect an ASan process, so the same scenarios run against an unsanitized
+    # build of the same sources. Its directory sits beside the sanitizer build
+    # and is reused between runs; only gcta is built.
+    LEAKS_BUILD="${BUILD%/}-leaks"
+    cmake -S "${ROOT}" -B "${LEAKS_BUILD}" -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo -DGCTA_SANITIZE= "${CMAKE_ARGS[@]}"
+    cmake --build "${LEAKS_BUILD}" -j "${JOBS}" --target gcta
+    export GCTA_LEAKS_BINARY="${LEAKS_BUILD}/gcta"
+    LSAN_WRAPPER="${ROOT}/tests/leaks_wrapper.sh"
+    echo "Running the macOS leaks tool on non-PGEN workflows, including BED genotype loading; the only excluded allocation is libomp's own registration retry (K48 in docs/development/known_issues.md)."
 fi
 # Run the drivers under the interpreter CMake selected for the tests, as ctest
 # does: the system python3 on macOS is 3.9, too old for the strict= keyword
