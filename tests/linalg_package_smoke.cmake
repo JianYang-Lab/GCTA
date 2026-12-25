@@ -94,6 +94,27 @@ function(check_variant variant)
         run("${CMAKE_COMMAND}" --build "${_gcta_linalg_build}" --parallel "${GCTA_LINALG_JOBS}")
         run("${CMAKE_COMMAND}" --install "${_gcta_linalg_build}")
 
+        # The consumer provides Eigen again and, told no directory, searches
+        # for it by itself, so it depends on what its own search reaches and
+        # not on the Eigen the package was built with. The build tree records
+        # what its configure found as Eigen3_DIR; find_package leaves NOTFOUND
+        # there instead when the build fell back to the sources configured
+        # below. An Eigen3_DIR from the command line still comes first.
+        set(_gcta_linalg_eigen_dir "")
+        if(NOT DEFINED Eigen3_DIR)
+            file(STRINGS "${_gcta_linalg_build}/CMakeCache.txt" _gcta_linalg_eigen_dir_line
+                REGEX "^Eigen3_DIR:")
+            string(REGEX REPLACE "^[^=]*=" "" _gcta_linalg_eigen_dir "${_gcta_linalg_eigen_dir_line}")
+            if(NOT IS_DIRECTORY "${_gcta_linalg_eigen_dir}")
+                set(_gcta_linalg_eigen_dir "")
+            endif()
+        endif()
+        if(_gcta_linalg_eigen_dir)
+            list(APPEND _gcta_linalg_consumer_arguments "-DEigen3_DIR=${_gcta_linalg_eigen_dir}")
+            message(STATUS "gcta_linalg package: the ${variant} consumer uses the Eigen configuration "
+                "its build found at ${_gcta_linalg_eigen_dir}")
+        endif()
+
         # The package build fetched the Eigen sources through CPM when no
         # Eigen3_DIR was given. It uses the headers only, so the consumer gets
         # a configuration of its own, without tests and without an entry in
@@ -101,7 +122,7 @@ function(check_variant variant)
         # passed.
         file(STRINGS "${_gcta_linalg_build}/CMakeCache.txt" _gcta_linalg_eigen_source_line
             REGEX "^GCTA_LINALG_EIGEN_SOURCE_DIR:")
-        if(_gcta_linalg_eigen_source_line)
+        if(NOT _gcta_linalg_eigen_dir AND _gcta_linalg_eigen_source_line)
             string(REGEX REPLACE "^[^=]*=" "" _gcta_linalg_eigen_source "${_gcta_linalg_eigen_source_line}")
             set(_gcta_linalg_eigen_config "${GCTA_LINALG_WORK_DIR}/${variant}/eigen-config")
             run("${CMAKE_COMMAND}"

@@ -206,6 +206,19 @@ for variant in ${VARIANTS}; do
     ls "${prefix}"/lib*/cmake/gcta_linalg/gcta_linalgConfig.cmake >/dev/null 2>&1 \
         || die "the ${variant} variant did not install its package configuration"
     check_variant_tree "${variant}" "${prefix}"
+    # The consumer provides Eigen again and, told no directory, searches for it
+    # by itself, so it depends on what its own search reaches (the CMake user
+    # package registry) and not on the Eigen the package was built with. A build
+    # tree that was configured before keeps the Eigen its configure found in
+    # Eigen3_DIR, so a value that names an existing directory is handed to the
+    # consumer; find_package leaves NOTFOUND there instead when the package
+    # build fell back to the sources configured below.
+    if [ -z "${CONSUMER_EIGEN_DIR}" ]; then
+        eigen_dir="$(sed -n 's/^Eigen3_DIR:[^=]*=//p' "${build}/CMakeCache.txt")"
+        if [ -n "${eigen_dir}" ] && [ -d "${eigen_dir}" ]; then
+            CONSUMER_EIGEN_DIR="${eigen_dir}"
+        fi
+    fi
     # The package build fetched the Eigen sources through CPM when no
     # Eigen3_DIR was given. It uses the headers only, so the consumer gets a
     # configuration of its own, without tests and without an entry in the CMake
@@ -220,6 +233,7 @@ for variant in ${VARIANTS}; do
 done
 if [ -n "${CONSUMER_EIGEN_DIR}" ]; then
     configure_arguments+=("-DEigen3_DIR=${CONSUMER_EIGEN_DIR}")
+    printf 'Consumers use the Eigen configuration at %s\n' "${CONSUMER_EIGEN_DIR}"
 fi
 
 # Consumes the installed packages of one directory tree: every variant of the
