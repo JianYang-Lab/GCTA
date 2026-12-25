@@ -1997,6 +1997,19 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
     }
 }
 
+namespace {
+
+// Geno::move_geno copies up to MAX_MOVE_MARKERS raw marker rows into this
+// per-thread buffer, zero-padded to whole words. It must stay at namespace
+// scope: the OpenMP workers of that loop use the buffer without passing a
+// declaration inside the function, so a function-local static thread_local
+// never registered its destructor on them and their buffers leaked at thread
+// exit. At namespace scope every thread registers the destructor when it first
+// uses the buffer.
+thread_local std::vector<uint64_t> padded_marker_buf;
+
+} // namespace
+
 void Geno::move_geno(uint8_t* genobuf, uint64_t* keep_list, uint32_t num_raw_sample, uint32_t num_keep_sample, uint32_t num_marker, uint64_t* geno_buf) {
 
     const uint32_t num_byte_keep_geno = (num_keep_sample + 3) / 4;
@@ -2005,13 +2018,12 @@ void Geno::move_geno(uint8_t* genobuf, uint64_t* keep_list, uint32_t num_raw_sam
     const uint32_t padded_bytes = ((num_byte_per_marker + 7) / 8) * 8;
     const uint32_t padded_words = padded_bytes / 8;
     const bool needs_padding = (num_byte_per_marker % 8) != 0;
-    static thread_local std::vector<uint64_t> padded;
 
     const int move_markers = MAX_MOVE_MARKERS;
     #pragma omp parallel for schedule(dynamic)
     for (uint32_t index = 0; index < num_marker; index += move_markers) {
-        if (needs_padding && padded.size() != move_markers * padded_words) {
-            padded.resize(move_markers * padded_words);
+        if (needs_padding && padded_marker_buf.size() != move_markers * padded_words) {
+            padded_marker_buf.resize(move_markers * padded_words);
         }
         std::array<uint64_t*, MAX_MOVE_MARKERS> pbuf;
         std::array<uint64_t*, MAX_MOVE_MARKERS> gbuf;
@@ -2020,7 +2032,7 @@ void Geno::move_geno(uint8_t* genobuf, uint64_t* keep_list, uint32_t num_raw_sam
             uint32_t start_index = index + i;
             if (start_index < num_marker) {
                 if (needs_padding) {
-                    uint64_t* slot = padded.data() + i * padded_words;
+                    uint64_t* slot = padded_marker_buf.data() + i * padded_words;
                     memset(slot, 0, padded_bytes);
                     memcpy(slot, genobuf + start_index * num_byte_per_marker, num_byte_per_marker);
                     pbuf[i] = slot;
