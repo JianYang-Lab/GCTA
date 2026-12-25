@@ -1391,6 +1391,80 @@ bool test_select_entry() {
         std::vector<int> remaining{10, 2, 8, 4};
         cojo::Vector<Scalar> effects, standard_errors, pvalues;
         std::vector<int> events;
+        std::vector<std::vector<int>> insert_remaining;
+        const cojo::EntryConditional<Scalar> conditional_callback =
+            [&](const std::vector<int>&, const std::vector<int>&, cojo::Vector<Scalar>& callback_effects,
+                cojo::Vector<Scalar>& se, cojo::Vector<Scalar>& callback_pvalues) {
+                events.push_back(1000);
+                callback_effects = cojo::Vector<Scalar>::Constant(4, Scalar(20.0));
+                se = cojo::Vector<Scalar>::Constant(4, Scalar(1.0));
+                callback_pvalues.resize(4);
+                callback_pvalues << Scalar(0.004), Scalar(0.02), Scalar(0.001), Scalar(0.003);
+            };
+        const cojo::EntryInsert<Scalar> insert_callback =
+            [&](const std::vector<int>&, int insert_index) {
+                events.push_back(insert_index);
+                insert_remaining.push_back(remaining);
+                return false;
+            };
+        cojo::EntryState<Scalar> state{
+            selected,
+            remaining,
+            effects,
+            standard_errors,
+            pvalues,
+            conditional_callback,
+            insert_callback,
+        };
+        if (!check(!cojo::select_entry(state, cutoff), "COJO entry exhausted rejection accepted a candidate")) return false;
+        if (!check(events == std::vector<int>{1000, 8, 4, 10, 2},
+                   "COJO entry exhausted rejection callback order differs") ||
+            !check(insert_remaining == std::vector<std::vector<int>>{
+                                           {10, 2, 8, 4}, {10, 2, 4}, {10, 2}, {2}},
+                   "COJO entry exhausted rejection saw wrong remaining indices") ||
+            !check(selected == std::vector<int>{6, 1}, "COJO entry exhausted rejection changed selection") || !check(remaining.empty(), "COJO entry exhausted rejection did not drain remaining indices")) return false;
+    }
+
+    {
+        std::vector<int> selected{2, 6};
+        std::vector<int> remaining;
+        cojo::Vector<Scalar> effects = cojo::Vector<Scalar>::Constant(1, Scalar(40.0));
+        cojo::Vector<Scalar> standard_errors = cojo::Vector<Scalar>::Constant(1, Scalar(41.0));
+        cojo::Vector<Scalar> pvalues = cojo::Vector<Scalar>::Constant(1, Scalar(42.0));
+        int conditional_calls = 0, insert_calls = 0;
+        const cojo::EntryConditional<Scalar> conditional_callback =
+            [&](const std::vector<int>&, const std::vector<int>&, cojo::Vector<Scalar>& callback_effects,
+                cojo::Vector<Scalar>& se, cojo::Vector<Scalar>& callback_pvalues) {
+                conditional_calls++;
+                callback_effects.resize(0);
+                se.resize(0);
+                callback_pvalues.resize(0);
+            };
+        const cojo::EntryInsert<Scalar> insert_callback =
+            [&](const std::vector<int>&, int) {
+                insert_calls++;
+                return true;
+            };
+        cojo::EntryState<Scalar> state{
+            selected,
+            remaining,
+            effects,
+            standard_errors,
+            pvalues,
+            conditional_callback,
+            insert_callback,
+        };
+        if (!check(!cojo::select_entry(state, cutoff), "COJO empty entry accepted a candidate") ||
+            !check(conditional_calls == 1 && insert_calls == 0, "COJO empty entry made wrong callbacks") ||
+            !check(selected == std::vector<int>{2, 6}, "COJO empty entry changed selection") ||
+            !check(remaining.empty(), "COJO empty entry changed remaining indices")) return false;
+    }
+
+    {
+        std::vector<int> selected{6, 1};
+        std::vector<int> remaining{10, 2, 8, 4};
+        cojo::Vector<Scalar> effects, standard_errors, pvalues;
+        std::vector<int> events;
         std::vector<std::vector<int>> insert_selected, insert_remaining;
         const cojo::EntryConditional<Scalar> conditional_callback =
             [&](const std::vector<int>&, const std::vector<int>&, cojo::Vector<Scalar>& callback_effects,

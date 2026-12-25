@@ -508,7 +508,7 @@ bool cojo::select_entry(const EntryState<Scalar>& state, double p_cutoff) {
         pvalue_buffer[i] = state.pvalues_[i];
         absolute_z_buf[i] = std::abs(state.effects_[i] / state.standard_errors_[i]);
     }
-    while (true) {
+    while (!pvalue_buffer.empty()) {
         int min_index = static_cast<int>(
             std::min_element(pvalue_buffer.begin(), pvalue_buffer.end()) - pvalue_buffer.begin());
         if (pvalue_buffer[min_index] == 0.0) {
@@ -530,6 +530,7 @@ bool cojo::select_entry(const EntryState<Scalar>& state, double p_cutoff) {
         absolute_z_buf.erase(absolute_z_buf.begin() + min_index);
         state.remaining_.erase(state.remaining_.begin() + min_index);
     }
+    return false;
 }
 
 template <typename Scalar>
