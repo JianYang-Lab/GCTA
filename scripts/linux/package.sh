@@ -76,12 +76,13 @@ Environment:
   PATCHELF                  patchelf executable (default: patchelf on PATH)
   APP_IMAGE_TOOL_BIN        appimagetool executable (required)
   APP_IMAGE_RUNTIME_FILE    type2 runtime file (optional; pinned recommended)
-  OPENBLAS_LIB              libopenblaso.so.0 to bundle (default: ldconfig)
+  OPENBLAS_LIB              OpenMP libopenblaso.so.0 or libopenblas.so.0 to bundle
+                            (default: ldconfig)
   GCTA_PACKAGE_MAX_GLIBC    Maximum GLIBC symbol version (default: 2.35)
   KEEP_STAGE=1              Keep the staging directory after success
 
 The package includes GSL, zlib, OpenMP, libstdc++, libgcc, MKL (including its
-CPU dispatch and VML modules) and libopenblaso with its transitive libraries.
+CPU dispatch and VML modules) and OpenMP OpenBLAS with its transitive libraries.
 glibc, the dynamic loader and the other base-system libraries are not bundled.
 EOF
 }
@@ -322,16 +323,16 @@ else
         resolved="$(realpath -e -- "${candidate}" 2>/dev/null)" \
             || die "cannot resolve OpenBLAS candidate: ${candidate}"
         OPENBLAS_CANDIDATES+=("${resolved}")
-    done < <("${LDCONFIG}" -p | awk '$1 == "libopenblaso.so.0" { print $NF }')
+    done < <("${LDCONFIG}" -p | awk '$1 == "libopenblaso.so.0" || $1 == "libopenblas.so.0" { print $NF }')
     [ "${#OPENBLAS_CANDIDATES[@]}" -gt 0 ] \
-        || die "libopenblaso.so.0 not found; install OpenBLAS or set OPENBLAS_LIB"
+        || die "OpenMP OpenBLAS not found (libopenblaso.so.0 or libopenblas.so.0); install OpenBLAS or set OPENBLAS_LIB"
     mapfile -t OPENBLAS_UNIQUE < <(printf '%s\n' "${OPENBLAS_CANDIDATES[@]}" | LC_ALL=C sort -u)
     case "${#OPENBLAS_UNIQUE[@]}" in
         1)
             OPENBLAS_PATH="${OPENBLAS_UNIQUE[0]}"
             ;;
         *)
-            die "ambiguous libopenblaso.so.0 copies: ${OPENBLAS_UNIQUE[*]}; set OPENBLAS_LIB"
+            die "ambiguous OpenBLAS runtime copies: ${OPENBLAS_UNIQUE[*]}; set OPENBLAS_LIB"
             ;;
     esac
 fi
@@ -340,8 +341,17 @@ OPENBLAS_SONAME="$(readelf -d "${OPENBLAS_PATH}" 2>/dev/null \
 case "${OPENBLAS_SONAME:-$(basename "${OPENBLAS_PATH}")}" in
     libopenblaso.so*|libopenblaso-*.so)
         ;;
+    libopenblas.so*)
+        # Debian/Ubuntu share the generic SONAME between threading variants;
+        # only the OpenMP build is compatible with GCTA's runtime override.
+        OPENBLAS_NEEDED="$(needed_sonames "${OPENBLAS_PATH}")" \
+            || die "readelf failed for ${OPENBLAS_PATH}"
+        if ! grep -qx 'libgomp.so.1' <<<"${OPENBLAS_NEEDED}"; then
+            die "generic OpenBLAS is not the OpenMP variant (DT_NEEDED libgomp.so.1 missing): ${OPENBLAS_PATH}"
+        fi
+        ;;
     *)
-        die "OPENBLAS_LIB is not the LP64 OpenMP runtime libopenblaso.so.0: ${OPENBLAS_PATH} (SONAME ${OPENBLAS_SONAME:-unknown})"
+        die "OPENBLAS_LIB is not an LP64 OpenMP OpenBLAS runtime (expected libopenblaso.so.0 or libopenblas.so.0 with DT_NEEDED libgomp.so.1): ${OPENBLAS_PATH} (SONAME ${OPENBLAS_SONAME:-unknown})"
         ;;
 esac
 register_library "libopenblaso.so.0" "${OPENBLAS_PATH}"
@@ -456,6 +466,9 @@ check_ldd() {
     fi
     while IFS= read -r soname; do
         [ -n "${soname}" ] || continue
+        if is_system_library "${soname}"; then
+            continue
+        fi
         line="$(awk -v name="${soname}" '$1 == name { print; exit }' <<<"${output}")"
         [ -n "${line}" ] || die "ldd did not report ${soname} for ${file}"
         case "${line}" in
@@ -463,9 +476,6 @@ check_ldd() {
         esac
         path="$(awk '{ print $3 }' <<<"${line}")"
         [ -n "${path}" ] || die "cannot parse ldd output for ${soname}: ${line}"
-        if is_system_library "${soname}"; then
-            continue
-        fi
         real="$(realpath -e -- "${path}" 2>/dev/null)" || die "cannot resolve ${path}"
         case "${real}" in
             "${root_real}"/*) ;;
