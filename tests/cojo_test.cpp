@@ -657,7 +657,7 @@ bool test_insert_b_and_z_collinear_failure() {
     if (!check(cojo::initialize_b(input, {0, 2}, ld_matrix, sample_size_weighted_ld, inverse_ld, inverse_sample_size_weighted_ld, genotype_variance_sample_size),
                "COJO failed insertion base B initialization failed")) return false;
     cojo::initialize_z(input, {0, 2}, reference_ld, sample_size_weighted_reference_ld);
-    const cojo::Sparse<Scalar> old_b(ld_matrix), old_sample_size_weighted_ld(sample_size_weighted_ld), old_inverse_sample_size_weighted_ld(inverse_sample_size_weighted_ld), old_z(reference_ld), old_sample_size_weighted_reference_ld(sample_size_weighted_reference_ld);
+    const cojo::Sparse<Scalar> old_b(ld_matrix), old_sample_size_weighted_ld(sample_size_weighted_ld), old_inverse_ld(inverse_ld), old_inverse_sample_size_weighted_ld(inverse_sample_size_weighted_ld), old_z(reference_ld), old_sample_size_weighted_reference_ld(sample_size_weighted_reference_ld);
     const cojo::Vector<Scalar> old_genotype_variance_sample_size(genotype_variance_sample_size);
     int collinear_removals = 0;
     cojo::SparseInsertionState<Scalar> state{
@@ -691,12 +691,10 @@ bool test_insert_b_and_z_collinear_failure() {
     if (!check(!cojo::initialize_b(failing_input, {0, 1, 2}, attempt_b, attempt_b_n, attempt_b_i,
                                    attempt_b_n_i, attempt_d_n),
                "COJO full collinear initialization was accepted")) return false;
-    const cojo::Matrix<Scalar> attempt_b_i_dense(attempt_b_i);
     if (!check(collinear_removals == 1, "COJO failed insertion did not increment the counter") ||
         !check(same_sparse(ld_matrix, old_b), "COJO failed insertion did not restore B") ||
         !check(same_sparse(sample_size_weighted_ld, old_sample_size_weighted_ld), "COJO failed insertion did not restore B_N") ||
-        !check(inverse_ld.rows() == 3 && inverse_ld.cols() == 3, "COJO failed insertion did not resize B inverse") ||
-        !check(matches(inverse_ld, attempt_b_i_dense, false), "COJO failed insertion B inverse differs") ||
+        !check(same_sparse(inverse_ld, old_inverse_ld), "COJO failed insertion did not restore B inverse") ||
         !check(same_sparse(inverse_sample_size_weighted_ld, old_inverse_sample_size_weighted_ld), "COJO failed insertion changed B_N inverse") ||
         !check(same_sparse(reference_ld, old_z), "COJO failed insertion changed Z") ||
         !check(same_sparse(sample_size_weighted_reference_ld, old_sample_size_weighted_reference_ld), "COJO failed insertion changed Z_N")) return false;

@@ -265,10 +265,267 @@ def conditional_on_rs_s_oracle(genotypes, summary):
         return result
 
 
+def write_two_covariate_fixture(work):
+    """Write the nine-SNP rsA/rsB/rsC panel from issues #19 and #20."""
+    sample_count = 400
+    summary_sample_size = 100000
+    rng = random.Random(1)
+
+    def haplotypes(frequency):
+        return [int(rng.random() < frequency) for _ in range(2 * sample_count)]
+
+    rs_a = haplotypes(0.08)
+    rs_b = [0 if allele else int(rng.random() < 0.45) for allele in rs_a]
+    rs_c = [(a | b) ^ int(rng.random() < 0.015) for a, b in zip(rs_a, rs_b, strict=True)]
+    haplotypes_by_name = dict(
+        zip(
+            ("rsA", "rsB", "rsC", "rsN1", "rsN2", "rsN3", "rsN4", "rsN5", "rsN6"),
+            [rs_a, rs_b, rs_c] + [haplotypes(0.2 + 0.05 * index) for index in range(6)],
+            strict=True,
+        )
+    )
+    names = tuple(haplotypes_by_name)
+    genotypes = {
+        snp: [haplotypes[2 * index] + haplotypes[2 * index + 1] for index in range(sample_count)]
+        for snp, haplotypes in haplotypes_by_name.items()
+    }
+    prefix = Path(work) / "input" / "issue19_20"
+    write_plink(prefix, [genotypes[snp] for snp in names])
+    prefix.with_suffix(".bim").write_text(
+        "".join(f"1 {snp} 0 {1000 * (index + 1)} A G\n" for index, snp in enumerate(names)), encoding="utf-8"
+    )
+    prefix.with_suffix(".map").write_text(
+        "".join(f"1 {snp} 0 {1000 * (index + 1)}\n" for index, snp in enumerate(names)), encoding="utf-8"
+    )
+
+    beta_by_name = {"rsA": 0.05, "rsB": -0.10, "rsC": 0.12}
+    summary = {}
+    lines = []
+    for index, snp in enumerate(names):
+        frequency = sum(genotypes[snp]) / (2 * sample_count)
+        standard_error = (2 * frequency * (1 - frequency) * summary_sample_size) ** -0.5
+        beta = beta_by_name.get(snp, 0.001 * (index - 5))
+        p_value = math.erfc(abs(beta / standard_error) / math.sqrt(2.0))
+        frequency_text = f"{frequency:.4f}"
+        beta_text = f"{beta:.5f}"
+        se_text = f"{standard_error:.5f}"
+        summary[snp] = (frequency_text, beta_text, se_text)
+        lines.append(f"{snp} A G {frequency_text} {beta_text} {se_text} {p_value:.4g} {summary_sample_size}\n")
+    meta = Path(work) / "input" / "issue19_20.ma"
+    meta.write_text("SNP A1 A2 freq b se p N\n" + "".join(lines), encoding="utf-8")
+    return prefix, meta, genotypes, summary
+
+
+def conditional_two_covariate_oracle(genotypes, summary, selected):
+    """Independently evaluate summary conditional statistics for two covariates."""
+    assert len(selected) == 2
+    with localcontext() as context:
+        context.prec = 80
+        sample_count = Decimal(len(next(iter(genotypes.values()))))
+        summary_sample_size = Decimal(100000)
+        parsed = {snp: tuple(Decimal(value) for value in values) for snp, values in summary.items()}
+        heterozygosity = {
+            snp: Decimal(2) * frequency * (Decimal(1) - frequency) for snp, (frequency, _, _) in parsed.items()
+        }
+        phenotypic_variances = []
+        for snp, (_, beta, standard_error) in parsed.items():
+            variance = heterozygosity[snp]
+            phenotypic_variances.append(
+                variance * summary_sample_size * standard_error**2
+                + variance * beta**2 * summary_sample_size / (summary_sample_size - Decimal(1))
+            )
+        phenotypic_variance = sorted(phenotypic_variances)[len(phenotypic_variances) // 2]
+        effective_sample_size = {
+            snp: (phenotypic_variance - heterozygosity[snp] * beta**2) / (heterozygosity[snp] * standard_error**2)
+            + Decimal(1)
+            for snp, (_, beta, standard_error) in parsed.items()
+        }
+        means = {snp: Decimal(sum(values)) / sample_count for snp, values in genotypes.items()}
+        centered = {snp: [Decimal(value) - means[snp] for value in values] for snp, values in genotypes.items()}
+
+        def covariance(first, second):
+            return (
+                sum(
+                    first_value * second_value
+                    for first_value, second_value in zip(centered[first], centered[second], strict=True)
+                )
+                / sample_count
+            )
+
+        def weighted_covariance(first, second):
+            return (
+                covariance(first, second)
+                * min(effective_sample_size[first], effective_sample_size[second])
+                * (
+                    heterozygosity[first]
+                    * heterozygosity[second]
+                    / (covariance(first, first) * covariance(second, second))
+                ).sqrt()
+            )
+
+        def inverse_2x2(matrix):
+            determinant = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0]
+            return (
+                (matrix[1][1] / determinant, -matrix[0][1] / determinant),
+                (-matrix[1][0] / determinant, matrix[0][0] / determinant),
+            )
+
+        def matrix_vector(matrix, vector):
+            return tuple(sum(row[index] * vector[index] for index in range(2)) for row in matrix)
+
+        reference_ld = tuple(tuple(covariance(first, second) for second in selected) for first in selected)
+        weighted_ld = tuple(tuple(weighted_covariance(first, second) for second in selected) for first in selected)
+        inverse_reference_ld = inverse_2x2(reference_ld)
+        inverse_weighted_ld = inverse_2x2(weighted_ld)
+        diagonal = {snp: heterozygosity[snp] * effective_sample_size[snp] for snp in parsed}
+        selected_beta = tuple(Decimal(summary[snp][1]) for snp in selected)
+        result = {}
+        for snp, (_, beta, _) in parsed.items():
+            if snp in selected:
+                continue
+            reference_cross = tuple(covariance(first, snp) for first in selected)
+            collinearity = sum(
+                reference_cross[index] * value
+                for index, value in enumerate(matrix_vector(inverse_reference_ld, reference_cross))
+            ) / covariance(snp, snp)
+            assert collinearity < Decimal("0.9"), (snp, collinearity)
+            weighted_cross = tuple(weighted_covariance(first, snp) for first in selected)
+            inverse_product = matrix_vector(inverse_weighted_ld, weighted_cross)
+            conditional_beta = (
+                beta
+                - sum(inverse_product[index] * diagonal[selected[index]] * selected_beta[index] for index in range(2))
+                / diagonal[snp]
+            )
+            conditional_se = (phenotypic_variance / diagonal[snp]).sqrt()
+            result[snp] = (conditional_beta, conditional_se, conditional_beta / conditional_se)
+        return result
+
+
 def selected_names(output):
     path = Path(f"{output}.jma.cojo")
     rows = read_table(path)
     return [row[1] for row in rows[1:]], rows
+
+
+def assert_cma_matches_conditional(output, conditional, context):
+    actual_rows = read_table(Path(f"{output}.cma.cojo"))[1:]
+    expected_by_name = {row[1]: row for row in read_table(Path(f"{conditional}.cma.cojo"))[1:]}
+    assert actual_rows, context
+    for row in actual_rows:
+        expected = expected_by_name[row[1]]
+        for column in (10, 11, 12):
+            if row[column] == "NA" or expected[column] == "NA":
+                assert row[column] == expected[column], (context, row[1], column, row[column], expected[column])
+                continue
+            assert math.isclose(float(row[column]), float(expected[column]), rel_tol=2e-5, abs_tol=1e-12), (
+                context,
+                row[1],
+                column,
+                row[column],
+                expected[column],
+            )
+
+
+def assert_cma_matches_oracle(rows, oracle, context):
+    for row in rows[1:]:
+        expected_beta, expected_se, expected_z = oracle[row[1]]
+        expected_p = math.erfc(abs(float(expected_z)) / math.sqrt(2.0))
+        for column, expected, tolerance in (
+            (10, float(expected_beta), 2e-5),
+            (11, float(expected_se), 2e-5),
+            (12, expected_p, 2e-4),
+        ):
+            assert math.isclose(float(row[column]), expected, rel_tol=tolerance, abs_tol=1e-12), (
+                context,
+                row[1],
+                column,
+                row[column],
+                expected,
+            )
+
+
+def check_conditional_recalculation(gcta, work):
+    prefix, meta, genotypes, summary = write_two_covariate_fixture(work)
+    given = Path(work) / "input" / "issue19_20_given.txt"
+    given.write_text("rsB\nrsC\n", encoding="utf-8")
+    top = run_gcta(
+        gcta,
+        work,
+        "issue19_two_covariate_top",
+        ["cojo", "select", "--top-snps", 2, "--bfile", prefix, "--summary-file", meta],
+        thread_flag="--threads",
+    )
+    top_names, _ = selected_names(top)
+    assert top_names == ["rsB", "rsC"], top_names
+    selected = run_gcta(
+        gcta,
+        work,
+        "issue20_last_rejection",
+        ["cojo", "select", "--bfile", prefix, "--summary-file", meta],
+        thread_flag="--threads",
+    )
+    selected_names_actual, _ = selected_names(selected)
+    assert selected_names_actual == top_names, selected_names_actual
+    assert Path(f"{selected}.jma.cojo").read_bytes() == Path(f"{top}.jma.cojo").read_bytes()
+    assert Path(f"{selected}.ldr.cojo").read_bytes() == Path(f"{top}.ldr.cojo").read_bytes()
+    log = selected.with_suffix(".log").read_text(encoding="utf-8")
+    assert "1 SNPs filtered by collinearity test" in log
+    selected_rows = read_table(Path(f"{selected}.cma.cojo"))
+    assert "rsA" not in {row[1] for row in selected_rows[1:]}
+
+    conditional = run_gcta(
+        gcta,
+        work,
+        "issue19_20_conditional",
+        ["cojo", "cond", given, "--bfile", prefix, "--summary-file", meta],
+        thread_flag="--threads",
+    )
+    assert_cma_matches_conditional(top, conditional, "issue #19 top-SNPs")
+    assert_cma_matches_conditional(selected, conditional, "issue #20 last-round rejection")
+    oracle = conditional_two_covariate_oracle(genotypes, summary, ("rsB", "rsC"))
+    conditional_rows = read_table(Path(f"{conditional}.cma.cojo"))
+    assert_cma_matches_oracle(conditional_rows, oracle, "issue #19/#20 conditional")
+    assert_cma_matches_oracle(selected_rows, oracle, "issue #20 select")
+
+
+def check_equal_remaining_conditional(gcta, work):
+    prefix, meta = simulate(work, "issue19_equal", causal=(0, 1), marker_count=4)
+    top = run_gcta(
+        gcta,
+        work,
+        "issue19_equal_top",
+        ["cojo", "select", "--top-snps", 2, "--bfile", prefix, "--summary-file", meta],
+        thread_flag="--threads",
+    )
+    loose = run_gcta(
+        gcta,
+        work,
+        "issue19_equal_loose",
+        ["cojo", "select", "--p-cutoff", 0.002, "--bfile", prefix, "--summary-file", meta],
+        thread_flag="--threads",
+    )
+    top_names, _ = selected_names(top)
+    loose_names, _ = selected_names(loose)
+    assert top_names == loose_names and len(top_names) == 2, (top_names, loose_names)
+    top_cma = read_table(Path(f"{top}.cma.cojo"))
+    loose_cma = read_table(Path(f"{loose}.cma.cojo"))
+    assert len(top_cma) == len(loose_cma) == len(top_names) + 1
+    assert {row[1] for row in top_cma[1:]} == {f"rs{index}" for index in range(4)} - set(top_names)
+    assert "Performing backward elimination..." in loose.with_suffix(".log").read_text(encoding="utf-8")
+    assert Path(f"{top}.jma.cojo").read_bytes() == Path(f"{loose}.jma.cojo").read_bytes()
+    assert Path(f"{top}.ldr.cojo").read_bytes() == Path(f"{loose}.ldr.cojo").read_bytes()
+
+    given = Path(work) / "input" / "issue19_equal_given.txt"
+    given.write_text("".join(f"{snp}\n" for snp in top_names), encoding="utf-8")
+    conditional = run_gcta(
+        gcta,
+        work,
+        "issue19_equal_conditional",
+        ["cojo", "cond", given, "--bfile", prefix, "--summary-file", meta],
+        thread_flag="--threads",
+    )
+    assert_cma_matches_conditional(top, conditional, "issue #19 equal-size top-SNPs")
+    assert_cma_matches_conditional(loose, conditional, "issue #19 equal-size backward output")
 
 
 def check_zero_p_selection(gcta, work):
@@ -361,6 +618,7 @@ def check_select(gcta, work):
     assert f"Finally, {len(strict_names)} associated SNPs are selected." in strict_log
     assert all(float(row[12]) < 1e-4 for row in strict_rows[1:])
 
+    check_conditional_recalculation(gcta, work)
     check_zero_p_selection(gcta, work)
 
 
@@ -443,6 +701,8 @@ def check_top_snps(gcta, work):
     assert "The threshold p-value has been set to 0.5 because of the --top-snps option." in log
     assert "Finally, 2 associated SNPs are selected." in log
     assert all(float(row[12]) < 0.05 for row in rows[1:])
+
+    check_equal_remaining_conditional(gcta, work)
 
 
 def check_no_signal(gcta, work):

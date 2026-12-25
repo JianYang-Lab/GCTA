@@ -193,6 +193,7 @@ bool cojo::insert_b_and_z(const SparseInput<Scalar>& input, const std::vector<in
     ix.push_back(insert_index);
     std::stable_sort(ix.begin(), ix.end());
     Sparse<Scalar> ld_matrix_buffer(state.ld_matrix_), sample_size_weighted_ld_buffer(state.sample_size_weighted_ld_);
+    Sparse<Scalar> inverse_ld_buffer(state.inverse_ld_);
     state.ld_matrix_.resize(ix.size(), ix.size());
     state.sample_size_weighted_ld_.resize(ix.size(), ix.size());
     bool get_insert_col = false, get_insert_row = false;
@@ -243,6 +244,7 @@ bool cojo::insert_b_and_z(const SparseInput<Scalar>& input, const std::vector<in
         state.collinear_removals_++;
         state.ld_matrix_ = ld_matrix_buffer;
         state.sample_size_weighted_ld_ = sample_size_weighted_ld_buffer;
+        state.inverse_ld_ = inverse_ld_buffer;
         return false;
     }
     Eigen::SimplicialLDLT<Sparse<Scalar>> sample_size_weighted_ld_decomposition(state.sample_size_weighted_ld_);

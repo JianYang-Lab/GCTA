@@ -88,6 +88,8 @@ On x86-64-v3, vectorized LD reductions can introduce off-diagonal correlation ro
 
 Issue #18 is an intentional deviation from the pinned reference: when the smallest remaining conditional p-value is exactly zero, `select` breaks only that underflow tie by the largest absolute `bC/bC_se`, using a strict comparison so exact ties keep the first candidate; NaN cannot displace a valid candidate. Nonzero p-value ordering is unchanged. The typed-only `xy`/`yx`/`weak` reproductions in `analysis.cojo_matrix.select` use an independent Decimal one-covariate summary-regression oracle, and `analysis.cojo` covers the zero-p, NaN/infinity, exact-tie and rejected-candidate buffer-synchronization branches.
 
+Issues #19 and #20 are intentional deviations in `.cma.cojo` only: stepwise and forward `select` recompute conditional statistics for every nonempty remaining set after selection and any final backward elimination, and a rejected insertion restores `inverse_ld_` with B/B_N. Selected sets, `.jma.cojo` and `.ldr.cojo` are unchanged, while `joint` and `select --method backward` remain outside the conditional-output path. Typed-only cases in `analysis.cojo_matrix.select`/`top_snps` cover the nine-SNP last-round collinearity rejection, top-SNPs and loose-p final backward output, and the equal selected/remaining size boundary; they compare every bC/bC_se/pC by SNP with `cond`, including an independent Decimal two-covariate matrix oracle. `analysis.cojo` pins exact inverse restoration after rejection.
+
 Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Oracles: `analysis.cojo_matrix.*`, `analysis.cojo`, `workflow.cojo_joint`, `cli.typed_entry.contract`, `error.dosage_cojo_sblup`.
 
 ## Data (`data`)

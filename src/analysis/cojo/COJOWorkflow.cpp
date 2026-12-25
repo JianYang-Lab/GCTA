@@ -79,10 +79,7 @@ void COJOWorkflow::run_massoc_slct() {
 
     // output conditional results
     if (!options_.joint_only_ && options_.selection_algorithm_ != 2) {
-        const int num_remain = static_cast<int>(remain.size());
-        if (conditional_p.size() != num_remain) {
-            massoc_cond(slct, remain, conditional_beta, conditional_se, conditional_p);
-        }
+        if (!remain.empty()) massoc_cond(slct, remain, conditional_beta, conditional_se, conditional_p);
         massoc_cond_output(remain, conditional_beta, conditional_se, conditional_p);
         LOGGER << "(" << snpnum_backward_ << " SNPs eliminated by backward selection and " << snpnum_collinear_ << " SNPs filtered by collinearity test are not included in the output)" << std::endl;
     }
