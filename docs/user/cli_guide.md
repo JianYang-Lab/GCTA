@@ -174,7 +174,8 @@ complete mapping.
 |---|---|
 | `--make-grm`, `--make-grm-v1`, `--make-grm-bin`, `--make-grm-gz`, `--make-grm-d-*`, `--make-grm-xchr-*`, `--make-grm-inbred-*`, `--make-grm-part` | `grm build`, with `--output-format gz`, `--dominance`, `--xchr`, `--inbred` or `--part` |
 | `--sparse-cutoff [<x>]` | `grm build --sparse-cutoff [<x>]` |
-| `--make-bK*`, `--save-ram` | `grm prune-big-k --threshold <t> [--sparse] [--set-value <v>]` |
+| `--make-bK <t> [<v>]`, `--make-bK-sparse <t> [<v>]` | One-value `--make-bK <t>` → `grm prune-big-k --threshold <t>`; a second `<v>` adds `--set-value <v>` and `--make-bK-sparse` adds `--sparse` |
+| `--save-ram` | Compatibility no-op (accepted and ignored): valueless beside `--ld` or `--make-bK`/`--make-bK-sparse` only; launches no analysis alone, and elsewhere is passed through and rejected by the typed parser |
 | `--grm`, `--mgrm`, `--grm-cutoff`, `--grm-adj`, `--dc`, `--update-sex` | Same names on the owning GRM or REML command |
 | `--pca [pcs]` | `grm pca [pcs]` |
 | `--reml`, `--reml-bivar [t1 t2]` | `reml univariate`, `reml bivariate [t1 t2]` |

@@ -370,11 +370,14 @@ These are intentional for compatibility with the pinned reference binary.
   G/A alleles, frequency 0, flipped effect and the zero PC-adjusted effect of
   its monomorphic reference column, without a byte comparison;
   `tests/summary_file_test.cpp` covers the reference branch for both precisions.
-- K15: the retired raw `--ld-step` option set an `ld_search_` field that no
+- K15: the retired `--ld-step` option set an `ld_search_` field that no
   dispatch read. The file that defined it (`src/cli/LegacyLdOptions.cpp`) was
-  deleted with the raw-flag parser, and `gcta ld` now rejects `--ld-step` as
-  a usage error (`tests/ld_cli_test.cpp`,
-  `tests/regression/test_new_ld_cli.py`). Nothing is left to fix.
+  deleted with the old raw-flag parser, and typed `gcta ld ...` rejects
+  `--ld-step` as a usage error (`tests/ld_cli_test.cpp`,
+  `tests/regression/test_new_ld_cli.py`). Raw mode differs: `LegacyTranslator`
+  treats `--ld-step` as a global compatibility no-op, so a raw invocation
+  accepts and ignores it (though it cannot launch an analysis by itself).
+  Nothing is left to fix in typed `ld`.
 
 - <a id="k23"></a>K23: the folded symmetric operator's panel products disagreed between
   thread configurations on macOS, and the macos+accelerate row compiles

@@ -57,13 +57,18 @@ distance and `hapmap-distance`.
 ## Typed command dispatch
 
 `src/main.cpp` prints the version banner except for `--version`/`-V`, handles
-root help, and passes the rest to `cli::run_next`. `Analysis started` and
-`Hostname` appear only when a valid command opens its log (`cli::RuntimeScope`),
-never for help or usage errors.
+root help (`--help`/`-h` at `argv[1]`), and passes the rest to `cli::run_next`.
+When `argv[1]` starts with `--` and is neither `--help`, `--version` or
+`--config` nor prefixed with `--config=`, `cli::run_next` translates the raw
+flags to a typed argv with `translate_legacy_argv`
+(`src/cli/LegacyTranslator.cpp`) and re-enters `run_next`. `Analysis started`
+and `Hostname` appear only when a valid command
+opens its log (`cli::RuntimeScope`), never for help or usage errors.
 
 ```text
 main()
   -> cli::run_next                 (src/cli/NextCli.cpp)
+       (raw argv[1] --flag: translate_legacy_argv -> run_next)
   -> family run_next_* router      (src/cli/*Runners.cpp)
   -> family CLI11 parser           (src/cli/<Family>Cli.cpp)
   -> typed loading and analysis/workflow execution
@@ -73,9 +78,15 @@ Each parser returns typed values plus help, error or run. Valid commands prepare
 the log, threads and backend, use the shared option/loader code, then call the
 owning analysis or workflow; family contracts are in [ADR 0003](../adr/0003-typed-cli-family-specifications.md).
 New commands and options need parser/runner wiring, focused tests and ledger
-coverage. There is no raw-flag parser, translation, v2 gate or fallback: missing,
-unknown and retired raw invocations fail explicitly, and help exits without a
-log.
+coverage. There is no separate raw-flag parser or v2 gate/fallback: translated
+raw calls run through the same typed parsers and runners as typed subcommands.
+Root `--help` (and `-h`) exits 0 without a log and lists the typed commands plus
+`Legacy raw flags:` and `Compatibility no-ops (accepted and ignored):` sections
+generated from `LegacyTranslator`, which remains the authority for the full raw
+set. Root help is not a raw-flag help: `--help` anywhere else in a raw flag list
+fails as an unknown legacy option, and unknown or obsolete raw flags and other
+raw translation errors exit 2 without opening a log. Missing commands, unknown
+command words and unknown typed options likewise exit 2 without a log.
 
 Use `Pheno`, `Marker` and `Geno` for streaming genotypes. `Geno::loop_double()`
 takes extracted-marker indices while marker management may use raw BIM indices;
