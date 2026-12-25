@@ -157,3 +157,10 @@ def assert_compute_device_line(log_path, device="cpu", gpu_id=None):
         gpu_part = r"\d+" if gpu_id is None else str(gpu_id)
         pattern = rf"Compute device: {re.escape(device)} \(gpu-id {gpu_part}: .+\)"
     assert re.fullmatch(pattern, device_lines[0]), f"Malformed Compute device line in {log_path}: {device_lines[0]!r}"
+
+
+def assert_compute_device_from_arguments(log_path, arguments):
+    """Assert the Compute device line selected by typed-command arguments."""
+    device = arguments[arguments.index("--device") + 1] if "--device" in arguments else "cpu"
+    gpu_id = int(arguments[arguments.index("--gpu-id") + 1]) if "--gpu-id" in arguments else None
+    assert_compute_device_line(log_path, device=device, gpu_id=gpu_id)

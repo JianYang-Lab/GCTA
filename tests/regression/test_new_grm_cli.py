@@ -25,7 +25,14 @@ import sys
 from pathlib import Path
 
 from bgen import write_bgen
-from gcta_runner import assert_compute_device_line, assert_floats_close, assert_grm_equal, read_floats, run_gcta
+from gcta_runner import (
+    assert_compute_device_from_arguments,
+    assert_compute_device_line,
+    assert_floats_close,
+    assert_grm_equal,
+    read_floats,
+    run_gcta,
+)
 from pgen import write_pgen
 from plink import synthetic_markers, write_plink
 from test_bgen_coverage import (
@@ -81,9 +88,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
             old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
             new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
             assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
-    device = new_arguments[new_arguments.index("--device") + 1] if "--device" in new_arguments else "cpu"
-    gpu_id = int(new_arguments[new_arguments.index("--gpu-id") + 1]) if "--gpu-id" in new_arguments else None
-    assert_compute_device_line(f"{new_prefix}.log", device=device, gpu_id=gpu_id)
+    assert_compute_device_from_arguments(f"{new_prefix}.log", new_arguments)
     print(f"Passed typed grm build equivalence: {name}")
 
 
@@ -121,8 +126,25 @@ def check_metal_device_report(gcta, work, prefix):
     )
     (work / "device_metal.console").write_text(result.stdout, encoding="utf-8")
     if result.returncode != 0:
-        print(f"SKIP: grm build --device metal is unavailable on this host (exit {result.returncode})")
-        return
+        output_lines = result.stdout.splitlines()
+        unavailable_diagnostics = (
+            "Error: --device metal: Metal backend requested, but GCTA was built without GCTA_ENABLE_METAL",
+            "Error: --device metal: no Metal device is available",
+        )
+        # Requiring the logger's complete final pair keeps leaks-wrapper
+        # failures, which append their own diagnostic, from becoming skips.
+        metal_unavailable = (
+            result.returncode == 1
+            and len(output_lines) >= 2
+            and output_lines[-2] in unavailable_diagnostics
+            and output_lines[-1] == "An error occurs, please check the options or data"
+        )
+        if metal_unavailable:
+            print(f"SKIP: grm build --device metal is unavailable on this host ({output_lines[-2]})")
+            return
+    assert result.returncode == 0, (
+        f"GCTA failed with exit code {result.returncode}: {' '.join(command)}\n{result.stdout}"
+    )
     log_text = Path(f"{output}.log").read_text(encoding="utf-8")
     pattern = r"^Compute device: metal \(gpu-id 0: .+\)$"
     assert re.search(pattern, log_text, re.MULTILINE), f"Metal device line missing from log:\n{log_text}"
