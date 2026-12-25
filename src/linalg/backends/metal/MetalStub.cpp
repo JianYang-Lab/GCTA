@@ -51,6 +51,10 @@ void require_backend(const ExecutionContext&) {
     throw_metal_disabled("--device metal");
 }
 
+std::string device_name(const ExecutionContext&) {
+    throw_metal_disabled("device_name");
+}
+
 void compute_ld_window(const ExecutionContext&, ConstMatrixView<double>, ConstMatrixView<double>, double,
                        const std::vector<uint32_t>&, const LdStripConsumer&) {
     throw_metal_disabled("compute_ld_window");

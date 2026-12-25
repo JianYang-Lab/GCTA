@@ -19,6 +19,9 @@ using DeviceIndex = std::ptrdiff_t;
 /// Validate common CUDA execution parameters and activate the requested device.
 void select_device(const ExecutionContext& context, const char* operation);
 
+/// Name of the CUDA device after select_device activates and validates it.
+std::string device_name(const ExecutionContext& context);
+
 /// Return the thread-local cuBLAS handle bound to the active device, configured
 /// with CUBLAS_PEDANTIC_MATH so FP32 kernels keep strict IEEE precision.
 cublasHandle_t thread_cublas_handle(int device_id);

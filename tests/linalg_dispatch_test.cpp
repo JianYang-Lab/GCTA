@@ -47,13 +47,16 @@ int main() {
     out_d.view().map().setZero();
 
     // require_backend is what a command calls before creating its output: the
-    // CPU backend always passes and an unknown backend fails loudly.
+    // CPU backend always passes and an unknown backend fails loudly. CPU has
+    // no operator-layer device name, and device_name rejects unknown backends.
     {
         gcta_linalg::require_backend(gcta_linalg::ExecutionContext{});
         gcta_linalg::ExecutionContext invalid_backend;
         invalid_backend.backend = static_cast<gcta_linalg::BackendKind>(99);
-        if (!throws<std::invalid_argument>([&] { gcta_linalg::require_backend(invalid_backend); })) {
-            std::cerr << "require_backend accepted an unknown backend\n";
+        if (!throws<std::invalid_argument>([&] { gcta_linalg::require_backend(invalid_backend); }) ||
+            !gcta_linalg::device_name(gcta_linalg::ExecutionContext{}).empty() ||
+            !throws<std::invalid_argument>([&] { (void)gcta_linalg::device_name(invalid_backend); })) {
+            std::cerr << "require_backend or device_name rejected/accepted an unexpected context\n";
             return 13;
         }
     }

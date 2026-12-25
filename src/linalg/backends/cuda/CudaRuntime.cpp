@@ -119,5 +119,12 @@ void require_backend(const ExecutionContext& context) {
     select_device(context, "--device cuda");
 }
 
+std::string device_name(const ExecutionContext& context) {
+    select_device(context, "device_name");
+    cudaDeviceProp properties{};
+    check_cuda(cudaGetDeviceProperties(&properties, context.device_id), "cudaGetDeviceProperties");
+    return std::string(properties.name);
+}
+
 } // namespace cuda
 } // namespace gcta_linalg

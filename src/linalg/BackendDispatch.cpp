@@ -155,6 +155,18 @@ void require_backend(const ExecutionContext& context) {
     throw std::invalid_argument("require_backend: unknown backend");
 }
 
+std::string device_name(const ExecutionContext& context) {
+    switch (context.backend) {
+    case BackendKind::Cpu:
+        return "";
+    case BackendKind::Cuda:
+        return cuda::device_name(context);
+    case BackendKind::Metal:
+        return metal::device_name(context);
+    }
+    throw std::invalid_argument("device_name: unknown backend");
+}
+
 void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> current, ConstMatrixView<double> next,
                        double alpha, const std::vector<uint32_t>& band_sizes, const LdStripConsumer& on_strip) {
     if (context.num_threads < 0) {

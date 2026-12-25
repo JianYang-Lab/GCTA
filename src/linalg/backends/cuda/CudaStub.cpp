@@ -1,6 +1,7 @@
 #include "BackendHooks.h"
 
 #include <stdexcept>
+#include <string>
 
 namespace gcta_linalg {
 namespace cuda {
@@ -48,6 +49,10 @@ SymmetricEigenResult symmetric_eigen(const ExecutionContext&, const Eigen::Matri
 
 void require_backend(const ExecutionContext&) {
     throw_cuda_disabled("--device cuda");
+}
+
+std::string device_name(const ExecutionContext&) {
+    throw_cuda_disabled("device_name");
 }
 
 void compute_ld_window(const ExecutionContext&, ConstMatrixView<double>, ConstMatrixView<double>, double,

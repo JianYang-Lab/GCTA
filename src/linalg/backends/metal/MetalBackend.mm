@@ -1348,6 +1348,15 @@ void require_backend(const ExecutionContext& context) {
     (void)device_pool().select(context, "--device metal");
 }
 
+std::string device_name(const ExecutionContext& context) {
+    const MetalDeviceSelection selection = device_pool().select(context, "device_name(metal)");
+    @autoreleasepool {
+        NSString* label = [selection.entry_.device_ name];
+        const char* utf8 = label != nil ? [label UTF8String] : nullptr;
+        return utf8 != nullptr && utf8[0] != '\0' ? std::string(utf8) : std::string("unknown");
+    }
+}
+
 void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> current, ConstMatrixView<double> next,
                        double alpha, const std::vector<uint32_t>& band_sizes, const LdStripConsumer& on_strip) {
     const MetalDeviceSelection selection = device_pool().select(context, "compute_ld_window(metal)");

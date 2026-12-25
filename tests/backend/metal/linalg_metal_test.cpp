@@ -664,9 +664,12 @@ bool check_metal_fp64_and_error_paths(const gcta_linalg::ExecutionContext& ctx) 
     gcta_linalg::ExecutionContext oob_device = ctx;
     oob_device.device_id = 999;
 
-    return throws<std::invalid_argument>([&] { gcta_linalg::require_backend(bad_threads); }) &&
+    return !gcta_linalg::device_name(ctx).empty() &&
+           throws<std::invalid_argument>([&] { gcta_linalg::require_backend(bad_threads); }) &&
            throws<std::invalid_argument>([&] { gcta_linalg::require_backend(neg_device); }) &&
-           throws<std::invalid_argument>([&] { gcta_linalg::require_backend(oob_device); });
+           throws<std::invalid_argument>([&] { gcta_linalg::require_backend(oob_device); }) &&
+           throws<std::invalid_argument>([&] { (void)gcta_linalg::device_name(neg_device); }) &&
+           throws<std::invalid_argument>([&] { (void)gcta_linalg::device_name(oob_device); });
 }
 
 } // namespace

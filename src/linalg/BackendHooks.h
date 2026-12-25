@@ -13,6 +13,7 @@
 #include "linalg/SymmetricOperator.hpp"
 
 #include <memory>
+#include <string>
 
 namespace gcta_linalg {
 
@@ -75,6 +76,8 @@ SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eige
 
 void require_backend(const ExecutionContext& context);
 
+std::string device_name(const ExecutionContext& context);
+
 void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> current, ConstMatrixView<double> next,
                        double alpha, const std::vector<uint32_t>& band_sizes, const LdStripConsumer& on_strip);
 
@@ -108,6 +111,8 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
 SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eigen::MatrixXd& matrix);
 
 void require_backend(const ExecutionContext& context);
+
+std::string device_name(const ExecutionContext& context);
 
 void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> current, ConstMatrixView<double> next,
                        double alpha, const std::vector<uint32_t>& band_sizes, const LdStripConsumer& on_strip);

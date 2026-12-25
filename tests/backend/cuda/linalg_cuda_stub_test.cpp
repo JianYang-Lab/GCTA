@@ -92,6 +92,7 @@ int main() {
                 (void)gcta_linalg::symmetric_eigen(cuda_ctx, sym);
             }) &&
             throws<std::runtime_error>([&] { gcta_linalg::require_backend(cuda_ctx); }) &&
+            throws<std::runtime_error>([&] { (void)gcta_linalg::device_name(cuda_ctx); }) &&
             throws<std::runtime_error>([&] {
                 Eigen::MatrixXd win = Eigen::MatrixXd::Identity(2, 2);
                 std::vector<uint32_t> bands = {2, 1};

@@ -2,6 +2,8 @@
 
 // Per-call execution parameters shared by operators and kernels.
 
+#include <string>
+
 namespace gcta_linalg {
 
 /// Compute backend selected for one operator or kernel call. CPU is always
@@ -41,5 +43,12 @@ struct ExecutionContext {
 /// build lacks support for them, when the host has no matching GPU device, or
 /// when the device id is out of range.
 void require_backend(const ExecutionContext& context);
+
+/// Name of the GPU device selected by @p context after the same context checks
+/// as require_backend. CPU returns an empty string because the processor name
+/// belongs to the host and is not queried by the operator layer. A GPU backend
+/// that is not built or cannot select the device throws std::runtime_error; an
+/// out-of-range GPU id or an unknown backend throws std::invalid_argument.
+std::string device_name(const ExecutionContext& context);
 
 } // namespace gcta_linalg

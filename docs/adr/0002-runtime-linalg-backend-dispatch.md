@@ -46,6 +46,12 @@ selecting the `gcta::linalg` backend at run time.
 - **Validation**: Because GPU floating-point reduction order differs from host
   MKL, CUDA paths are validated by per-operator and workflow numerical
   tolerances rather than byte-identity against the CPU reference binary.
+- **Device report**: `gcta_linalg::device_name(context)` validates the context
+  like `require_backend`, so a build without that GPU backend fails through its
+  stub in the same way and a negative or out-of-range `device_id` fails the same
+  way. CUDA and Metal return the selected device's name; `cpu` returns an empty
+  string because the processor is a host property and the operator layer never
+  queries it. The operator layer never writes to the log.
 - **Association scan**: `mlma model` and `mlma loco` carry the same
   `ExecutionContext`. `--device cpu` keeps the pinned per-marker
   `cblas_sgemv`/`cblas_sgemm` path byte-identical; a GPU backend copies `Vi`
