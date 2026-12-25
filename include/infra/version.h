@@ -1,3 +1,3 @@
 #pragma once
 
-#define GCTA_VERSION "v1.95.3"
+#define GCTA_VERSION "v2.0.0"
