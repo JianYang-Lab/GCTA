@@ -2,6 +2,10 @@
 
 #include "data/individual/Geno.h"
 
+#include "linalg/ExecutionContext.hpp"
+
+#include <string>
+
 namespace cli {
 
 struct DataCommand;
@@ -52,5 +56,16 @@ bool has_legacy_region_filter(const RegionFilterOptions& region);
 // Maps one typed data command onto the v2 Geno data-operation options; the
 // v2 actions bypass the shared GenotypeData loader entirely.
 Geno::DataOperationOptions geno_data_options(const DataCommand& command);
+
+// Formats the single line reported for a compute device that passed its start
+// check, e.g. "Compute device: cpu (Apple M2 Pro)" or
+// "Compute device: cuda (gpu-id 1: NVIDIA GeForce RTX 4090)".
+std::string compute_device_description(const std::string& device, int device_id, const std::string& name);
+
+// Builds the ExecutionContext of a --device selection, checks it through
+// gcta_linalg::require_backend, writes the Compute device: line to the terminal
+// and the open log, and returns the context. A device that fails the check
+// throws before any such line is written.
+gcta_linalg::ExecutionContext device_execution_context(const std::string& device, int device_id);
 
 } // namespace cli

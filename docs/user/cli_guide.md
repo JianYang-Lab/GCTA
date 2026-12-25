@@ -153,7 +153,13 @@ Each command accepts only the options its help lists. The shared slices are:
   (exit 2, no log). A build without that backend, an unusable device or an
   out-of-range id fails at runtime (exit 1, log only) instead of falling back
   to the CPU. The one exception is `reml` on CUDA: a non-positive-definite V
-  is inverted with LU on the CPU, with a warning in the log.
+  is inverted with LU on the CPU, with a warning in the log. Once the device
+  passes that start check, every action accepting `--device` also writes one
+  `Compute device:` line to the terminal and `<out>.log` (including the default
+  `cpu`, using `unknown` when the name cannot be read), for example
+  `Compute device: cpu (Apple M2 Pro)` or
+  `Compute device: metal (gpu-id 0: Apple M2 Pro)`; a rejected device writes
+  no such line.
 
 ## Legacy flag mapping
 

@@ -51,7 +51,10 @@ selecting the `gcta::linalg` backend at run time.
   stub in the same way and a negative or out-of-range `device_id` fails the same
   way. CUDA and Metal return the selected device's name; `cpu` returns an empty
   string because the processor is a host property and the operator layer never
-  queries it. The operator layer never writes to the log.
+  queries it. The operator layer never writes to the log; the typed CLI helper
+  writes the one `Compute device:` line after `require_backend` succeeds,
+  taking the processor name from `get_cpu_name()` in `infra` for CPU and
+  `device_name` for GPUs.
 - **Association scan**: `mlma model` and `mlma loco` carry the same
   `ExecutionContext`. `--device cpu` keeps the pinned per-marker
   `cblas_sgemv`/`cblas_sgemm` path byte-identical; a GPU backend copies `Vi`
@@ -66,3 +69,6 @@ selecting the `gcta::linalg` backend at run time.
   a CUDA-enabled build without rebuilding a separate executable.
 - Any operator or workflow not yet ported to `gcta::linalg` must reject
   `--device cuda` explicitly until ported.
+- Commands that accept `--device` write one extra `Compute device:` information
+  line to the terminal and the run's log after the device start check succeeds;
+  result artifacts are unchanged.

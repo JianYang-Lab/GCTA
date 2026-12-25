@@ -16,7 +16,7 @@ import argparse
 import os
 from pathlib import Path
 
-from gcta_runner import assert_tables_close, run_gcta
+from gcta_runner import assert_compute_device_line, assert_tables_close, run_gcta
 from legacy_fixtures import LD_MARKERS
 from plink import synthetic_markers, write_plink
 from synthetic import family_markers
@@ -66,6 +66,14 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
             # Binary artifacts still require exact identity.
             assert suffix.endswith(".ld"), f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
             assert_tables_close(new_path, old_path, rel_tol=5e-6, abs_tol=1e-6)
+
+    if new_arguments[0] in ("prune", "score", "matrix"):
+        device = new_arguments[new_arguments.index("--device") + 1] if "--device" in new_arguments else "cpu"
+        gpu_id = int(new_arguments[new_arguments.index("--gpu-id") + 1]) if "--gpu-id" in new_arguments else None
+        assert_compute_device_line(f"{new_prefix}.log", device=device, gpu_id=gpu_id)
+    else:
+        # blocks, score-multi, score-region and max-rsq do not accept --device.
+        assert_compute_device_line(f"{new_prefix}.log", device=None)
 
     print(f"Passed typed ld equivalence: {name}")
 
@@ -930,6 +938,7 @@ def check_errors(gcta, work):
         if code != 0:
             assert code == 1, f"{name}: expected exit 1, got {code}"
             assert Path(f"{device_out}.log").exists(), f"{name}: the rejected device did not create the log"
+            assert_compute_device_line(f"{device_out}.log", device=None)
             assert not Path(f"{device_out}{artifact}").exists(), f"{name}: the rejected device left a {artifact} behind"
 
     # A directory named <out>.zld blocks the matrix output while <out>.log

@@ -14,6 +14,8 @@
 #include "infra/numeric_backend.h"
 #include "infra/system_info.h"
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <fmt/format.h>
 #include <omp.h>
 
@@ -33,6 +35,12 @@ void print_run_start() {
     LOGGER.m(0, fmt::format("at {}.", get_local_time()), "Analysis started");
     LOGGER.m(0, fmt::format("Hostname: {}", get_host_name()));
     LOGGER.m(0, "");
+}
+
+gcta_linalg::BackendKind parse_backend(const std::string& device) {
+    if (device == "cuda") return gcta_linalg::BackendKind::Cuda;
+    if (device == "metal") return gcta_linalg::BackendKind::Metal;
+    return gcta_linalg::BackendKind::Cpu;
 }
 
 } // namespace
@@ -219,6 +227,25 @@ Geno::DataOperationOptions geno_data_options(const DataCommand& command) {
         break;
     }
     return options;
+}
+
+std::string compute_device_description(const std::string& device, int device_id, const std::string& name) {
+    const std::string reported_name = name.empty() ? "unknown" : name;
+    if (device != "cuda" && device != "metal") {
+        return "Compute device: cpu (" + reported_name + ")";
+    }
+    return "Compute device: " + device + " (gpu-id " + std::to_string(device_id) + ": " + reported_name + ")";
+}
+
+gcta_linalg::ExecutionContext device_execution_context(const std::string& device, int device_id) {
+    gcta_linalg::ExecutionContext context;
+    context.backend = parse_backend(device);
+    context.device_id = device_id;
+    gcta_linalg::require_backend(context);
+    const std::string name = context.backend == gcta_linalg::BackendKind::Cpu ? get_cpu_name()
+                                                                              : gcta_linalg::device_name(context);
+    LOGGER.i(0, compute_device_description(device, device_id, name));
+    return context;
 }
 
 } // namespace cli

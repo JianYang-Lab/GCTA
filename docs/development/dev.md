@@ -135,8 +135,9 @@ the project module/source targets (dependency targets already exist) and owns
 `openblas` is not a build backend; it is the runtime override
 `GCTA_NUMERIC_BACKEND=openblas`.
 
-OS-only code lives in `src/infra/os/<os>/`, backend-only code in
-`src/infra/backends/<backend>/` with private headers in
+OS-only code lives in `src/infra/os/<os>/` (the host processor name comes from
+`get_cpu_name()` there for the CLI's `Compute device:` line, never from linalg),
+and backend-only code in `src/infra/backends/<backend>/` with private headers in
 `include/infra/backends/<backend>/`, code needing both is selected by its
 combination-table row, and shared code stays under `src/infra`, `include/infra`,
 `src/linalg` and `include/linalg`. GSL is required on Linux.

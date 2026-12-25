@@ -38,20 +38,10 @@ std::string expand_fastgwa_file_list(const std::string& flag, const std::string&
     return expanded.at("files");
 }
 
-gcta_linalg::BackendKind parse_backend(const std::string& device) {
-    if (device == "cuda") return gcta_linalg::BackendKind::Cuda;
-    if (device == "metal") return gcta_linalg::BackendKind::Metal;
-    return gcta_linalg::BackendKind::Cpu;
-}
-
 gcta_linalg::ExecutionContext association_execution_context(const cli::MlmaCommand& command) {
-    gcta_linalg::ExecutionContext context;
-    context.backend = parse_backend(command.device_);
-    context.device_id = command.gpu_id_;
     // Rejecting the device here keeps the runner ahead of its genotype read:
     // a rejected device leaves only the log behind.
-    gcta_linalg::require_backend(context);
-    return context;
+    return cli::device_execution_context(command.device_, command.gpu_id_);
 }
 
 } // namespace

@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "regression"))
-from gcta_runner import assert_floats_close, read_floats, run_gcta
+from gcta_runner import assert_compute_device_line, assert_floats_close, read_floats, run_gcta
 from plink import expected_grm, synthetic_markers, write_plink
 from test_errors import expect_error
 
@@ -63,6 +63,7 @@ def main():
                 assert Path(f"{output}.grm.id").read_text(encoding="utf-8") == expected_ids
                 log = Path(f"{output}.log").read_text(encoding="utf-8")
                 assert f"GRM BLAS backend: {backend.upper()}" in log
+                assert_compute_device_line(f"{output}.log", device="cpu")
                 assert "Error:" not in log
     os.environ["GCTA_NUMERIC_BACKEND"] = "invalid"
     invalid_work = Path(args.work) / "invalid"

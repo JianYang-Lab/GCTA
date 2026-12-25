@@ -33,20 +33,10 @@
 
 namespace {
 
-gcta_linalg::BackendKind parse_backend(const std::string& device) {
-    if (device == "cuda") return gcta_linalg::BackendKind::Cuda;
-    if (device == "metal") return gcta_linalg::BackendKind::Metal;
-    return gcta_linalg::BackendKind::Cpu;
-}
-
 gcta_linalg::ExecutionContext grm_execution_context(const cli::GrmCommand& command) {
-    gcta_linalg::ExecutionContext context;
-    context.backend = parse_backend(command.device_);
-    context.device_id = command.gpu_id_;
     // Rejecting the device here keeps every runner ahead of its output files:
     // a rejection inside the construction left a .grm.id without a GRM.
-    gcta_linalg::require_backend(context);
-    return context;
+    return cli::device_execution_context(command.device_, command.gpu_id_);
 }
 
 grm_workflow::Options make_workflow_options(const cli::GrmCommand& command) {
@@ -85,11 +75,9 @@ void run_ld_matrix_command(const cli::LdCommand& command) {
     options.output_file_ = command.runtime_.out_ + ".zld";
     options.window_kb_ = command.matrix_window_kb_;
     options.r2_ = command.r2_;
-    options.execution_context_.backend = parse_backend(command.device_);
-    options.execution_context_.device_id = command.gpu_id_;
     try {
         // LD truncates <out>.zld in its constructor, so the device is checked first.
-        gcta_linalg::require_backend(options.execution_context_);
+        options.execution_context_ = cli::device_execution_context(command.device_, command.gpu_id_);
         LD::process_main(options);
     } catch (const std::exception& error) {
         LOGGER.e(0, error.what());
@@ -327,13 +315,14 @@ int cli::run_next_ld(int argc, char* argv[]) {
 
 void run_ld_command(const cli::LdCommand& command) {
     gcta_linalg::ExecutionContext execution_context;
-    execution_context.backend = parse_backend(command.device_);
-    execution_context.device_id = command.gpu_id_;
-    try {
-        // Reject an unusable device before loading genotypes or opening outputs.
-        gcta_linalg::require_backend(execution_context);
-    } catch (const std::exception& error) {
-        LOGGER.e(0, error.what());
+    // Only prune and score accept --device; the other LDWorkflow actions stay on CPU.
+    if (command.action_ == cli::LdAction::Prune || command.action_ == cli::LdAction::Score) {
+        try {
+            // Reject an unusable device before loading genotypes or opening outputs.
+            execution_context = cli::device_execution_context(command.device_, command.gpu_id_);
+        } catch (const std::exception& error) {
+            LOGGER.e(0, error.what());
+        }
     }
 
     cli::SharedLoaderOptions loader;

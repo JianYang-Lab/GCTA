@@ -1,5 +1,6 @@
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -139,3 +140,20 @@ def assert_grm_equal(first, second, rel_tol=2e-6, abs_tol=2e-6):
         assert suffix == "grm.bin", f"Count mismatch: {first_path}"
         assert_floats_close(read_floats(first_path), read_floats(second_path), first_path, rel_tol, abs_tol)
     assert Path(f"{first}.grm.id").read_bytes() == Path(f"{second}.grm.id").read_bytes()
+
+
+def assert_compute_device_line(log_path, device="cpu", gpu_id=None):
+    """Assert exactly one well-formed Compute device: line, or none for device=None."""
+    device_lines = [
+        line for line in Path(log_path).read_text(encoding="utf-8").splitlines() if line.startswith("Compute device:")
+    ]
+    if device is None:
+        assert not device_lines, f"Unexpected Compute device line in {log_path}: {device_lines}"
+        return
+    assert len(device_lines) == 1, f"Expected one Compute device line in {log_path}, got {device_lines}"
+    if device == "cpu":
+        pattern = r"Compute device: cpu \(.+\)"
+    else:
+        gpu_part = r"\d+" if gpu_id is None else str(gpu_id)
+        pattern = rf"Compute device: {re.escape(device)} \(gpu-id {gpu_part}: .+\)"
+    assert re.fullmatch(pattern, device_lines[0]), f"Malformed Compute device line in {log_path}: {device_lines[0]!r}"

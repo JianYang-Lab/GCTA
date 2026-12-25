@@ -17,12 +17,15 @@ errors exit 2 before log/data, and runtime analysis failures keep exit 1.
 import argparse
 import functools
 import os
+import re
 import shutil
 import struct
+import subprocess
+import sys
 from pathlib import Path
 
 from bgen import write_bgen
-from gcta_runner import assert_floats_close, read_floats, run_gcta
+from gcta_runner import assert_compute_device_line, assert_floats_close, assert_grm_equal, read_floats, run_gcta
 from pgen import write_pgen
 from plink import synthetic_markers, write_plink
 from test_bgen_coverage import (
@@ -78,7 +81,54 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
             old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
             new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
             assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    device = new_arguments[new_arguments.index("--device") + 1] if "--device" in new_arguments else "cpu"
+    gpu_id = int(new_arguments[new_arguments.index("--gpu-id") + 1]) if "--gpu-id" in new_arguments else None
+    assert_compute_device_line(f"{new_prefix}.log", device=device, gpu_id=gpu_id)
     print(f"Passed typed grm build equivalence: {name}")
+
+
+def check_metal_device_report(gcta, work, prefix):
+    """Run `grm build --device metal` on macOS and compare its GRM with CPU."""
+    if sys.platform != "darwin":
+        return
+    work = Path(work)
+    cpu_prefix = run_gcta(gcta, work, "device_cpu", ["grm", "build", "--bfile", prefix, "--device", "cpu"])
+    output = work / "device_metal"
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["VECLIB_MAXIMUM_THREADS"] = "1"
+    command = [
+        str(Path(gcta).resolve()),
+        "grm",
+        "build",
+        "--bfile",
+        str(prefix),
+        "--device",
+        "metal",
+        "--out",
+        str(output),
+        "--threads",
+        "1",
+    ]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    (work / "device_metal.console").write_text(result.stdout, encoding="utf-8")
+    if result.returncode != 0:
+        print(f"SKIP: grm build --device metal is unavailable on this host (exit {result.returncode})")
+        return
+    log_text = Path(f"{output}.log").read_text(encoding="utf-8")
+    pattern = r"^Compute device: metal \(gpu-id 0: .+\)$"
+    assert re.search(pattern, log_text, re.MULTILINE), f"Metal device line missing from log:\n{log_text}"
+    assert re.search(pattern, result.stdout, re.MULTILINE), f"Metal device line missing from terminal:\n{result.stdout}"
+    assert_compute_device_line(f"{output}.log", device="metal", gpu_id=0)
+    assert_grm_equal(cpu_prefix, output)
 
 
 def make_fixture(work):
@@ -188,6 +238,7 @@ def check_artifacts(gcta, work, reference=None):
         return check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads, reference)
 
     pair("default", ["--bfile", prefix, "--make-grm-v1"], ["--bfile", prefix], standard, threads=4)
+    check_metal_device_report(gcta, work, prefix)
     pair("bin_alias", ["--bfile", prefix, "--make-grm-bin"], ["--bfile", prefix], standard)
     pair(
         "algorithm_1",
@@ -1197,6 +1248,7 @@ def check_v2_errors(gcta, work):
     if code != 0:
         assert code == 1, f"runtime error: expected exit 1, got {code}"
         assert (work / "runtime_device_cuda.part_2_1.log").exists(), "the rejected device did not create the log"
+        assert_compute_device_line(work / "runtime_device_cuda.part_2_1.log", device=None)
         assert not (work / "runtime_device_cuda.part_2_1.grm.id").exists(), "the rejected device left a .grm.id behind"
 
 
@@ -1635,6 +1687,7 @@ def check_operation_errors(gcta, work):
     if code != 0:
         assert code == 1, f"runtime error: expected exit 1, got {code}"
         assert Path(f"{device_out}.log").exists(), "the rejected device did not create the log"
+        assert_compute_device_line(f"{device_out}.log", device=None)
         assert not Path(f"{device_out}.eigenval").exists(), "the rejected device left a .eigenval behind"
         assert not Path(f"{device_out}.eigenvec").exists(), "the rejected device left a .eigenvec behind"
 

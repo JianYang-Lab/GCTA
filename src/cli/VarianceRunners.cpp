@@ -25,13 +25,9 @@
 namespace {
 
 gcta_linalg::ExecutionContext reml_execution_context(const cli::RemlSolverOptions& solver) {
-    gcta_linalg::ExecutionContext context;
-    context.backend = solver.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
-    context.device_id = solver.gpu_id_;
     // The inversion reaches its backend only after the GRM is read; a device
     // that cannot run is reported before that work starts.
-    gcta_linalg::require_backend(context);
-    return context;
+    return cli::device_execution_context(solver.device_, solver.gpu_id_);
 }
 
 // The bivariate mapping mirrors the legacy --reml-bivar dispatch field for

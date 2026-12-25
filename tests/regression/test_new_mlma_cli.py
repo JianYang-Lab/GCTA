@@ -17,7 +17,7 @@ import argparse
 import os
 from pathlib import Path
 
-from gcta_runner import read_table, run_gcta
+from gcta_runner import assert_compute_device_line, read_table, run_gcta
 from plink import write_plink
 from test_dosage import write_fixture as write_dosage_fixture
 from test_mlma_matrix import CHROMOSOMES, MARKER_COUNT, make_grm, write_fixture, write_mgrm
@@ -65,6 +65,9 @@ def check_pair(
         old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
         new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    device = new_arguments[new_arguments.index("--device") + 1] if "--device" in new_arguments else "cpu"
+    gpu_id = int(new_arguments[new_arguments.index("--gpu-id") + 1]) if "--gpu-id" in new_arguments else None
+    assert_compute_device_line(f"{new_prefix}.log", device=device, gpu_id=gpu_id)
     print(f"Passed typed mlma {action} equivalence: {name}")
 
 

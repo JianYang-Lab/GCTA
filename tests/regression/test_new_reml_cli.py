@@ -18,7 +18,7 @@ import os
 import struct
 from pathlib import Path
 
-from gcta_runner import run_gcta
+from gcta_runner import assert_compute_device_line, run_gcta
 from test_new_cojo_cli import run_next
 from test_reml_matrix import make_fixture, make_subsets, write_sex, write_subset_lists, write_two_trait
 
@@ -54,6 +54,9 @@ def check_pair(
             new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
             assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
 
+    device = new_arguments[new_arguments.index("--device") + 1] if "--device" in new_arguments else "cpu"
+    gpu_id = int(new_arguments[new_arguments.index("--gpu-id") + 1]) if "--gpu-id" in new_arguments else None
+    assert_compute_device_line(f"{new_prefix}.log", device=device, gpu_id=gpu_id)
     print(f"Passed typed reml {action} equivalence: {name}")
 
 
@@ -1473,6 +1476,7 @@ def check_errors(gcta, work):
     if code != 0:
         assert code == 1, f"runtime error: expected exit 1, got {code}"
         assert Path(f"{device_out}.log").exists(), "the rejected device did not create the log"
+        assert_compute_device_line(f"{device_out}.log", device=None)
         assert not Path(f"{device_out}.hsq").exists(), "the rejected device left a .hsq behind"
 
     disjoint = Path(work) / "input" / "disjoint.phen"

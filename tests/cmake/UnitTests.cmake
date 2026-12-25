@@ -406,6 +406,15 @@ gcta_add_unit_test(cli.blup_snp_cli blup_snp_cli_test LIBRARIES gcta_cli)
 
 gcta_add_unit_test(cli.variance_runners variance_runners_test LIBRARIES gcta_cli)
 
+# --cuda-stub runs the CUDA rejection check only when CUDA is linked as a stub.
+if(NOT GCTA_ENABLE_CUDA)
+    set(device_context_args --cuda-stub)
+endif()
+gcta_add_unit_test(cli.device_context device_context_test
+    LIBRARIES gcta_cli gcta_linalg gcta_infra
+    ARGS ${device_context_args})
+unset(device_context_args)
+
 gcta_add_unit_test(cli.simulation_cli simulation_cli_test LIBRARIES gcta_cli)
 
 gcta_add_unit_test(cli.hapmap_distance_cli hapmap_distance_cli_test LIBRARIES gcta_cli)
