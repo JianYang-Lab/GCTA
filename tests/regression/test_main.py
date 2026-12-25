@@ -64,11 +64,17 @@ def expect_usage_error(gcta, work, name, arguments, diagnostic):
 
 
 def check_root_help(gcta, work):
+    legacy_note = (
+        "Legacy raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
+        "are also accepted and translated to the equivalent subcommand automatically."
+    )
     for name, flag in (("root_help", "--help"), ("root_help_short", "-h")):
         directory = work / name
         result = invoke(gcta, directory, name, [flag])
         assert result.returncode == 0, f"{flag}: expected exit 0, got {result.returncode}:\n{result.stdout}"
         assert "Usage: gcta <command> [options]" in result.stdout, result.stdout
+        assert legacy_note in result.stdout, f"{flag} changed the legacy invocation note:\n{result.stdout}"
+        assert "\x1b" not in result.stdout, f"{flag} emitted ANSI to redirected output:\n{result.stdout!r}"
         assert "cojo select|joint" in result.stdout, result.stdout
         assert "reml univariate" in result.stdout, result.stdout
         assert "erm --efile <expression-file>" in result.stdout, result.stdout

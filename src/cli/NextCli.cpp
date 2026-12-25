@@ -23,6 +23,7 @@
 
 #include "infra/Logger.h"
 #include "infra/system_info.h"
+#include "infra/terminal.h"
 #include "infra/version.h"
 
 #include <fmt/format.h>
@@ -191,6 +192,10 @@ void print_version_banner() {
 }
 
 void print_root_help() {
+    const bool use_ansi_styles =
+        infra::stdout_is_terminal() && !infra::terminal_styles().at(Logger::Type::Info).empty();
+    const char* const style_start = use_ansi_styles ? "\033[1;3m" : "";
+    const char* const style_reset = use_ansi_styles ? "\033[0m" : "";
     std::cout << "Usage: gcta <command> [options]\n"
                  "\n"
                  "Genotype data and relationship matrices:\n"
@@ -236,8 +241,11 @@ void print_root_help() {
                  "  --config <file> Read options from an INI/TOML configuration file; pass it\n"
                  "                  after the command and, when present, the action\n"
                  "\n"
-                 "Legacy raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
-                 "are also accepted and translated to the equivalent subcommand automatically.\n"
+              << style_start
+              << "Legacy raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
+                 "are also accepted and translated to the equivalent subcommand automatically."
+              << style_reset
+              << "\n"
                  "\n"
                  "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
 }
