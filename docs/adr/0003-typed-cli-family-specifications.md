@@ -86,6 +86,8 @@ Legacy mapping: `--cojo-slct`/`--cojo-stepwise`, `--cojo-forward` and `--cojo-ba
 
 On x86-64-v3, vectorized LD reductions can introduce off-diagonal correlation round-off around 1e-17. `analysis.cojo_matrix.joint_only`/`genomic_control` and `cli.typed_cojo.artifacts` keep byte identity as the primary check, with a fallback only for `.ldr.cojo` to a whole-table numeric comparison at `abs_tol=1e-12`; all other artifacts and the existing formula oracles stay unchanged.
 
+Issue #18 is an intentional deviation from the pinned reference: when the smallest remaining conditional p-value is exactly zero, `select` breaks only that underflow tie by the largest absolute `bC/bC_se`, using a strict comparison so exact ties keep the first candidate; NaN cannot displace a valid candidate. Nonzero p-value ordering is unchanged. The typed-only `xy`/`yx`/`weak` reproductions in `analysis.cojo_matrix.select` use an independent Decimal one-covariate summary-regression oracle, and `analysis.cojo` covers the zero-p, NaN/infinity, exact-tie and rejected-candidate buffer-synchronization branches.
+
 Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Oracles: `analysis.cojo_matrix.*`, `analysis.cojo`, `workflow.cojo_joint`, `cli.typed_entry.contract`, `error.dosage_cojo_sblup`.
 
 ## Data (`data`)

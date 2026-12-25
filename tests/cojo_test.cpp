@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -1199,6 +1200,145 @@ bool test_select_entry() {
             !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.01) && pvalues[1] == Scalar(0.001) &&
                        pvalues[2] == Scalar(0.001),
                    "COJO entry tie p-values differ")) return false;
+    }
+
+    {
+        std::vector<int> selected{5};
+        std::vector<int> remaining{11, 3, 7, 13, 17};
+        cojo::Vector<Scalar> effects, standard_errors, pvalues;
+        std::vector<int> inserted;
+        const Scalar nan = std::numeric_limits<Scalar>::quiet_NaN();
+        const cojo::EntryConditional<Scalar> conditional_callback =
+            [&](const std::vector<int>&, const std::vector<int>&, cojo::Vector<Scalar>& callback_effects,
+                cojo::Vector<Scalar>& se, cojo::Vector<Scalar>& callback_pvalues) {
+                callback_effects.resize(5);
+                callback_effects << nan, Scalar(-60.0), Scalar(60.0), Scalar(57.0), nan;
+                se = cojo::Vector<Scalar>::Constant(5, Scalar(1.0));
+                callback_pvalues = cojo::Vector<Scalar>::Zero(5);
+            };
+        const cojo::EntryInsert<Scalar> insert_callback =
+            [&](const std::vector<int>&, int insert_index) {
+                inserted.push_back(insert_index);
+                return true;
+            };
+        cojo::EntryState<Scalar> state{
+            selected,
+            remaining,
+            effects,
+            standard_errors,
+            pvalues,
+            conditional_callback,
+            insert_callback,
+        };
+        if (!check(cojo::select_entry(state, cutoff), "COJO zero-p entry insertion failed")) return false;
+        if (!check(inserted == std::vector<int>{3}, "COJO zero-p entry did not choose the largest absolute z") ||
+            !check(selected == std::vector<int>{3, 5}, "COJO zero-p entry selection differs") ||
+            !check(remaining == std::vector<int>{11, 7, 13, 17},
+                   "COJO zero-p entry remaining differs or an exact tie did not keep the first candidate")) return false;
+    }
+
+    {
+        std::vector<int> selected{5};
+        std::vector<int> remaining{11, 3, 7};
+        cojo::Vector<Scalar> effects, standard_errors, pvalues;
+        std::vector<int> inserted;
+        const Scalar infinity = std::numeric_limits<Scalar>::infinity();
+        const cojo::EntryConditional<Scalar> conditional_callback =
+            [&](const std::vector<int>&, const std::vector<int>&, cojo::Vector<Scalar>& callback_effects,
+                cojo::Vector<Scalar>& se, cojo::Vector<Scalar>& callback_pvalues) {
+                callback_effects.resize(3);
+                callback_effects << infinity, -infinity, Scalar(100.0);
+                se = cojo::Vector<Scalar>::Constant(3, Scalar(1.0));
+                callback_pvalues = cojo::Vector<Scalar>::Zero(3);
+            };
+        const cojo::EntryInsert<Scalar> insert_callback =
+            [&](const std::vector<int>&, int insert_index) {
+                inserted.push_back(insert_index);
+                return true;
+            };
+        cojo::EntryState<Scalar> state{
+            selected,
+            remaining,
+            effects,
+            standard_errors,
+            pvalues,
+            conditional_callback,
+            insert_callback,
+        };
+        if (!check(cojo::select_entry(state, cutoff), "COJO infinite-z entry insertion failed")) return false;
+        if (!check(inserted == std::vector<int>{11}, "COJO infinite-z entry did not keep the first exact tie") ||
+            !check(remaining == std::vector<int>{3, 7}, "COJO infinite-z entry remaining differs")) return false;
+    }
+
+    {
+        std::vector<int> selected{5};
+        std::vector<int> remaining{11, 3, 7};
+        cojo::Vector<Scalar> effects, standard_errors, pvalues;
+        std::vector<int> inserted;
+        const cojo::EntryConditional<Scalar> conditional_callback =
+            [&](const std::vector<int>&, const std::vector<int>&, cojo::Vector<Scalar>& callback_effects,
+                cojo::Vector<Scalar>& se, cojo::Vector<Scalar>& callback_pvalues) {
+                callback_effects.resize(3);
+                callback_effects << Scalar(100.0), Scalar(2.0), Scalar(3.0);
+                se = cojo::Vector<Scalar>::Constant(3, Scalar(1.0));
+                callback_pvalues.resize(3);
+                callback_pvalues << Scalar(0.01), Scalar(0.001), Scalar(0.002);
+            };
+        const cojo::EntryInsert<Scalar> insert_callback =
+            [&](const std::vector<int>&, int insert_index) {
+                inserted.push_back(insert_index);
+                return true;
+            };
+        cojo::EntryState<Scalar> state{
+            selected,
+            remaining,
+            effects,
+            standard_errors,
+            pvalues,
+            conditional_callback,
+            insert_callback,
+        };
+        if (!check(cojo::select_entry(state, cutoff), "COJO nonzero-p entry insertion failed")) return false;
+        if (!check(inserted == std::vector<int>{3}, "COJO nonzero-p entry incorrectly used z as a tie-break") ||
+            !check(remaining == std::vector<int>{11, 7}, "COJO nonzero-p entry remaining differs")) return false;
+    }
+
+    {
+        std::vector<int> selected{6, 1};
+        std::vector<int> remaining{10, 2, 8, 4};
+        cojo::Vector<Scalar> effects, standard_errors, pvalues;
+        std::vector<int> inserted;
+        std::vector<std::vector<int>> insert_remaining;
+        const cojo::EntryConditional<Scalar> conditional_callback =
+            [&](const std::vector<int>&, const std::vector<int>&, cojo::Vector<Scalar>& callback_effects,
+                cojo::Vector<Scalar>& se, cojo::Vector<Scalar>& callback_pvalues) {
+                callback_effects.resize(4);
+                callback_effects << Scalar(1.0), Scalar(4.0), Scalar(2.0), Scalar(3.0);
+                se = cojo::Vector<Scalar>::Constant(4, Scalar(1.0));
+                callback_pvalues = cojo::Vector<Scalar>::Zero(4);
+            };
+        const cojo::EntryInsert<Scalar> insert_callback =
+            [&](const std::vector<int>&, int insert_index) {
+                inserted.push_back(insert_index);
+                insert_remaining.push_back(remaining);
+                return insert_index == 4;
+            };
+        cojo::EntryState<Scalar> state{
+            selected,
+            remaining,
+            effects,
+            standard_errors,
+            pvalues,
+            conditional_callback,
+            insert_callback,
+        };
+        if (!check(cojo::select_entry(state, cutoff), "COJO zero-p entry retry failed")) return false;
+        if (!check(inserted == std::vector<int>{2, 4},
+                   "COJO zero-p entry retry did not synchronize p, z and remaining erasures") ||
+            !check(insert_remaining == std::vector<std::vector<int>>{{10, 2, 8, 4}, {10, 8, 4}},
+                   "COJO zero-p entry retry saw wrong remaining indices") ||
+            !check(selected == std::vector<int>{1, 4, 6}, "COJO zero-p entry retry selection differs") ||
+            !check(remaining == std::vector<int>{10, 8}, "COJO zero-p entry retry remaining differs")) return false;
     }
 
     {

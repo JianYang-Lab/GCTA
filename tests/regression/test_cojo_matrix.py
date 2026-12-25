@@ -14,6 +14,7 @@ import argparse
 import math
 import os
 import random
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
@@ -150,10 +151,174 @@ def simulate(
     return prefix, meta
 
 
+def write_zero_p_fixture(work, name, order, scale):
+    """Write the five-SNP panel from issue #18 and retain its exact MA fields."""
+    sample_count = 400
+    summary_sample_size = 500000
+    rng = random.Random(1)
+
+    def haplotypes(frequency):
+        return [int(rng.random() < frequency) for _ in range(2 * sample_count)]
+
+    rs_y = haplotypes(0.3)
+    rs_x = [allele ^ int(rng.random() < 0.015) for allele in rs_y]
+    haplotypes_by_name = {
+        "rsX": rs_x,
+        "rsY": rs_y,
+        "rsS": haplotypes(0.4),
+        "rsN1": haplotypes(0.25),
+        "rsN2": haplotypes(0.35),
+    }
+    genotypes = {
+        snp: [haplotypes[2 * index] + haplotypes[2 * index + 1] for index in range(sample_count)]
+        for snp, haplotypes in haplotypes_by_name.items()
+    }
+    marginal_z = {"rsX": 57.0, "rsY": 60.0, "rsS": 100.0, "rsN1": 0.5, "rsN2": -0.3}
+
+    prefix = Path(work) / "input" / name
+    write_plink(prefix, [genotypes[snp] for snp in order])
+    bim = "".join(f"1 {snp} 0 {1000 * (index + 1)} A G\n" for index, snp in enumerate(order))
+    prefix.with_suffix(".bim").write_text(bim, encoding="utf-8")
+    prefix.with_suffix(".map").write_text(
+        "".join(f"1 {snp} 0 {1000 * (index + 1)}\n" for index, snp in enumerate(order)), encoding="utf-8"
+    )
+
+    summary = {}
+    lines = []
+    for snp in order:
+        frequency = sum(genotypes[snp]) / (2 * sample_count)
+        standard_error = (2 * frequency * (1 - frequency) * summary_sample_size) ** -0.5
+        scaled_z = marginal_z[snp] * scale
+        beta = scaled_z * standard_error
+        p_value = math.erfc(abs(scaled_z) / math.sqrt(2.0))
+        frequency_text = f"{frequency:.4f}"
+        beta_text = f"{beta:.6f}"
+        se_text = f"{standard_error:.6f}"
+        summary[snp] = (frequency_text, beta_text, se_text)
+        lines.append(f"{snp} A G {frequency_text} {beta_text} {se_text} {p_value:.4g} {summary_sample_size}\n")
+    meta = Path(work) / "input" / f"{name}.ma"
+    meta.write_text("SNP A1 A2 freq b se p N\n" + "".join(lines), encoding="utf-8")
+    return prefix, meta, genotypes, summary
+
+
+def conditional_on_rs_s_oracle(genotypes, summary):
+    """Evaluate the one-covariate summary regression using Decimal arithmetic.
+
+    The MA values determine the phenotype variance and effective sample sizes;
+    centered panel genotypes determine B and Z. The conditional effect is
+    bC_j = b_j - Z_N[s,j] * b_s / D_j and its squared standard error is
+    Vp / D_j, where D_j = 2 * f_j * (1 - f_j) * nd_j. No GCTA output is read.
+    """
+    with localcontext() as context:
+        context.prec = 80
+        sample_count = Decimal(len(next(iter(genotypes.values()))))
+        summary_sample_size = Decimal(500000)
+        parsed = {snp: tuple(Decimal(value) for value in values) for snp, values in summary.items()}
+        heterozygosity = {
+            snp: Decimal(2) * frequency * (Decimal(1) - frequency) for snp, (frequency, _, _) in parsed.items()
+        }
+        phenotypic_variances = []
+        for snp, (_, beta, standard_error) in parsed.items():
+            variance = heterozygosity[snp]
+            phenotypic_variances.append(
+                variance * summary_sample_size * standard_error**2
+                + variance * beta**2 * summary_sample_size / (summary_sample_size - Decimal(1))
+            )
+        phenotypic_variance = sorted(phenotypic_variances)[len(phenotypic_variances) // 2]
+        effective_sample_size = {
+            snp: (phenotypic_variance - heterozygosity[snp] * beta**2) / (heterozygosity[snp] * standard_error**2)
+            + Decimal(1)
+            for snp, (_, beta, standard_error) in parsed.items()
+        }
+
+        means = {snp: Decimal(sum(values)) / sample_count for snp, values in genotypes.items()}
+        centered = {snp: [Decimal(value) - means[snp] for value in values] for snp, values in genotypes.items()}
+        reference_variance = {
+            snp: sum(value * value for value in values) / sample_count for snp, values in centered.items()
+        }
+        diagonal = {snp: heterozygosity[snp] * effective_sample_size[snp] for snp in parsed}
+        selected = "rsS"
+        selected_size = effective_sample_size[selected]
+        result = {}
+        for snp, (_, beta, _) in parsed.items():
+            if snp == selected:
+                continue
+            covariance = (
+                sum(
+                    selected_value * candidate_value
+                    for selected_value, candidate_value in zip(centered[selected], centered[snp], strict=True)
+                )
+                / sample_count
+            )
+            weighted_cross_product = (
+                covariance
+                * min(selected_size, effective_sample_size[snp])
+                * (
+                    heterozygosity[selected]
+                    * heterozygosity[snp]
+                    / (reference_variance[selected] * reference_variance[snp])
+                ).sqrt()
+            )
+            conditional_beta = beta - weighted_cross_product * Decimal(summary[selected][1]) / diagonal[snp]
+            conditional_se = (phenotypic_variance / diagonal[snp]).sqrt()
+            result[snp] = (conditional_beta, conditional_se, conditional_beta / conditional_se)
+        return result
+
+
 def selected_names(output):
     path = Path(f"{output}.jma.cojo")
     rows = read_table(path)
     return [row[1] for row in rows[1:]], rows
+
+
+def check_zero_p_selection(gcta, work):
+    given = Path(work) / "input" / "issue18_given.txt"
+    given.parent.mkdir(parents=True, exist_ok=True)
+    given.write_text("rsS\n", encoding="utf-8")
+    cases = (
+        ("xy", ("rsX", "rsY", "rsS", "rsN1", "rsN2"), 1.0, True),
+        ("yx", ("rsY", "rsX", "rsS", "rsN1", "rsN2"), 1.0, True),
+        ("weak", ("rsX", "rsY", "rsS", "rsN1", "rsN2"), 0.6, False),
+    )
+    for case, order, scale, underflows in cases:
+        prefix, meta, genotypes, summary = write_zero_p_fixture(work, f"issue18_{case}", order, scale)
+        oracle = conditional_on_rs_s_oracle(genotypes, summary)
+        assert oracle["rsY"][2] > oracle["rsX"][2] > 0, case
+        oracle_pvalues = {snp: math.erfc(abs(float(oracle[snp][2])) / math.sqrt(2.0)) for snp in ("rsX", "rsY")}
+        if underflows:
+            assert oracle_pvalues == {"rsX": 0.0, "rsY": 0.0}, (case, oracle_pvalues)
+        else:
+            assert 0.0 < oracle_pvalues["rsY"] < oracle_pvalues["rsX"], (case, oracle_pvalues)
+
+        # The pinned reference has issue #18: these reproductions are typed-only.
+        output = run_gcta(
+            gcta,
+            work,
+            f"issue18_{case}",
+            ["cojo", "select", "--bfile", prefix, "--summary-file", meta],
+            thread_flag="--threads",
+        )
+        names, _ = selected_names(output)
+        assert names == ["rsY", "rsS"], (case, names)
+
+        conditional = run_gcta(
+            gcta,
+            work,
+            f"issue18_{case}_conditional",
+            ["cojo", "cond", given, "--bfile", prefix, "--summary-file", meta],
+            thread_flag="--threads",
+        )
+        conditional_rows = read_table(Path(f"{conditional}.cma.cojo"))
+        by_name = {row[1]: row for row in conditional_rows[1:]}
+        for snp in ("rsX", "rsY"):
+            expected_beta, expected_se, expected_z = oracle[snp]
+            actual_beta = float(by_name[snp][10])
+            actual_se = float(by_name[snp][11])
+            actual_p = float(by_name[snp][12])
+            assert math.isclose(actual_beta, float(expected_beta), rel_tol=2e-5, abs_tol=1e-12), (case, snp)
+            assert math.isclose(actual_se, float(expected_se), rel_tol=2e-5, abs_tol=1e-12), (case, snp)
+            assert math.isclose(abs(actual_beta / actual_se), float(expected_z), rel_tol=2e-5), (case, snp)
+            assert (actual_p == 0.0) == underflows, (case, snp, actual_p)
 
 
 def check_select(gcta, work):
@@ -195,6 +360,8 @@ def check_select(gcta, work):
     assert "Performing backward elimination..." not in strict_log
     assert f"Finally, {len(strict_names)} associated SNPs are selected." in strict_log
     assert all(float(row[12]) < 1e-4 for row in strict_rows[1:])
+
+    check_zero_p_selection(gcta, work)
 
 
 def check_backward(gcta, work):

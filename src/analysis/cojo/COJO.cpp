@@ -500,11 +500,23 @@ bool cojo::select_entry(const EntryState<Scalar>& state, double p_cutoff) {
                                 state.standard_errors_, state.pvalues_);
     std::vector<double> pvalue_buffer;
     pvalue_buffer.resize(state.pvalues_.size());
+    std::vector<double> absolute_z_buf(state.pvalues_.size());
     const int num_pvalues = static_cast<int>(state.pvalues_.size());
-    for (int i = 0; i < num_pvalues; i++) pvalue_buffer[i] = state.pvalues_[i];
+    for (int i = 0; i < num_pvalues; i++) {
+        pvalue_buffer[i] = state.pvalues_[i];
+        absolute_z_buf[i] = std::abs(state.effects_[i] / state.standard_errors_[i]);
+    }
     while (true) {
-        const int min_index = static_cast<int>(
+        int min_index = static_cast<int>(
             std::min_element(pvalue_buffer.begin(), pvalue_buffer.end()) - pvalue_buffer.begin());
+        if (pvalue_buffer[min_index] == 0.0) {
+            // Underflow can tie unequal signals at zero; only then use conditional strength.
+            const int num_candidates = static_cast<int>(pvalue_buffer.size());
+            for (int i = 0; i < num_candidates; i++) {
+                if (pvalue_buffer[i] != 0.0 || std::isnan(absolute_z_buf[i])) continue;
+                if (std::isnan(absolute_z_buf[min_index]) || absolute_z_buf[i] > absolute_z_buf[min_index]) min_index = i;
+            }
+        }
         if (pvalue_buffer[min_index] >= p_cutoff) return false;
         if (state.insert_callback_(state.selected_, state.remaining_[min_index])) {
             state.selected_.push_back(state.remaining_[min_index]);
@@ -513,6 +525,7 @@ bool cojo::select_entry(const EntryState<Scalar>& state, double p_cutoff) {
             return true;
         }
         pvalue_buffer.erase(pvalue_buffer.begin() + min_index);
+        absolute_z_buf.erase(absolute_z_buf.begin() + min_index);
         state.remaining_.erase(state.remaining_.begin() + min_index);
     }
 }
