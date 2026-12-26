@@ -32,6 +32,10 @@ namespace gcta_linalg {
 /// or gcta_linalg::cpu kernels), staying bit-identical to legacy GRM v2.
 /// On CUDA, the accumulator keeps the matrix resident in device memory across
 /// all marker blocks and transfers it to host once in finish().
+/// On Metal, accumulate() and finish() serialize internally on one fixed command
+/// queue, so calls may migrate across threads or share one accumulator (the
+/// accumulation order of concurrent calls is unspecified; call finish() once
+/// after all accumulate() calls complete).
 class PartitionedGrmAccumulator {
   public:
     virtual ~PartitionedGrmAccumulator();

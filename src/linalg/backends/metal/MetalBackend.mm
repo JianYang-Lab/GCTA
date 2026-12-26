@@ -725,14 +725,14 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
 class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
   public:
     DevicePartitionedGrmMetal(const ExecutionContext& context, Eigen::Index part_first, Eigen::Index part_rows)
-        : device_id_(context.device_id),
-          num_threads_(context.num_threads),
+        : num_threads_(context.num_threads),
           part_first_(part_first),
           part_rows_(part_rows),
           total_samples_(part_first + part_rows) {
         const MetalDeviceSelection selection =
             device_pool().select(context, "PartitionedGrmAccumulator(metal)");
         entry_ = selection.entry_;
+        queue_ = selection.queue_;
         if (part_rows_ == 0 || total_samples_ == 0) return;
 
         @autoreleasepool {
@@ -793,6 +793,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
     }
 
     void accumulate(ConstMatrixView<double> markers) override {
+        std::lock_guard<std::mutex> lock(mutex_);
         if (markers.rows() != total_samples_) {
             throw std::invalid_argument("PartitionedGrmAccumulator(metal): markers rows do not match total_samples");
         }
@@ -806,15 +807,8 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
             slot_cbs_[slot] = nil;
         }
 
-        ExecutionContext op_ctx;
-        op_ctx.num_threads = num_threads_;
-        op_ctx.backend = BackendKind::Metal;
-        op_ctx.device_id = device_id_;
-        const MetalDeviceSelection selection =
-            device_pool().select(op_ctx, "PartitionedGrmAccumulator(metal)");
-
         @autoreleasepool {
-            ensure_kernels(selection.entry_.device_, num_markers);
+            ensure_kernels(entry_.device_, num_markers);
             const std::size_t part_bytes = checked_buffer_bytes(
                 static_cast<NSUInteger>(num_markers), part_row_bytes_, entry_.device_, "PartitionedGrmAccumulator(metal)");
             if (part_bufs_[slot] == nil || [part_bufs_[slot] length] < part_bytes) {
@@ -858,15 +852,15 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
             const std::size_t part_stride = static_cast<std::size_t>(part_row_bytes_) / sizeof(float);
             cast_colmajor_double_to_mps_float(markers.data() + part_first_, part_rows_, num_markers,
                                               markers.outer_stride(), static_cast<float*>([part_bufs_[slot] contents]),
-                                              part_stride, op_ctx.num_threads);
+                                              part_stride, num_threads_);
             if (part_first_ > 0) {
                 const std::size_t lead_stride = static_cast<std::size_t>(lead_row_bytes_) / sizeof(float);
                 cast_colmajor_double_to_mps_float(markers.data(), part_first_, num_markers, markers.outer_stride(),
                                                   static_cast<float*>([lead_bufs_[slot] contents]), lead_stride,
-                                                  op_ctx.num_threads);
+                                                  num_threads_);
             }
 
-            id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "PartitionedGrmAccumulator(metal)");
+            id<MTLCommandBuffer> cb = make_command_buffer(queue_, "PartitionedGrmAccumulator(metal)");
             if (part_first_ == 0) {
                 [mm_whole_ encodeToCommandBuffer:cb
                                       leftMatrix:part_matrices_[slot]
@@ -890,6 +884,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
     }
 
     void finish(MatrixView<double> host_grm) override {
+        std::lock_guard<std::mutex> lock(mutex_);
         if (host_grm.rows() != part_rows_ || host_grm.cols() != total_samples_) {
             throw std::invalid_argument("PartitionedGrmAccumulator(metal): host_grm shape mismatch in finish");
         }
@@ -946,12 +941,16 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
         cached_markers_ = num_markers;
     }
 
-    int device_id_ = 0;
     int num_threads_ = 0;
     Eigen::Index part_first_ = 0;
     Eigen::Index part_rows_ = 0;
     Eigen::Index total_samples_ = 0;
     MetalDeviceEntry entry_{};
+    // Fixed queue for every command buffer of this accumulator: Metal orders
+    // command buffers within one queue and queues are thread-safe, so grm_buf_
+    // read-modify-write updates stay ordered across thread migration, unlike
+    // separate per-thread queues with no cross-queue hazard tracking.
+    id<MTLCommandQueue> queue_ = nil;
     id<MTLBuffer> grm_buf_ = nil;
     MPSMatrix* grm_matrix_whole_ = nil;
     MPSMatrix* grm_matrix_lead_ = nil;
@@ -959,6 +958,9 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
     NSUInteger grm_row_bytes_ = 0;
     NSUInteger part_row_bytes_ = 0;
     NSUInteger lead_row_bytes_ = 0;
+    // Per-instance lock for two-slot/kernel/cache state and command-buffer
+    // access; other accumulators stay independent and commits remain async.
+    std::mutex mutex_;
     id<MTLBuffer> part_bufs_[2] = {nil, nil};
     id<MTLBuffer> lead_bufs_[2] = {nil, nil};
     MPSMatrix* part_matrices_[2] = {nil, nil};

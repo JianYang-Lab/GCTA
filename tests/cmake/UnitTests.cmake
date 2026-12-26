@@ -708,6 +708,17 @@ if(GCTA_ENABLE_METAL)
         PLATFORM macos
         LABELS gpu backend backend-metal)
     set_tests_properties(linalg.metal.threads PROPERTIES SKIP_RETURN_CODE 77)
+    # Partitioned GRM cross-thread queue order and shared-call serialization on
+    # one real Metal accumulator, compared with an independent CPU oracle.
+    gcta_add_unit_test(linalg.metal.partitioned_threads linalg_metal_partitioned_threads_test
+        LIBRARIES gcta_linalg
+        MATH
+        SOURCE backend/metal/linalg_metal_partitioned_threads_test.mm
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+        PLATFORM macos
+        LABELS gpu backend backend-metal)
+    set_tests_properties(linalg.metal.partitioned_threads PROPERTIES SKIP_RETURN_CODE 77)
+    target_compile_options(linalg_metal_partitioned_threads_test PRIVATE -fobjc-arc)
 else()
     # Without Metal the archive is MetalStub.cpp and every dispatch entry
     # point must fail loudly instead of falling back to CPU.
