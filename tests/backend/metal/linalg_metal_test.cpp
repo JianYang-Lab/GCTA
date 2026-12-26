@@ -939,6 +939,175 @@ bool check_metal_fp64_and_error_paths(const gcta_linalg::ExecutionContext& ctx) 
            throws<std::invalid_argument>([&] { (void)gcta_linalg::device_name(oob_device); });
 }
 
+bool check_metal_budget_accounting(const gcta_linalg::ExecutionContext& ctx) {
+    // SYRK stages input and full output without tiling its storage. order = 1024
+    // has rowBytes 4096, so input and output are exactly 4 MiB each.
+    {
+        const Eigen::Index order = 1024;
+        const Eigen::MatrixXf input = make_pattern_float(order, order);
+        const Eigen::MatrixXf initial = make_pattern_float(order, order);
+        Eigen::MatrixXf output = initial;
+        const float sentinel = -12345.25f;
+        for (Eigen::Index col = 0; col < order; ++col) {
+            for (Eigen::Index row = 0; row < col; ++row) output(row, col) = sentinel;
+        }
+        const Eigen::MatrixXf before_call = output;
+        const Eigen::MatrixXd ref_xx = input.cast<double>() * input.cast<double>().transpose();
+
+        {
+            MetalBudgetOverride budget("8388608");
+            gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(input),
+                                    gcta_linalg::MatrixView<float>(output), 1.0f, 0.5f);
+        }
+        for (Eigen::Index col = 0; col < order; col += 7) {
+            for (Eigen::Index row = col; row < order; row += 11) {
+                const double expected =
+                    ref_xx(row, col) + 0.5 * static_cast<double>(initial(row, col));
+                if (std::abs(static_cast<double>(output(row, col)) - expected) > 1e-3) {
+                    std::cerr << "Metal syrk_lower exact-fit budget numeric mismatch\n";
+                    return false;
+                }
+            }
+            for (Eigen::Index row = 0; row < col; row += 13) {
+                if (std::memcmp(&output(row, col), &sentinel, sizeof(float)) != 0) {
+                    std::cerr << "Metal syrk_lower exact-fit budget modified strict upper triangle\n";
+                    return false;
+                }
+            }
+        }
+
+        output = before_call;
+        {
+            MetalBudgetOverride budget("8388607");
+            if (!throws<std::runtime_error>([&] {
+                    gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(input),
+                                            gcta_linalg::MatrixView<float>(output), 1.0f, 0.5f);
+                })) {
+                std::cerr << "Metal syrk_lower did not reject input+output above working-set budget\n";
+                return false;
+            }
+        }
+        if (std::memcmp(output.data(), before_call.data(),
+                        static_cast<std::size_t>(order * order) * sizeof(float)) != 0) {
+            std::cerr << "Metal syrk_lower budget rejection modified caller output\n";
+            return false;
+        }
+
+        const Eigen::MatrixXf tall_input = make_pattern_float(2048, 1024);
+        Eigen::MatrixXf tall_output(2048, 2048);
+        {
+            MetalBudgetOverride budget("16777216");
+            if (!throws<std::runtime_error>([&] {
+                    gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(tall_input),
+                                            gcta_linalg::MatrixView<float>(tall_output));
+                })) {
+                std::cerr << "Metal syrk_lower did not reject 24 MiB staging on a 16 MiB budget\n";
+                return false;
+            }
+        }
+
+        const Eigen::MatrixXf tiny_input = make_pattern_float(64, 32);
+        Eigen::MatrixXf tiny_output(64, 64);
+        for (const char* budget_text : {"-1", "0", "1024abc"}) {
+            MetalBudgetOverride budget(budget_text);
+            if (!throws<std::invalid_argument>([&] {
+                    gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(tiny_input),
+                                            gcta_linalg::MatrixView<float>(tiny_output));
+                })) {
+                std::cerr << "Metal syrk_lower did not reject invalid budget: " << budget_text << '\n';
+                return false;
+            }
+        }
+        {
+            MetalBudgetOverride budget("18446744073709551616");
+            if (!throws<std::overflow_error>([&] {
+                    gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(tiny_input),
+                                            gcta_linalg::MatrixView<float>(tiny_output));
+                })) {
+                std::cerr << "Metal syrk_lower did not reject overflowing budget\n";
+                return false;
+            }
+        }
+    }
+
+    // Partitioned GRM constructor checks grm_buf_ alone. part_first = 2000,
+    // part_rows = 500 (rowBytes 8000 and 2000) gives grm_bytes = 5,000,000 bytes.
+    // A 1024-marker block needs 2 * 1024 * 2000 + 2 * 1024 * 8000 = 20,480,000
+    // staging bytes on top of grm_buf_ (25,480,000 total) > 10,000,000 budget,
+    // while 48-80 marker blocks need at most 6,600,000 total. A rejected large
+    // block must leave the accumulator unchanged so smaller blocks still run.
+    {
+        const Eigen::Index part_first = 2000;
+        const Eigen::Index part_rows = 500;
+        const Eigen::Index total = part_first + part_rows;
+        const Eigen::MatrixXd big_block = make_pattern_float(total, 1024).cast<double>();
+        const std::vector<Eigen::MatrixXd> small_blocks = {
+            make_pattern_float(total, 64).cast<double>(),
+            make_pattern_float(total, 80).cast<double>(),
+            make_pattern_float(total, 48).cast<double>(),
+        };
+        Eigen::MatrixXd grm = Eigen::MatrixXd::Zero(part_rows, total);
+        gcta_linalg::MatrixView<double> grm_view(grm);
+        {
+            MetalBudgetOverride budget("10000000");
+            auto acc = gcta_linalg::make_partitioned_grm_accumulator(ctx, part_first, part_rows, grm_view);
+            const Eigen::MatrixXd grm_before_reject = grm;
+            if (!throws<std::runtime_error>([&] {
+                    acc->accumulate(gcta_linalg::ConstMatrixView<double>(big_block));
+                })) {
+                std::cerr << "Metal partitioned accumulate did not reject staging above budget\n";
+                return false;
+            }
+            if (grm != grm_before_reject) {
+                std::cerr << "Metal partitioned budget rejection wrote host GRM\n";
+                return false;
+            }
+            for (const Eigen::MatrixXd& block : small_blocks) {
+                acc->accumulate(gcta_linalg::ConstMatrixView<double>(block));
+            }
+            acc->finish(grm_view);
+
+            Eigen::MatrixXd expected = Eigen::MatrixXd::Zero(part_rows, total);
+            for (const Eigen::MatrixXd& block : small_blocks) {
+                expected.noalias() += block.bottomRows(part_rows) * block.transpose();
+            }
+            const double rel_err = (grm - expected).norm() / expected.norm();
+            if (!(rel_err < 1e-4)) {
+                std::cerr << "Metal partitioned recovery after budget rejection mismatch: rel_err=" << rel_err << '\n';
+                return false;
+            }
+        }
+
+        // Invalid budget overrides are validated by accumulate() and also leave
+        // the accumulator reusable on the next call.
+        const Eigen::Index small_total = 256;
+        Eigen::MatrixXd small_grm = Eigen::MatrixXd::Zero(small_total, small_total);
+        {
+            gcta_linalg::MatrixView<double> small_grm_view(small_grm);
+            auto acc = gcta_linalg::make_partitioned_grm_accumulator(ctx, 0, small_total, small_grm_view);
+            const Eigen::MatrixXd valid_block = make_pattern_float(small_total, 16).cast<double>();
+            {
+                MetalBudgetOverride budget("-1");
+                if (!throws<std::invalid_argument>([&] {
+                        acc->accumulate(gcta_linalg::ConstMatrixView<double>(valid_block));
+                    })) {
+                    std::cerr << "Metal partitioned accumulate did not reject invalid budget override\n";
+                    return false;
+                }
+            }
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(valid_block));
+            acc->finish(small_grm_view);
+        }
+        const Eigen::MatrixXd expected_small = make_pattern_float(small_total, 16).cast<double>();
+        const Eigen::MatrixXd ref_small = expected_small * expected_small.transpose();
+        if ((small_grm - ref_small).norm() / ref_small.norm() > 1e-4) {
+            std::cerr << "Metal partitioned result after invalid budget rejection mismatch\n";
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -957,6 +1126,7 @@ int main() {
     if (!check_metal_concurrent_gemm(ctx)) return 8;
     if (!check_metal_fp64_and_error_paths(ctx)) return 9;
     if (!check_metal_ld_index_overflow(ctx)) return 10;
+    if (!check_metal_budget_accounting(ctx)) return 11;
 
     std::cout << "linalg_metal_test: all checks passed\n";
     return 0;

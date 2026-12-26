@@ -860,6 +860,54 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
         if (part_rows_ == 0 || markers.cols() == 0) return;
 
         const Eigen::Index num_markers = markers.cols();
+        const std::size_t part_bytes = checked_buffer_bytes(
+            static_cast<NSUInteger>(num_markers), part_row_bytes_, entry_.device_, "PartitionedGrmAccumulator(metal)");
+        std::size_t lead_bytes = 0;
+        if (part_first_ > 0) {
+            lead_bytes = checked_buffer_bytes(static_cast<NSUInteger>(num_markers), lead_row_bytes_, entry_.device_,
+                                              "PartitionedGrmAccumulator(metal)");
+        }
+
+        // Both pipeline slots retain their high-water staging buffers for the
+        // lifetime of this accumulator. Account for the exact post-call footprint
+        // before touching slots or pending command buffers so a rejected block
+        // leaves the accumulator unchanged and smaller blocks can still run.
+        const std::size_t budget_bytes = working_set_budget_bytes(entry_.device_);
+        std::size_t remaining_budget = budget_bytes;
+        std::size_t required_sat = 0;
+        bool fits_budget = true;
+        auto add_usage = [&](std::size_t bytes) {
+            required_sat = bytes > std::numeric_limits<std::size_t>::max() - required_sat
+                               ? std::numeric_limits<std::size_t>::max()
+                               : required_sat + bytes;
+            if (bytes <= remaining_budget) {
+                remaining_budget -= bytes;
+            } else {
+                remaining_budget = 0;
+                fits_budget = false;
+            }
+        };
+        add_usage(static_cast<std::size_t>([grm_buf_ length]));
+        for (int i = 0; i < 2; ++i) {
+            const std::size_t existing_part =
+                part_bufs_[i] != nil ? static_cast<std::size_t>([part_bufs_[i] length]) : 0;
+            add_usage(std::max(part_bytes, existing_part));
+            if (part_first_ > 0) {
+                const std::size_t existing_lead =
+                    lead_bufs_[i] != nil ? static_cast<std::size_t>([lead_bufs_[i] length]) : 0;
+                add_usage(std::max(lead_bytes, existing_lead));
+            }
+        }
+        if (!fits_budget) {
+            const std::size_t mib = 1024 * 1024;
+            const std::size_t required_mib = required_sat / mib + (required_sat % mib != 0 ? 1 : 0);
+            throw std::runtime_error(
+                "PartitionedGrmAccumulator(metal): partitioned GRM and two-slot staging require " +
+                std::to_string(required_mib) + " MiB of GPU memory (budget: " +
+                std::to_string(budget_bytes / mib) +
+                " MiB); increase --part total count or pass smaller marker blocks");
+        }
+
         const int slot = next_slot_;
         next_slot_ ^= 1;
         if (slot_cbs_[slot] != nil) {
@@ -869,8 +917,6 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
 
         @autoreleasepool {
             ensure_kernels(entry_.device_, num_markers);
-            const std::size_t part_bytes = checked_buffer_bytes(
-                static_cast<NSUInteger>(num_markers), part_row_bytes_, entry_.device_, "PartitionedGrmAccumulator(metal)");
             if (part_bufs_[slot] == nil || [part_bufs_[slot] length] < part_bytes) {
                 part_bufs_[slot] =
                     allocate_shared_buffer(entry_.device_, part_bytes, "PartitionedGrmAccumulator(metal)");
@@ -890,9 +936,6 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
             }
             require_mps_matrix(part_matrices_[slot], "PartitionedGrmAccumulator(metal)");
             if (part_first_ > 0) {
-                const std::size_t lead_bytes =
-                    checked_buffer_bytes(static_cast<NSUInteger>(num_markers), lead_row_bytes_, entry_.device_,
-                                         "PartitionedGrmAccumulator(metal)");
                 if (lead_bufs_[slot] == nil || [lead_bufs_[slot] length] < lead_bytes) {
                     lead_bufs_[slot] =
                         allocate_shared_buffer(entry_.device_, lead_bytes, "PartitionedGrmAccumulator(metal)");
@@ -1367,6 +1410,15 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
                 checked_buffer_bytes(static_cast<NSUInteger>(inner), in_rb, device, "syrk_lower(metal)");
             const std::size_t out_bytes =
                 checked_buffer_bytes(static_cast<NSUInteger>(order), out_rb, device, "syrk_lower(metal)");
+            const std::size_t budget_bytes = working_set_budget_bytes(device);
+            if (in_bytes > budget_bytes || out_bytes > budget_bytes - in_bytes) {
+                const std::size_t mib = 1024 * 1024;
+                const std::size_t required_mib =
+                    in_bytes / mib + out_bytes / mib + ((in_bytes % mib) + (out_bytes % mib) + mib - 1) / mib;
+                throw std::runtime_error(
+                    "syrk_lower(metal): input and output require " + std::to_string(required_mib) +
+                    " MiB of GPU memory (budget: " + std::to_string(budget_bytes / mib) + " MiB)");
+            }
             id<MTLBuffer> in_buf = acquire_scratch(context.device_id, device, 6, in_bytes, "syrk_lower(metal)");
             id<MTLBuffer> out_buf = acquire_scratch(context.device_id, device, 7, out_bytes, "syrk_lower(metal)");
             pack_colmajor_float_into(input, in_buf, in_rb, context.num_threads);
