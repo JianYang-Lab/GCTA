@@ -380,6 +380,20 @@ bool check_metal_folded_and_batch_cg(const gcta_linalg::ExecutionContext& ctx) {
             return false;
         }
 
+        if (num_samples == 5) {
+            const Eigen::MatrixXf short_rhs = rhs.topRows(num_samples - 1);
+            const Eigen::MatrixXf long_rhs = make_pattern_float(num_samples + 1, 7);
+            const auto rejects_rhs = [&](const auto& candidate) {
+                return throws<std::invalid_argument>([&] { (void)op->apply(candidate); }) &&
+                       throws<std::invalid_argument>([&] { (void)op->apply(ctx, candidate); });
+            };
+            if (!rejects_rhs(short_rhs) || !rejects_rhs(long_rhs) || !rejects_rhs(2.0f * short_rhs) ||
+                !rejects_rhs(2.0f * long_rhs)) {
+                std::cerr << "Metal folded apply accepted an RHS row mismatch\n";
+                return false;
+            }
+        }
+
         if (num_samples == 257) {
             const gcta_linalg::Shifted<float> shifted(*op, 2.0f);
             const auto sol = gcta_linalg::BatchCG::solve(shifted, rhs);
@@ -428,6 +442,15 @@ bool check_metal_folded_and_batch_cg(const gcta_linalg::ExecutionContext& ctx) {
             Eigen::VectorXf diag = Eigen::VectorXf::Ones(5);
             (void)gcta_linalg::make_symmetric(ctx, std::move(packed), std::move(cross), std::move(diag));
         })) {
+        return false;
+    }
+    if (!throws<std::invalid_argument>([&] {
+            Eigen::MatrixXf packed = Eigen::MatrixXf::Zero(3, 3);
+            Eigen::MatrixXf cross = Eigen::MatrixXf::Zero(4, 3);
+            Eigen::VectorXf diag = Eigen::VectorXf::Ones(5);
+            (void)gcta_linalg::make_symmetric(ctx, std::move(packed), std::move(cross), std::move(diag));
+        })) {
+        std::cerr << "Metal folded construction accepted an oversized cross_block\n";
         return false;
     }
     return true;

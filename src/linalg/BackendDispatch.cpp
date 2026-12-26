@@ -23,6 +23,12 @@ std::unique_ptr<const SymmetricOperator<Scalar>> make_symmetric(
     if (context.num_threads < 0) {
         throw std::invalid_argument("make_symmetric: context.num_threads must not be negative");
     }
+    const Eigen::Index size = diagonal.size();
+    const Eigen::Index top_count = size / 2 + size % 2;
+    if (packed_triangles.rows() != top_count || packed_triangles.cols() != top_count ||
+        cross_block.rows() != top_count || cross_block.cols() != top_count) {
+        throw std::invalid_argument("make_symmetric: inconsistent folded storage dimensions");
+    }
     switch (context.backend) {
     case BackendKind::Cpu:
         return cpu::make_symmetric<Scalar>(std::move(packed_triangles), std::move(cross_block),

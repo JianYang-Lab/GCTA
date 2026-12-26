@@ -32,6 +32,9 @@ class SymmetricOperator {
     /// @return The product $AX$ with the same column count as $X$.
     template <typename Derived>
     Matrix apply(const Eigen::DenseBase<Derived>& rhs) const {
+        if (rhs.rows() != size()) {
+            throw std::invalid_argument("SymmetricOperator: rhs rows do not match operator size");
+        }
         if constexpr (std::is_same<Derived, Matrix>::value) {
             return apply_matrix(rhs.derived());
         } else {
@@ -52,6 +55,9 @@ class SymmetricOperator {
     Matrix apply(const ExecutionContext& context, const Eigen::DenseBase<Derived>& rhs) const {
         if (context.num_threads < 0) {
             throw std::invalid_argument("SymmetricOperator: context.num_threads must not be negative");
+        }
+        if (rhs.rows() != size()) {
+            throw std::invalid_argument("SymmetricOperator: rhs rows do not match operator size");
         }
         if constexpr (std::is_same<Derived, Matrix>::value) {
             return apply_matrix(context, rhs.derived());
