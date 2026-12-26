@@ -273,9 +273,17 @@ void encode_add_diagonal_scaled(id<MTLCommandBuffer> command_buffer, id<MTLCompu
     [encoder endEncoding];
 }
 
+// ExecutionContext thread contract for host OpenMP loops: positive values pin
+// the team to exactly that many threads; 0 keeps the caller's
+// omp_get_max_threads default without changing any OpenMP ICV.
+int host_thread_count(int num_threads) {
+    return num_threads > 0 ? num_threads : omp_get_max_threads();
+}
+
 // Pack a column-major float matrix (mat_rows x mat_cols) into a row-major MPS
 // shared buffer (mat_cols rows x mat_rows columns) with MPS-aligned rowBytes.
-void pack_colmajor_float_into(ConstMatrixView<float> view, id<MTLBuffer> dst_buf, NSUInteger row_bytes) {
+void pack_colmajor_float_into(ConstMatrixView<float> view, id<MTLBuffer> dst_buf, NSUInteger row_bytes,
+                              int num_threads) {
     auto* dst = static_cast<float*>([dst_buf contents]);
     const std::size_t dst_stride = static_cast<std::size_t>(row_bytes) / sizeof(float);
     const std::size_t copy_bytes = static_cast<std::size_t>(view.rows()) * sizeof(float);
@@ -283,7 +291,8 @@ void pack_colmajor_float_into(ConstMatrixView<float> view, id<MTLBuffer> dst_buf
     const Eigen::Index src_stride = view.outer_stride();
     const float* src = view.data();
     const std::size_t total_elems = static_cast<std::size_t>(view.rows()) * static_cast<std::size_t>(view.cols());
-    #pragma omp parallel for schedule(static) if (total_elems >= 65536)
+    const int team_threads = host_thread_count(num_threads);
+    #pragma omp parallel for schedule(static) num_threads(team_threads) if (total_elems >= 65536)
     for (Eigen::Index col = 0; col < num_cols; ++col) {
         std::memcpy(dst + static_cast<std::size_t>(col) * dst_stride, src + col * src_stride, copy_bytes);
     }
@@ -291,7 +300,7 @@ void pack_colmajor_float_into(ConstMatrixView<float> view, id<MTLBuffer> dst_buf
 
 // Unpack a row-major MPS shared buffer (mat_cols rows x mat_rows columns) back
 // into a column-major host view (mat_rows x mat_cols).
-void unpack_colmajor_float(id<MTLBuffer> buffer, NSUInteger row_bytes, MatrixView<float> output) {
+void unpack_colmajor_float(id<MTLBuffer> buffer, NSUInteger row_bytes, MatrixView<float> output, int num_threads) {
     const auto* src = static_cast<const float*>([buffer contents]);
     const std::size_t src_stride = static_cast<std::size_t>(row_bytes) / sizeof(float);
     const std::size_t copy_bytes = static_cast<std::size_t>(output.rows()) * sizeof(float);
@@ -299,7 +308,8 @@ void unpack_colmajor_float(id<MTLBuffer> buffer, NSUInteger row_bytes, MatrixVie
     const Eigen::Index dst_stride = output.outer_stride();
     float* dst = output.data();
     const std::size_t total_elems = static_cast<std::size_t>(output.rows()) * static_cast<std::size_t>(output.cols());
-    #pragma omp parallel for schedule(static) if (total_elems >= 65536)
+    const int team_threads = host_thread_count(num_threads);
+    #pragma omp parallel for schedule(static) num_threads(team_threads) if (total_elems >= 65536)
     for (Eigen::Index col = 0; col < num_cols; ++col) {
         std::memcpy(dst + col * dst_stride, src + static_cast<std::size_t>(col) * src_stride, copy_bytes);
     }
@@ -309,14 +319,15 @@ void unpack_colmajor_float(id<MTLBuffer> buffer, NSUInteger row_bytes, MatrixVie
 // streams a single tile instead of the whole operand.
 void pack_submatrix_float_into(ConstMatrixView<float> view, Eigen::Index row_offset, Eigen::Index col_offset,
                                Eigen::Index block_rows, Eigen::Index block_cols, id<MTLBuffer> dst_buf,
-                               NSUInteger row_bytes) {
+                               NSUInteger row_bytes, int num_threads) {
     auto* dst = static_cast<float*>([dst_buf contents]);
     const std::size_t dst_stride = static_cast<std::size_t>(row_bytes) / sizeof(float);
     const std::size_t copy_bytes = static_cast<std::size_t>(block_rows) * sizeof(float);
     const Eigen::Index src_stride = view.outer_stride();
     const float* src = view.data() + col_offset * src_stride + row_offset;
     const std::size_t total_elems = static_cast<std::size_t>(block_rows) * static_cast<std::size_t>(block_cols);
-    #pragma omp parallel for schedule(static) if (total_elems >= 65536)
+    const int team_threads = host_thread_count(num_threads);
+    #pragma omp parallel for schedule(static) num_threads(team_threads) if (total_elems >= 65536)
     for (Eigen::Index col = 0; col < block_cols; ++col) {
         std::memcpy(dst + static_cast<std::size_t>(col) * dst_stride, src + col * src_stride, copy_bytes);
     }
@@ -324,14 +335,15 @@ void pack_submatrix_float_into(ConstMatrixView<float> view, Eigen::Index row_off
 
 void unpack_submatrix_float(id<MTLBuffer> src_buf, NSUInteger row_bytes, MatrixView<float> output,
                             Eigen::Index row_offset, Eigen::Index col_offset, Eigen::Index block_rows,
-                            Eigen::Index block_cols) {
+                            Eigen::Index block_cols, int num_threads) {
     const auto* src = static_cast<const float*>([src_buf contents]);
     const std::size_t src_stride = static_cast<std::size_t>(row_bytes) / sizeof(float);
     const std::size_t copy_bytes = static_cast<std::size_t>(block_rows) * sizeof(float);
     const Eigen::Index dst_stride = output.outer_stride();
     float* dst = output.data() + col_offset * dst_stride + row_offset;
     const std::size_t total_elems = static_cast<std::size_t>(block_rows) * static_cast<std::size_t>(block_cols);
-    #pragma omp parallel for schedule(static) if (total_elems >= 65536)
+    const int team_threads = host_thread_count(num_threads);
+    #pragma omp parallel for schedule(static) num_threads(team_threads) if (total_elems >= 65536)
     for (Eigen::Index col = 0; col < block_cols; ++col) {
         std::memcpy(dst + col * dst_stride, src + static_cast<std::size_t>(col) * src_stride, copy_bytes);
     }
@@ -340,8 +352,9 @@ void unpack_submatrix_float(id<MTLBuffer> src_buf, NSUInteger row_bytes, MatrixV
 // Double -> MPS float upload using vDSP's vectorized conversion per column. The
 // destination row stride keeps MPS rowBytes alignment; source remains strided.
 void cast_colmajor_double_to_mps_float(const double* src, Eigen::Index rows, Eigen::Index cols,
-                                       Eigen::Index src_stride, float* dst, std::size_t dst_stride) {
-    #pragma omp parallel for schedule(static) if (rows * cols >= 32768)
+                                       Eigen::Index src_stride, float* dst, std::size_t dst_stride, int num_threads) {
+    const int team_threads = host_thread_count(num_threads);
+    #pragma omp parallel for schedule(static) num_threads(team_threads) if (rows * cols >= 32768)
     for (Eigen::Index col = 0; col < cols; ++col) {
         vDSP_vdpsp(src + col * src_stride, 1, dst + static_cast<std::size_t>(col) * dst_stride, 1,
                    static_cast<vDSP_Length>(rows));
@@ -349,19 +362,22 @@ void cast_colmajor_double_to_mps_float(const double* src, Eigen::Index rows, Eig
 }
 
 void cast_mps_float_to_colmajor_double(const float* src, Eigen::Index rows, Eigen::Index cols,
-                                       std::size_t src_stride, double* dst, Eigen::Index dst_stride) {
-    #pragma omp parallel for schedule(static) if (rows * cols >= 32768)
+                                       std::size_t src_stride, double* dst, Eigen::Index dst_stride, int num_threads) {
+    const int team_threads = host_thread_count(num_threads);
+    #pragma omp parallel for schedule(static) num_threads(team_threads) if (rows * cols >= 32768)
     for (Eigen::Index col = 0; col < cols; ++col) {
         vDSP_vspdp(src + static_cast<std::size_t>(col) * src_stride, 1, dst + col * dst_stride, 1,
                    static_cast<vDSP_Length>(rows));
     }
 }
 
-void scatter_lower_from_mps_float(id<MTLBuffer> src_buf, NSUInteger row_bytes, MatrixView<float> output, float beta) {
+void scatter_lower_from_mps_float(id<MTLBuffer> src_buf, NSUInteger row_bytes, MatrixView<float> output, float beta,
+                                  int num_threads) {
     const Eigen::Index order = output.rows();
     const auto* src = static_cast<const float*>([src_buf contents]);
     const std::size_t src_stride = static_cast<std::size_t>(row_bytes) / sizeof(float);
-    #pragma omp parallel for schedule(dynamic) if (order >= 256)
+    const int team_threads = host_thread_count(num_threads);
+    #pragma omp parallel for schedule(dynamic) num_threads(team_threads) if (order >= 256)
     for (Eigen::Index col = 0; col < order; ++col) {
         const float* src_col = src + static_cast<std::size_t>(col) * src_stride;
         float* dst_col = output.data() + col * output.outer_stride();
@@ -429,6 +445,7 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
         entry_ = selection.entry_;
         if (top_count_ == 0) return;
 
+        const int team_threads = host_thread_count(context.num_threads);
         @autoreleasepool {
             // Materialize symmetric top block (lower triangle of packed_triangles, zero diagonal).
             top_row_bytes_ = mps_row_bytes(top_count_);
@@ -438,7 +455,7 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
             auto* top_ptr = static_cast<float*>([top_buf_ contents]);
             const std::size_t top_stride = static_cast<std::size_t>(top_row_bytes_) / sizeof(float);
             std::memset(top_ptr, 0, top_bytes);
-            #pragma omp parallel for schedule(static) if (top_count_ >= 256)
+            #pragma omp parallel for schedule(static) num_threads(team_threads) if (top_count_ >= 256)
             for (Eigen::Index col = 0; col < top_count_; ++col) {
                 for (Eigen::Index row = col + 1; row < top_count_; ++row) {
                     const float val = packed_triangles(row, col);
@@ -463,7 +480,7 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
                 auto* bottom_ptr = static_cast<float*>([bottom_buf_ contents]);
                 const std::size_t bottom_stride = static_cast<std::size_t>(bottom_row_bytes_) / sizeof(float);
                 std::memset(bottom_ptr, 0, bottom_bytes);
-                #pragma omp parallel for schedule(static) if (top_count_ >= 256)
+                #pragma omp parallel for schedule(static) num_threads(team_threads) if (top_count_ >= 256)
                 for (Eigen::Index col = 0; col < bottom_count_; ++col) {
                     for (Eigen::Index row = 0; row < col; ++row) {
                         const float val = packed_triangles(row, col);
@@ -486,7 +503,7 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
                 cross_buf_ = allocate_shared_buffer(entry_.device_, cross_bytes, "DeviceFolded(metal)");
                 const ConstMatrixView<float> cross_view(cross_block.data(), bottom_count_, top_count_,
                                                         cross_block.outerStride());
-                pack_colmajor_float_into(cross_view, cross_buf_, cross_row_bytes_);
+                pack_colmajor_float_into(cross_view, cross_buf_, cross_row_bytes_, context.num_threads);
                 cross_matrix_ = [[MPSMatrix alloc]
                     initWithBuffer:cross_buf_
                         descriptor:[MPSMatrixDescriptor matrixDescriptorWithRows:static_cast<NSUInteger>(top_count_)
@@ -530,11 +547,11 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
         ensure_vector_cache(selection.entry_.device_, num_cols);
         @autoreleasepool {
             const ConstMatrixView<float> top_input(mat.data(), top_count_, num_cols, mat.outerStride());
-            pack_colmajor_float_into(top_input, x_top_buf_, top_vec_rb_);
+            pack_colmajor_float_into(top_input, x_top_buf_, top_vec_rb_, op_ctx.num_threads);
             if (bottom_count_ > 0) {
                 const ConstMatrixView<float> bottom_input(mat.data() + top_count_, bottom_count_, num_cols,
                                                           mat.outerStride());
-                pack_colmajor_float_into(bottom_input, x_bot_buf_, bot_vec_rb_);
+                pack_colmajor_float_into(bottom_input, x_bot_buf_, bot_vec_rb_, op_ctx.num_threads);
             }
 
             id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "DeviceFolded(metal)");
@@ -574,11 +591,13 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
             commit_and_wait(cb, "DeviceFolded(metal)");
 
             unpack_colmajor_float(y_top_buf_, top_vec_rb_,
-                                  MatrixView<float>(product.data(), top_count_, num_cols, product.outerStride()));
+                                  MatrixView<float>(product.data(), top_count_, num_cols, product.outerStride()),
+                                  op_ctx.num_threads);
             if (bottom_count_ > 0) {
                 unpack_colmajor_float(
                     y_bot_buf_, bot_vec_rb_,
-                    MatrixView<float>(product.data() + top_count_, bottom_count_, num_cols, product.outerStride()));
+                    MatrixView<float>(product.data() + top_count_, bottom_count_, num_cols, product.outerStride()),
+                    op_ctx.num_threads);
             }
         }
         return product;
@@ -725,6 +744,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
   public:
     DevicePartitionedGrmMetal(const ExecutionContext& context, Eigen::Index part_first, Eigen::Index part_rows)
         : device_id_(context.device_id),
+          num_threads_(context.num_threads),
           part_first_(part_first),
           part_rows_(part_rows),
           total_samples_(part_first + part_rows) {
@@ -805,6 +825,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
         }
 
         ExecutionContext op_ctx;
+        op_ctx.num_threads = num_threads_;
         op_ctx.backend = BackendKind::Metal;
         op_ctx.device_id = device_id_;
         const MetalDeviceSelection selection =
@@ -855,11 +876,12 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
             const std::size_t part_stride = static_cast<std::size_t>(part_row_bytes_) / sizeof(float);
             cast_colmajor_double_to_mps_float(markers.data() + part_first_, part_rows_, num_markers,
                                               markers.outer_stride(), static_cast<float*>([part_bufs_[slot] contents]),
-                                              part_stride);
+                                              part_stride, op_ctx.num_threads);
             if (part_first_ > 0) {
                 const std::size_t lead_stride = static_cast<std::size_t>(lead_row_bytes_) / sizeof(float);
                 cast_colmajor_double_to_mps_float(markers.data(), part_first_, num_markers, markers.outer_stride(),
-                                                  static_cast<float*>([lead_bufs_[slot] contents]), lead_stride);
+                                                  static_cast<float*>([lead_bufs_[slot] contents]), lead_stride,
+                                                  op_ctx.num_threads);
             }
 
             id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "PartitionedGrmAccumulator(metal)");
@@ -900,7 +922,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
         const auto* src = static_cast<const float*>([grm_buf_ contents]);
         const std::size_t src_stride = static_cast<std::size_t>(grm_row_bytes_) / sizeof(float);
         cast_mps_float_to_colmajor_double(src, part_rows_, total_samples_, src_stride, host_grm.data(),
-                                          host_grm.outer_stride());
+                                          host_grm.outer_stride(), num_threads_);
     }
 
   private:
@@ -943,6 +965,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
     }
 
     int device_id_ = 0;
+    int num_threads_ = 0;
     Eigen::Index part_first_ = 0;
     Eigen::Index part_rows_ = 0;
     Eigen::Index total_samples_ = 0;
@@ -1093,10 +1116,10 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
                 id<MTLBuffer> lhs_buf = acquire_scratch(context.device_id, device, 0, lhs_bytes, "gemm(metal)");
                 id<MTLBuffer> rhs_buf = acquire_scratch(context.device_id, device, 1, rhs_bytes, "gemm(metal)");
                 id<MTLBuffer> out_buf = acquire_scratch(context.device_id, device, 2, out_bytes, "gemm(metal)");
-                pack_colmajor_float_into(lhs, lhs_buf, lhs_rb);
-                pack_colmajor_float_into(rhs, rhs_buf, rhs_rb);
+                pack_colmajor_float_into(lhs, lhs_buf, lhs_rb, context.num_threads);
+                pack_colmajor_float_into(rhs, rhs_buf, rhs_rb, context.num_threads);
                 if (beta != 0.0f) {
-                    pack_colmajor_float_into(ConstMatrixView<float>(output), out_buf, out_rb);
+                    pack_colmajor_float_into(ConstMatrixView<float>(output), out_buf, out_rb, context.num_threads);
                 }
 
                 MPSMatrix* mat_lhs = [[MPSMatrix alloc]
@@ -1135,7 +1158,7 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
                 id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "gemm(metal)");
                 [mm encodeToCommandBuffer:cb leftMatrix:mat_rhs rightMatrix:mat_lhs resultMatrix:mat_out];
                 commit_and_wait(cb, "gemm(metal)");
-                unpack_colmajor_float(out_buf, out_rb, output);
+                unpack_colmajor_float(out_buf, out_rb, output, context.num_threads);
                 return;
             }
 
@@ -1196,7 +1219,7 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
                 const Eigen::Index lhs_col_offset = lhs_transposed ? row0 : 0;
                 const NSUInteger lhs_block_rb = mps_row_bytes(lhs_block_rows);
                 pack_submatrix_float_into(lhs, lhs_row_offset, lhs_col_offset, lhs_block_rows, lhs_block_cols,
-                                          lhs_tile_buf, lhs_block_rb);
+                                          lhs_tile_buf, lhs_block_rb, context.num_threads);
                 for (Eigen::Index col0 = 0; col0 < product_cols; col0 += tile_cols) {
                     const Eigen::Index cur_cols = std::min(tile_cols, product_cols - col0);
                     const Eigen::Index rhs_block_rows = rhs_transposed ? cur_cols : inner_lhs;
@@ -1205,11 +1228,11 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
                     const Eigen::Index rhs_col_offset = rhs_transposed ? 0 : col0;
                     const NSUInteger rhs_block_rb = mps_row_bytes(rhs_block_rows);
                     pack_submatrix_float_into(rhs, rhs_row_offset, rhs_col_offset, rhs_block_rows, rhs_block_cols,
-                                              rhs_tile_buf, rhs_block_rb);
+                                              rhs_tile_buf, rhs_block_rb, context.num_threads);
                     const NSUInteger tile_out_rb_now = mps_row_bytes(cur_rows);
                     if (beta != 0.0f) {
                         pack_submatrix_float_into(ConstMatrixView<float>(output), row0, col0, cur_rows, cur_cols,
-                                                  out_tile_buf, tile_out_rb_now);
+                                                  out_tile_buf, tile_out_rb_now, context.num_threads);
                     }
 
                     MPSMatrix* mat_lhs = [[MPSMatrix alloc]
@@ -1246,7 +1269,8 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
                     id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "gemm(metal)");
                     [mm encodeToCommandBuffer:cb leftMatrix:mat_rhs rightMatrix:mat_lhs resultMatrix:mat_out];
                     commit_and_wait(cb, "gemm(metal)");
-                    unpack_submatrix_float(out_tile_buf, tile_out_rb_now, output, row0, col0, cur_rows, cur_cols);
+                    unpack_submatrix_float(out_tile_buf, tile_out_rb_now, output, row0, col0, cur_rows, cur_cols,
+                                           context.num_threads);
                 }
             }
         }
@@ -1287,7 +1311,7 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
                 checked_buffer_bytes(static_cast<NSUInteger>(order), out_rb, device, "syrk_lower(metal)");
             id<MTLBuffer> in_buf = acquire_scratch(context.device_id, device, 6, in_bytes, "syrk_lower(metal)");
             id<MTLBuffer> out_buf = acquire_scratch(context.device_id, device, 7, out_bytes, "syrk_lower(metal)");
-            pack_colmajor_float_into(input, in_buf, in_rb);
+            pack_colmajor_float_into(input, in_buf, in_rb, context.num_threads);
 
             MPSMatrix* mat_in = [[MPSMatrix alloc]
                 initWithBuffer:in_buf
@@ -1350,7 +1374,7 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
             }
             commit_and_wait(cb, "syrk_lower(metal)");
             // Scatter only the lower triangle so the strict upper triangle is untouched.
-            scatter_lower_from_mps_float(out_buf, out_rb, output, beta);
+            scatter_lower_from_mps_float(out_buf, out_rb, output, beta, context.num_threads);
         }
     }
 }
@@ -1415,7 +1439,7 @@ void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> 
                                                            "compute_ld_window(metal)");
         id<MTLBuffer> cur_buf = acquire_scratch(context.device_id, device, 10, cur_bytes, "compute_ld_window(metal)");
         cast_colmajor_double_to_mps_float(current.data(), current.rows(), current.cols(), current.outer_stride(),
-                                          static_cast<float*>([cur_buf contents]), win_stride);
+                                          static_cast<float*>([cur_buf contents]), win_stride, context.num_threads);
 
         id<MTLBuffer> next_buf = nil;
         if (max_next_need > 0) {
@@ -1423,7 +1447,8 @@ void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> 
                                                                 "compute_ld_window(metal)");
             next_buf = acquire_scratch(context.device_id, device, 11, next_bytes, "compute_ld_window(metal)");
             cast_colmajor_double_to_mps_float(next.data(), next.rows(), max_next_need, next.outer_stride(),
-                                              static_cast<float*>([next_buf contents]), win_stride);
+                                              static_cast<float*>([next_buf contents]), win_stride,
+                                              context.num_threads);
         }
 
         // Size each strip so two in-flight slots fit the working-set budget.

@@ -678,6 +678,20 @@ if(GCTA_ENABLE_METAL)
         LABELS gpu backend backend-metal)
     set_tests_properties(linalg.metal.folded_cache PROPERTIES SKIP_RETURN_CODE 77)
     target_compile_options(linalg_metal_cache_test PRIVATE -fobjc-arc)
+    # Host OpenMP thread-count contract: a test-only libomp interposer dylib
+    # observes actual team sizes of Metal host loops under ambient
+    # OMP_NUM_THREADS=4 (positive num_threads = exact team size; 0 = max threads).
+    add_library(gcta_test_metal_omp_probe SHARED backend/metal/metal_omp_probe.cpp)
+    gcta_enable_project_warnings(gcta_test_metal_omp_probe)
+    target_link_libraries(gcta_test_metal_omp_probe OpenMP::OpenMP_CXX)
+    gcta_add_unit_test(linalg.metal.threads linalg_metal_threads_test
+        LIBRARIES gcta_linalg gcta_test_metal_omp_probe OpenMP::OpenMP_CXX
+        MATH
+        SOURCE backend/metal/linalg_metal_threads_test.cpp
+        ENVIRONMENT OMP_NUM_THREADS=4 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+        PLATFORM macos
+        LABELS gpu backend backend-metal)
+    set_tests_properties(linalg.metal.threads PROPERTIES SKIP_RETURN_CODE 77)
 else()
     # Without Metal the archive is MetalStub.cpp and every dispatch entry
     # point must fail loudly instead of falling back to CPU.
