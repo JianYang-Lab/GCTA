@@ -169,13 +169,18 @@ inline void cast_double_to_float(const double* src, float* dst, std::size_t coun
     }
 }
 
-// Pin the calling task's Eigen thread limit to one while an outer OpenMP
+// Pin the calling task's OpenMP thread limit to one while an outer OpenMP
 // region owns concurrency, and restore the previous OpenMP limit on exit.
 // omp_set_num_threads writes the task ICV that Eigen's default nbThreads()
 // reads through omp_get_max_threads(), unlike Eigen::setNbThreads which writes
-// one process-wide static shared by every thread. With nbThreads()==1,
-// parallelize_gemm stays serial instead of launching an inner team from the
-// size-1 outer team where omp_get_num_threads()==1 bypasses Eigen's check.
+// one process-wide non-atomic static shared by every thread. When no such
+// Eigen::setNbThreads(n>0) override is active, nbThreads() therefore reads 1
+// inside the guard and parallelize_gemm stays serial. If a caller did set
+// Eigen::setNbThreads(n>0), Eigen::nbThreads() still reports n inside this
+// guard; the guard deliberately does not write that process-wide static
+// (doing so races with other threads), and callers that must keep internal
+// Eigen GEMMs serial regardless of that override use an explicit serial
+// product path (see HostFoldedEigen.cpp).
 class ScopedSingleThreadBlas {
   public:
     ScopedSingleThreadBlas() : previous_threads_(::omp_get_max_threads()) {

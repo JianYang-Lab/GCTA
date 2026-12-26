@@ -16,13 +16,14 @@ message(STATUS
 add_executable(linalg_package_consumer_test ../linalg_package_consumer_test.cpp)
 target_link_libraries(linalg_package_consumer_test PRIVATE gcta::linalg)
 
+find_package(OpenMP REQUIRED)
+
 add_executable(linalg_folded_threads_test ../linalg_folded_threads_test.cpp)
-target_link_libraries(linalg_folded_threads_test PRIVATE gcta::linalg)
+target_link_libraries(linalg_folded_threads_test PRIVATE gcta::linalg OpenMP::OpenMP_CXX)
 
 # The guard contract of the Eigen fallback is specific to that backend; on the
 # Linux MKL variant ScopedSingleThreadBlas pins MKL rather than omp_get_max_threads().
 if(gcta_linalg_MATH_BACKEND STREQUAL "eigen")
-    find_package(OpenMP REQUIRED)
     add_executable(numeric_backend_eigen_test ../backend/eigen/numeric_backend_eigen_test.cpp)
     target_link_libraries(numeric_backend_eigen_test PRIVATE gcta::linalg OpenMP::OpenMP_CXX)
 endif()
