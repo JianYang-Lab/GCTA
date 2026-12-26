@@ -214,54 +214,105 @@ std::size_t retained_scratch_limit(id<MTLDevice> device) {
     return std::min(cap, quarter);
 }
 
+constexpr int SCRATCH_SLOTS_PER_DEVICE = 16;
+
 struct ScratchSlot {
     int device_id_ = 0;
-    int slot_index_ = 0;
+    std::uint64_t last_used_ = 0;
     id<MTLBuffer> buffer_ = nil;
 };
 
-// Thread-local reusable shared scratch buffers keyed by (device_id, slot). The
-// permanent buffers of an operator keep their own storage; this pool serves the
-// transient packed operands and strip outputs that would otherwise be allocated
-// on every call.
-class ScratchBufferPool {
-  public:
-    id<MTLBuffer> acquire(int device_id, id<MTLDevice> device, int slot_index, std::size_t bytes,
-                          const char* operation) {
-        ScratchSlot* slot = find_slot(device_id, slot_index);
-        if (slot == nullptr) {
-            slots_.push_back(ScratchSlot{device_id, slot_index, nil});
-            slot = &slots_.back();
-        }
-        if (slot->buffer_ != nil && static_cast<std::size_t>([slot->buffer_ length]) >= bytes) {
-            return slot->buffer_;
-        }
-        id<MTLBuffer> buffer = allocate_shared_buffer(device, bytes, operation);
-        if (bytes <= retained_scratch_limit(device)) {
-            slot->buffer_ = buffer;
-        }
-        return buffer;
-    }
-
-  private:
-    ScratchSlot* find_slot(int device_id, int slot_index) {
-        for (ScratchSlot& slot : slots_) {
-            if (slot.device_id_ == device_id && slot.slot_index_ == slot_index) return &slot;
-        }
-        return nullptr;
-    }
-
-    std::vector<ScratchSlot> slots_;
+// Reusable shared scratch buffers with one slot per (thread, device_id,
+// slot_index) and a process-wide retained-byte cap per device, so idle thread
+// pools cannot pin one per-buffer allowance for every slot of every thread.
+// Heap-allocated slot entries never move or get deleted, letting each thread
+// cache its own slot pointers thread-locally; slot->buffer_ and last_used_ are
+// read and written only under mutex_. Callers hold their own strong id<MTLBuffer>
+// references to every acquired buffer until GPU work has drained, so evicting
+// slot->buffer_ never releases memory still in use by a caller or the GPU.
+struct ScratchCacheRegistry {
+    std::mutex mutex_;
+    std::uint64_t clock_ = 0;
+    std::vector<std::unique_ptr<ScratchSlot>> slots_;
+    std::vector<std::size_t> retained_bytes_;
 };
 
-ScratchBufferPool& scratch_pool() {
-    thread_local ScratchBufferPool pool;
-    return pool;
+ScratchCacheRegistry& scratch_registry() {
+    static ScratchCacheRegistry registry;
+    return registry;
+}
+
+std::vector<ScratchSlot*>& thread_scratch_slots() {
+    thread_local std::vector<ScratchSlot*> slots;
+    return slots;
+}
+
+std::size_t total_scratch_cache_limit(id<MTLDevice> device) {
+    return 2 * retained_scratch_limit(device);
+}
+
+id<MTLBuffer> acquire_cached_scratch(int device_id, id<MTLDevice> device, int slot_index, std::size_t bytes,
+                                     const char* operation) {
+    const std::size_t tls_index =
+        static_cast<std::size_t>(device_id) * SCRATCH_SLOTS_PER_DEVICE + static_cast<std::size_t>(slot_index);
+    std::vector<ScratchSlot*>& local_slots = thread_scratch_slots();
+    if (local_slots.size() <= tls_index) local_slots.resize(tls_index + 1, nullptr);
+    ScratchSlot* slot = local_slots[tls_index];
+    ScratchCacheRegistry& registry = scratch_registry();
+
+    {
+        std::lock_guard<std::mutex> lock(registry.mutex_);
+        if (slot != nullptr && slot->buffer_ != nil &&
+            static_cast<std::size_t>([slot->buffer_ length]) >= bytes) {
+            slot->last_used_ = ++registry.clock_;
+            return slot->buffer_;
+        }
+    }
+
+    // Allocate outside the mutex so allocation failure leaves cache state and
+    // counters untouched and lock hold times stay short.
+    id<MTLBuffer> buffer = allocate_shared_buffer(device, bytes, operation);
+    {
+        std::lock_guard<std::mutex> lock(registry.mutex_);
+        if (slot == nullptr) {
+            std::unique_ptr<ScratchSlot> owned = std::make_unique<ScratchSlot>();
+            owned->device_id_ = device_id;
+            slot = owned.get();
+            registry.slots_.push_back(std::move(owned));
+            local_slots[tls_index] = slot;
+        }
+        if (registry.retained_bytes_.size() <= static_cast<std::size_t>(device_id)) {
+            registry.retained_bytes_.resize(static_cast<std::size_t>(device_id) + 1, 0);
+        }
+        if (bytes <= retained_scratch_limit(device)) {
+            const std::size_t fresh_bytes = static_cast<std::size_t>([buffer length]);
+            const std::size_t old_bytes =
+                slot->buffer_ != nil ? static_cast<std::size_t>([slot->buffer_ length]) : 0;
+            std::size_t& used = registry.retained_bytes_[static_cast<std::size_t>(device_id)];
+            used = used - old_bytes + fresh_bytes;
+            slot->buffer_ = buffer;
+            slot->last_used_ = ++registry.clock_;
+
+            const std::size_t limit = total_scratch_cache_limit(device);
+            while (used > limit) {
+                ScratchSlot* victim = nullptr;
+                for (const std::unique_ptr<ScratchSlot>& candidate : registry.slots_) {
+                    if (candidate->device_id_ != device_id || candidate->buffer_ == nil || candidate.get() == slot)
+                        continue;
+                    if (victim == nullptr || candidate->last_used_ < victim->last_used_) victim = candidate.get();
+                }
+                if (victim == nullptr) break;
+                used -= static_cast<std::size_t>([victim->buffer_ length]);
+                victim->buffer_ = nil;
+            }
+        }
+    }
+    return buffer;
 }
 
 id<MTLBuffer> acquire_scratch(int device_id, id<MTLDevice> device, int slot_index, std::size_t bytes,
                               const char* operation) {
-    return scratch_pool().acquire(device_id, device, slot_index, bytes, operation);
+    return acquire_cached_scratch(device_id, device, slot_index, bytes, operation);
 }
 
 // ExecutionContext thread contract for host OpenMP loops: positive values pin

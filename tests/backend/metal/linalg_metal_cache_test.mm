@@ -5,7 +5,10 @@
 // Returns 77 (CTest skip) when built on a host without an available Metal GPU.
 
 #include "linalg/ExecutionContext.hpp"
+#include "linalg/Gemm.h"
+#include "linalg/LdWindow.h"
 #include "linalg/MakeSymmetric.h"
+#include "linalg/Syrk.h"
 #include "linalg/SymmetricOperator.hpp"
 #include "backend/metal/metal_test_init.h"
 
@@ -16,9 +19,14 @@
 #include <objc/runtime.h>
 
 #include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <cstddef>
 #include <iostream>
+#include <mutex>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -230,6 +238,198 @@ bool run_cache_recovery_case(const gcta_linalg::ExecutionContext& ctx, Eigen::In
            check_product(*op, ctx, dense, target_rhs, "post-unswizzle target width");
 }
 
+// Reusable std::thread barrier so parked persistent threads still own their
+// thread caches while the main thread samples currentAllocatedSize.
+class ThreadBarrier {
+  public:
+    explicit ThreadBarrier(int parties) : parties_(parties) {
+    }
+
+    void arrive_and_wait() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        const int phase = phase_;
+        ++count_;
+        if (count_ == parties_) {
+            count_ = 0;
+            ++phase_;
+            cv_.notify_all();
+        } else {
+            cv_.wait(lock, [&] { return phase_ != phase; });
+        }
+    }
+
+  private:
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    int count_ = 0;
+    int phase_ = 0;
+    int parties_ = 0;
+};
+
+void run_large_slot_ops(const gcta_linalg::ExecutionContext& ctx) {
+    @autoreleasepool {
+        const Eigen::Index gemm_order = 4096;
+        const Eigen::Index gemm_inner = 2048;
+        Eigen::MatrixXf lhs = make_pattern_float(gemm_order, gemm_inner);
+        Eigen::MatrixXf rhs = make_pattern_float(gemm_inner, gemm_order);
+        Eigen::MatrixXf out(gemm_order, gemm_order);
+        gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(lhs), gcta_linalg::ConstMatrixView<float>(rhs),
+                          gcta_linalg::MatrixView<float>(out));
+
+        const Eigen::Index syrk_order = 4096;
+        Eigen::MatrixXf syrk_in = make_pattern_float(syrk_order, 1024);
+        Eigen::MatrixXf syrk_out(syrk_order, syrk_order);
+        gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(syrk_in),
+                                gcta_linalg::MatrixView<float>(syrk_out));
+
+        const Eigen::Index samples = 256;
+        const Eigen::Index markers = 4096;
+        const Eigen::MatrixXd cur = make_pattern_float(samples, markers).cast<double>();
+        const Eigen::MatrixXd nxt = make_pattern_float(samples, 1024).cast<double>();
+        std::vector<uint32_t> bands(static_cast<std::size_t>(markers), 6000U);
+        gcta_linalg::compute_ld_window(
+            ctx, gcta_linalg::ConstMatrixView<double>(cur), gcta_linalg::ConstMatrixView<double>(nxt), 0.01, bands,
+            [](int, int, int, int, const float*, const float*) {});
+    }
+}
+
+void run_small_slot_ops(const gcta_linalg::ExecutionContext& ctx) {
+    @autoreleasepool {
+        const Eigen::Index small_order = 64;
+        Eigen::MatrixXf lhs = make_pattern_float(small_order, small_order);
+        Eigen::MatrixXf rhs = make_pattern_float(small_order, small_order);
+        Eigen::MatrixXf out(small_order, small_order);
+        gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(lhs), gcta_linalg::ConstMatrixView<float>(rhs),
+                          gcta_linalg::MatrixView<float>(out));
+        Eigen::MatrixXf syrk_out(small_order, small_order);
+        gcta_linalg::syrk_lower(ctx, gcta_linalg::ConstMatrixView<float>(lhs),
+                                gcta_linalg::MatrixView<float>(syrk_out));
+        const Eigen::MatrixXd cur = make_pattern_float(32, 32).cast<double>();
+        std::vector<uint32_t> bands(32, 32U);
+        gcta_linalg::compute_ld_window(
+            ctx, gcta_linalg::ConstMatrixView<double>(cur), gcta_linalg::ConstMatrixView<double>(cur), 0.01, bands,
+            [](int, int, int, int, const float*, const float*) {});
+    }
+}
+
+bool run_scratch_cache_limit_case(id<MTLDevice> device) {
+    const std::size_t per_buffer_cap =
+        std::min<std::size_t>(static_cast<std::size_t>(256) * 1024 * 1024,
+                              static_cast<std::size_t>([device recommendedMaxWorkingSetSize]) / 4);
+    const NSUInteger allowed_retained_bytes = static_cast<NSUInteger>(2 * per_buffer_cap + (64ULL << 20));
+
+    gcta_linalg::ExecutionContext warm_ctx;
+    warm_ctx.backend = gcta_linalg::BackendKind::Metal;
+    warm_ctx.device_id = 0;
+    warm_ctx.num_threads = 1;
+    @autoreleasepool {
+        run_small_slot_ops(warm_ctx);
+    }
+    const NSUInteger base_allocated = [device currentAllocatedSize];
+
+    // Four persistent threads each stage ~300 MiB across operator slots; an
+    // unbounded per-thread pool retains >1 GiB here. All threads stay parked at
+    // the barrier while the main thread reads Metal's allocated bytes.
+    constexpr int RETAIN_THREADS = 4;
+    ThreadBarrier barrier(RETAIN_THREADS + 1);
+    std::atomic<bool> worker_failed{false};
+    std::vector<std::thread> workers;
+    for (int worker_idx = 0; worker_idx < RETAIN_THREADS; ++worker_idx) {
+        workers.emplace_back([&barrier, &worker_failed] {
+            try {
+                gcta_linalg::ExecutionContext ctx;
+                ctx.backend = gcta_linalg::BackendKind::Metal;
+                ctx.device_id = 0;
+                ctx.num_threads = 1;
+                run_large_slot_ops(ctx);
+            } catch (...) {
+                worker_failed.store(true);
+            }
+            barrier.arrive_and_wait();
+            try {
+                gcta_linalg::ExecutionContext ctx;
+                ctx.backend = gcta_linalg::BackendKind::Metal;
+                ctx.device_id = 0;
+                ctx.num_threads = 1;
+                run_small_slot_ops(ctx);
+            } catch (...) {
+                worker_failed.store(true);
+            }
+            barrier.arrive_and_wait();
+        });
+    }
+
+    barrier.arrive_and_wait();
+    const NSUInteger after_large = [device currentAllocatedSize];
+    barrier.arrive_and_wait();
+    const NSUInteger after_small = [device currentAllocatedSize];
+    for (std::thread& worker : workers) worker.join();
+
+    if (worker_failed.load()) {
+        std::cerr << "Metal scratch cache retention worker threw\n";
+        return false;
+    }
+    if (after_large - base_allocated > allowed_retained_bytes || after_small - base_allocated > allowed_retained_bytes) {
+        std::cerr << "Metal scratch cache exceeded total retained-byte cap: after_large="
+                  << (after_large - base_allocated) / (1024 * 1024)
+                  << " MiB after_small=" << (after_small - base_allocated) / (1024 * 1024)
+                  << " MiB cap=" << allowed_retained_bytes / (1024 * 1024) << " MiB\n";
+        return false;
+    }
+
+    // Concurrent cross-thread eviction pressure: 8 threads repeatedly allocate
+    // more combined scratch than the pool cap so other threads' cached slots are
+    // evicted while in use; every result must still match a double oracle.
+    constexpr int STRESS_THREADS = 8;
+    constexpr int STRESS_ITERS = 6;
+    std::vector<int> errors(static_cast<std::size_t>(STRESS_THREADS), 0);
+    std::vector<std::thread> stress_workers;
+    for (int worker_idx = 0; worker_idx < STRESS_THREADS; ++worker_idx) {
+        stress_workers.emplace_back([worker_idx, &errors] {
+            try {
+                gcta_linalg::ExecutionContext ctx;
+                ctx.backend = gcta_linalg::BackendKind::Metal;
+                ctx.device_id = 0;
+                ctx.num_threads = 1;
+                for (int iter = 0; iter < STRESS_ITERS; ++iter) {
+                    @autoreleasepool {
+                        const Eigen::Index rows_count = 3072 + ((worker_idx + iter) % 3) * 256;
+                        const Eigen::Index cols_count = 2816 + ((worker_idx + iter) % 2) * 256;
+                        const Eigen::Index inner = 1024;
+                        const Eigen::MatrixXf lhs = make_pattern_float(rows_count, inner);
+                        const Eigen::MatrixXf rhs = make_pattern_float(inner, cols_count);
+                        Eigen::MatrixXf out(rows_count, cols_count);
+                        out.setConstant(2.0f);
+                        gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(lhs),
+                                          gcta_linalg::ConstMatrixView<float>(rhs), gcta_linalg::MatrixView<float>(out),
+                                          gcta_linalg::Transpose::No, gcta_linalg::Transpose::No, 1.0f, 0.5f);
+                        const Eigen::MatrixXd ref = lhs.cast<double>() * rhs.cast<double>();
+                        for (int sample = 0; sample < 4; ++sample) {
+                            const Eigen::Index row = (sample * 719 + worker_idx * 13) % rows_count;
+                            const Eigen::Index col = (sample * 911 + iter * 7) % cols_count;
+                            const double expected = ref(row, col) + 1.0;
+                            if (std::abs(static_cast<double>(out(row, col)) - expected) >
+                                1e-3 * std::max(1.0, std::abs(expected))) {
+                                ++errors[static_cast<std::size_t>(worker_idx)];
+                            }
+                        }
+                    }
+                }
+            } catch (...) {
+                ++errors[static_cast<std::size_t>(worker_idx)];
+            }
+        });
+    }
+    for (std::thread& worker : stress_workers) worker.join();
+    for (const int error_count : errors) {
+        if (error_count != 0) {
+            std::cerr << "Metal scratch eviction stress produced wrong results or threw\n";
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -244,6 +444,16 @@ int main() {
         @autoreleasepool {
             if (!run_cache_recovery_case(ctx, num_samples)) return 1;
         }
+    }
+    @autoreleasepool {
+        id<MTLDevice> device = nil;
+        NSArray<id<MTLDevice>>* devices = MTLCopyAllDevices();
+        if (devices != nil && [devices count] > 0) {
+            device = [devices objectAtIndex:0];
+        } else {
+            device = MTLCreateSystemDefaultDevice();
+        }
+        if (device == nil || !run_scratch_cache_limit_case(device)) return 2;
     }
     std::cout << "linalg_metal_cache_test: all checks passed\n";
     return 0;
