@@ -185,6 +185,7 @@ function(check_variant variant)
         -S "${GCTA_LINALG_SOURCE_DIR}/../tests/linalg_package_consumer"
         -B "${_gcta_linalg_consumer}"
         -G "${CMAKE_GENERATOR}"
+        -DCMAKE_BUILD_TYPE=Release
         "-DCMAKE_PREFIX_PATH=${_gcta_linalg_prefix}"
         ${_gcta_linalg_consumer_arguments}
         ${_gcta_linalg_configure_arguments})
@@ -218,6 +219,29 @@ function(check_variant variant)
                 "${_gcta_linalg_output}")
         endif()
     endforeach()
+    if(variant STREQUAL "eigen")
+        # Run the deterministic guard check first under an ambient limit of 1;
+        # the test raises max threads to 4 itself through omp_set_num_threads.
+        run("${CMAKE_COMMAND}" -E env "OMP_NUM_THREADS=1" "${_gcta_linalg_consumer}/numeric_backend_eigen_test")
+        message(STATUS "numeric_backend_eigen_test (${variant} package, ambient OMP_NUM_THREADS=1): passed")
+    endif()
+    # Pin OpenMP max threads to 4 explicitly so the folded num_threads=1 check
+    # exercises a nested team from a size-1 outer region regardless of the
+    # environment ctest or package_linalg.sh inherited.
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env "OMP_NUM_THREADS=4"
+            "${_gcta_linalg_consumer}/linalg_folded_threads_test"
+        RESULT_VARIABLE _gcta_folded_result
+        OUTPUT_VARIABLE _gcta_folded_output
+        ERROR_VARIABLE _gcta_folded_output
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_STRIP_TRAILING_WHITESPACE)
+    if(NOT _gcta_folded_result EQUAL 0)
+        message(FATAL_ERROR
+            "linalg_folded_threads_test for the ${variant} package failed with exit code "
+            "${_gcta_folded_result}:\n${_gcta_folded_output}")
+    endif()
+    message(STATUS "linalg_folded_threads_test (${variant}):\n${_gcta_folded_output}")
     if(_gcta_linalg_eigen_config)
         file(REMOVE_RECURSE "${_gcta_linalg_eigen_config}")
     endif()

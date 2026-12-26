@@ -20,6 +20,15 @@ enum CBLAS_UPLO { CblasUpper = 121,
 enum CBLAS_SIDE { CblasLeft = 141,
                   CblasRight = 142 };
 
+// Declare the two standard OpenMP C entry points used by ScopedSingleThreadBlas
+// without including <omp.h>: consumers include numeric_backend.h without the
+// package passing OpenMP include or compile options. The backend targets link
+// the OpenMP runtime themselves.
+extern "C" {
+int omp_get_max_threads(void);
+void omp_set_num_threads(int num_threads);
+}
+
 namespace numeric_backend {
 
 using BlasIndex = int;
@@ -160,12 +169,27 @@ inline void cast_double_to_float(const double* src, float* dst, std::size_t coun
     }
 }
 
+// Pin the calling task's Eigen thread limit to one while an outer OpenMP
+// region owns concurrency, and restore the previous OpenMP limit on exit.
+// omp_set_num_threads writes the task ICV that Eigen's default nbThreads()
+// reads through omp_get_max_threads(), unlike Eigen::setNbThreads which writes
+// one process-wide static shared by every thread. With nbThreads()==1,
+// parallelize_gemm stays serial instead of launching an inner team from the
+// size-1 outer team where omp_get_num_threads()==1 bypasses Eigen's check.
 class ScopedSingleThreadBlas {
   public:
-    ScopedSingleThreadBlas() = default;
-    ~ScopedSingleThreadBlas() = default;
+    ScopedSingleThreadBlas() : previous_threads_(::omp_get_max_threads()) {
+        ::omp_set_num_threads(1);
+    }
+    ~ScopedSingleThreadBlas() {
+        ::omp_set_num_threads(previous_threads_);
+    }
+
     ScopedSingleThreadBlas(const ScopedSingleThreadBlas&) = delete;
     ScopedSingleThreadBlas& operator=(const ScopedSingleThreadBlas&) = delete;
+
+  private:
+    int previous_threads_;
 };
 
 } // namespace numeric_backend

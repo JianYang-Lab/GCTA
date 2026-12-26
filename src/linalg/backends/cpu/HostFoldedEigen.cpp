@@ -27,7 +27,7 @@ auto HostFolded<Scalar>::apply_matrix(const ExecutionContext& context, const Mat
     constexpr Eigen::Index PANEL_WIDTH = 512;
     const Eigen::Index panel_count = (top_count + PANEL_WIDTH - 1) / PANEL_WIDTH;
     // Operator-owned threading: pin each OpenMP worker to single-threaded BLAS
-    // so MKL does not oversubscribe inside the panel loop.
+    // or Eigen products so the panel loop does not spawn nested parallel teams.
     const int panel_threads = context.num_threads > 0 ? context.num_threads : omp_get_max_threads();
     #pragma omp parallel num_threads(panel_threads)
     {
