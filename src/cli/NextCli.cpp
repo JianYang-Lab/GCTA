@@ -272,8 +272,6 @@ void print_root_help() {
                  "\n"
                  "Legacy raw flags:\n";
     print_wrapped_flag_list(legacy_raw_flags());
-    std::cout << "\nCompatibility no-ops (accepted and ignored):\n";
-    print_wrapped_flag_list(legacy_compatibility_noop_flags());
     std::cout << "\nSee https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
 }
 

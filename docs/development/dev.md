@@ -81,9 +81,9 @@ New commands and options need parser/runner wiring, focused tests and ledger
 coverage. There is no separate raw-flag parser or v2 gate/fallback: translated
 raw calls run through the same typed parsers and runners as typed subcommands.
 Root `--help` (and `-h`) exits 0 without a log and lists the typed commands plus
-`Legacy raw flags:` and `Compatibility no-ops (accepted and ignored):` sections
-generated from `LegacyTranslator`, which remains the authority for the full raw
-set. Root help is not a raw-flag help: `--help` anywhere else in a raw flag list
+a single `Legacy raw flags:` section generated from `legacy_raw_flags()` in
+`LegacyTranslator`, which remains the authority for the full raw set. Root help
+is not a raw-flag help: `--help` anywhere else in a raw flag list
 fails as an unknown legacy option, and unknown or obsolete raw flags and other
 raw translation errors exit 2 without opening a log. Missing commands, unknown
 command words and unknown typed options likewise exit 2 without a log.

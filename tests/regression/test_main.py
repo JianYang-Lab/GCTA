@@ -64,11 +64,27 @@ EXPECTED_LEGACY_RAW_FLAGS = tuple(
 --update-imput-rsq --update-ref-allele --update-sex --verbose --w-ld-chr --wind
     """.split()
 )
-EXPECTED_COMPATIBILITY_NOOP_FLAGS = tuple(
-    """
---bfile2 --cojo-actual-geno --gwa-no-constrain --ld-step --no-marker --noblas --num-vec
---reml-bendV --save-ram --ssq --trace-exact
-    """.split()
+COMPATIBILITY_NOOP_FLAGS = (
+    "--bfile2",
+    "--cojo-actual-geno",
+    "--gwa-no-constrain",
+    "--ld-step",
+    "--no-marker",
+    "--noblas",
+    "--num-vec",
+    "--reml-bendV",
+    "--save-ram",
+    "--ssq",
+    "--trace-exact",
+)
+UNSUPPORTED_LEGACY_FLAGS = (
+    "--bed",
+    "--clump-p1",
+    "--dosage",
+    "--fastGWA",
+    "--fastGWA-gram",
+    "--gsmr-alg",
+    "--heidi-snp",
 )
 
 
@@ -132,32 +148,32 @@ def check_root_help(gcta, work):
         help_outputs.append(result.stdout)
         note_pos = result.stdout.find(legacy_note)
         raw_pos = result.stdout.find(raw_heading)
-        noop_pos = result.stdout.find(noop_heading)
         doc_pos = result.stdout.find(doc_line)
-        assert -1 < note_pos < raw_pos < noop_pos < doc_pos, (
-            f"{flag} legacy flag sections are missing or out of order:\n{result.stdout}"
+        assert -1 < note_pos < raw_pos < doc_pos, (
+            f"{flag} legacy raw flag section is missing or out of order:\n{result.stdout}"
         )
         assert result.stdout.find(legacy_note + "\n\n" + raw_heading) == note_pos, (
             f"{flag} raw legacy flag section does not immediately follow the legacy note"
         )
         assert result.stdout.find(raw_heading, raw_pos + 1) == -1
-        assert result.stdout.find(noop_heading, noop_pos + 1) == -1
-        raw_body = result.stdout[raw_pos + len(raw_heading) : noop_pos]
-        noop_body = result.stdout[noop_pos + len(noop_heading) : doc_pos]
-        for body in (raw_body, noop_body):
-            for line in body.splitlines():
-                if line:
-                    assert len(line) <= 80 and line.startswith("  ") and "  " not in line[2:], (
-                        f"{flag} malformed legacy flag help line: {line!r}"
-                    )
+        assert noop_heading not in result.stdout, f"{flag} still shows the compatibility no-op section"
+        assert "Compatibility no-ops" not in result.stdout
+        raw_body = result.stdout[raw_pos + len(raw_heading) : doc_pos]
+        for line in raw_body.splitlines():
+            if line:
+                assert len(line) <= 80 and line.startswith("  ") and "  " not in line[2:], (
+                    f"{flag} malformed legacy flag help line: {line!r}"
+                )
         raw_tokens = raw_body.split()
-        noop_tokens = noop_body.split()
         assert tuple(raw_tokens) == EXPECTED_LEGACY_RAW_FLAGS, f"{flag} raw legacy flag tokens differ"
-        assert tuple(noop_tokens) == EXPECTED_COMPATIBILITY_NOOP_FLAGS, f"{flag} compatibility no-op tokens differ"
-        for tokens, expected_count in ((raw_tokens, 277), (noop_tokens, 11)):
-            assert len(tokens) == expected_count
-            assert tokens == sorted(set(tokens)), f"{flag} legacy flags not sorted and unique: {tokens}"
-        assert set(raw_tokens).isdisjoint(noop_tokens)
+        assert len(raw_tokens) == 277
+        assert raw_tokens == sorted(set(raw_tokens)), f"{flag} raw flags not sorted and unique: {raw_tokens}"
+        assert set(raw_tokens).isdisjoint(COMPATIBILITY_NOOP_FLAGS), (
+            f"{flag} compatibility no-op flags leaked into raw help list"
+        )
+        assert set(raw_tokens).isdisjoint(UNSUPPORTED_LEGACY_FLAGS), (
+            f"{flag} unsupported flags leaked into raw help list"
+        )
         assert "\x1b" not in result.stdout, f"{flag} emitted ANSI to redirected output:\n{result.stdout!r}"
         assert "cojo select|joint" in result.stdout, result.stdout
         assert "reml univariate" in result.stdout, result.stdout

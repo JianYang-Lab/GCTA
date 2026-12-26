@@ -454,20 +454,10 @@ void check_noops_and_errors() {
 
 void check_help_flag_views() {
     const std::vector<std::string_view>& raw_flags = cli::legacy_raw_flags();
-    const std::vector<std::string_view>& noop_flags = cli::legacy_compatibility_noop_flags();
     check(raw_flags.size() == 277, "legacy raw help flag count must be 277");
-    check(noop_flags.size() == 11, "legacy compatibility no-op count must be 11");
     check(std::is_sorted(raw_flags.begin(), raw_flags.end()), "raw help flags must be sorted");
-    check(std::is_sorted(noop_flags.begin(), noop_flags.end()), "no-op help flags must be sorted");
     check(std::adjacent_find(raw_flags.begin(), raw_flags.end()) == raw_flags.end(),
           "raw help flags must be unique");
-    check(std::adjacent_find(noop_flags.begin(), noop_flags.end()) == noop_flags.end(),
-          "no-op help flags must be unique");
-    check(raw_flags.size() + noop_flags.size() == 288, "help flag views must total 288 flags");
-    for (const std::string_view flag : noop_flags) {
-        check(!std::binary_search(raw_flags.begin(), raw_flags.end(), flag),
-              "no-op help flag overlaps raw help list: " + std::string(flag));
-    }
 
     const std::string_view expected_noops[] = {
         "--bfile2",
@@ -482,9 +472,10 @@ void check_help_flag_views() {
         "--ssq",
         "--trace-exact",
     };
-    check(noop_flags == std::vector<std::string_view>(expected_noops,
-                                                      expected_noops + 11),
-          "compatibility no-op help list differs from expected 11 flags");
+    for (const std::string_view flag : expected_noops) {
+        check(!std::binary_search(raw_flags.begin(), raw_flags.end(), flag),
+              "no-op flag appears in raw help list: " + std::string(flag));
+    }
 
     const std::string_view unsupported[] = {
         "--bed",
@@ -498,8 +489,6 @@ void check_help_flag_views() {
     for (const std::string_view flag : unsupported) {
         check(!std::binary_search(raw_flags.begin(), raw_flags.end(), flag),
               "unsupported flag appears in raw help list: " + std::string(flag));
-        check(!std::binary_search(noop_flags.begin(), noop_flags.end(), flag),
-              "unsupported flag appears in no-op help list: " + std::string(flag));
     }
 
     const std::string_view expected_raw_samples[] = {

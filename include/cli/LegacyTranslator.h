@@ -26,11 +26,9 @@ bool is_legacy_flag_invocation(int argc, char* argv[]);
 // (suitable for exit code 2 before any log is opened).
 LegacyTranslateResult translate_legacy_argv(int argc, char* argv[]);
 
-// Read-only, lexicographically sorted views of known legacy flags for root help:
-// supported flags (excluding global no-ops and --save-ram) and compatibility
-// no-ops (global no-ops plus --save-ram), respectively. Backing string literals
-// and the returned vectors have static storage duration.
+// Read-only, lexicographically sorted view of supported legacy raw flags for
+// root help (excluding global no-ops, --save-ram and unsupported flags). Backing
+// string literals and the returned vector have static storage duration.
 const std::vector<std::string_view>& legacy_raw_flags();
-const std::vector<std::string_view>& legacy_compatibility_noop_flags();
 
 } // namespace cli
