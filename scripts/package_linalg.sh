@@ -20,6 +20,9 @@ set -euo pipefail
 #                     MKLROOT or /opt/intel/oneapi; Linux only)
 #   Eigen3_DIR        directory of Eigen3Config.cmake (default: Eigen 3.4.0
 #                     fetched through CPM)
+#   GCTA_LIBOMP_ROOT  libomp prefix on macOS, passed as -DGCTA_LIBOMP_ROOT to
+#                     the package and consumer configures (default: the
+#                     Homebrew libomp prefixes)
 #   CPM_SOURCE_CACHE  CPM source cache, read by CPM itself
 #   GCTA_LINALG_ARCH  -march policy for the package (default auto)
 #   JOBS              parallel build jobs (default 4)
@@ -95,6 +98,9 @@ Environment:
                             MKLROOT or /opt/intel/oneapi; Linux only)
   Eigen3_DIR                Directory of Eigen3Config.cmake (default: Eigen 3.4.0
                             fetched through CPM)
+  GCTA_LIBOMP_ROOT          libomp prefix on macOS, passed as -DGCTA_LIBOMP_ROOT
+                            to the package and consumer configures (default:
+                            the Homebrew libomp prefixes)
   CPM_SOURCE_CACHE          CPM source cache, read by CPM itself
   GCTA_LINALG_ARCH          -march policy for the package (default auto)
   JOBS                      Parallel build jobs (default 4)
@@ -148,6 +154,10 @@ if [ -n "${MKL_DIR:-}" ]; then
 fi
 if [ -n "${Eigen3_DIR:-}" ]; then
     configure_arguments+=("-DEigen3_DIR=${Eigen3_DIR}")
+fi
+# Also read by tests/linalg_package_smoke.cmake and forwarded to its consumers.
+if [ -n "${GCTA_LIBOMP_ROOT:-}" ]; then
+    configure_arguments+=("-DGCTA_LIBOMP_ROOT=${GCTA_LIBOMP_ROOT}")
 fi
 
 run_logged() {

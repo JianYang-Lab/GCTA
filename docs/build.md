@@ -21,9 +21,11 @@ CPM fetches the remaining pinned dependencies listed in `cmake/GCTADependencies.
 
 The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation. The build writes the executable to `build/Release/gcta` (`build/Release/gcta.exe` on Windows).
 
+macOS 15.0 is the oldest supported macOS version. When `CMAKE_OSX_DEPLOYMENT_TARGET` is not already set, both `CMakeLists.txt` and `linalg/CMakeLists.txt` set it to `15.0` before `project()`; an explicit `-DCMAKE_OSX_DEPLOYMENT_TARGET=<version>` overrides that default, and other platforms ignore the variable.
+
 ## Configure and build
 
-The presets read `MKL_DIR` and the optional `GCTA_LEGACY_REFERENCE` and `GCTA_REQUIRE_REFERENCE` from the environment, and `cmake --preset release` configures `build/Release`:
+The presets read `MKL_DIR` and the optional `GCTA_LEGACY_REFERENCE` and `GCTA_REQUIRE_REFERENCE` from the environment (on macOS also `GCTA_LIBOMP_ROOT`; see [macOS](#macos)), and `cmake --preset release` configures `build/Release`:
 
 ```sh
 export MKL_DIR=/opt/intel/oneapi/mkl/latest/lib/cmake/mkl  # Linux and Windows
@@ -89,7 +91,7 @@ The `gcta::linalg` operator library is not part of that installation. It ships a
 scripts/package_linalg.sh                # build/gcta_linalg-<os>-<arch>.tar.gz
 ```
 
-The tarball has one install tree per math backend, each with `include/` and `lib/cmake/gcta_linalg/`: `mkl/` and `eigen/` on Linux, `eigen/` on macOS. The script builds the variants into `build/Linalg/` and has [tests/linalg_package_consumer](../tests/linalg_package_consumer) consume every tree, staged and again after extraction, before it publishes the archive. `MKL_DIR` names the directory of `MKLConfig.cmake`, `Eigen3_DIR` the directory of `Eigen3Config.cmake` (the default fetches Eigen 3.4.0 through CPM), `GCTA_LIBOMP_ROOT` the libomp prefix on macOS (default: the Homebrew prefixes), `GCTA_LINALG_ARCH` sets the `-march` flag compiled into the archives and `JOBS` the build parallelism.
+The tarball has one install tree per math backend, each with `include/` and `lib/cmake/gcta_linalg/`: `mkl/` and `eigen/` on Linux, `eigen/` on macOS. The script builds the variants into `build/Linalg/` and has [tests/linalg_package_consumer](../tests/linalg_package_consumer) consume every tree, staged and again after extraction, before it publishes the archive. `MKL_DIR` names the directory of `MKLConfig.cmake`, `Eigen3_DIR` the directory of `Eigen3Config.cmake` (the default fetches Eigen 3.4.0 through CPM), `GCTA_LIBOMP_ROOT` the libomp prefix on macOS (forwarded as `-DGCTA_LIBOMP_ROOT` to the package and consumer configures when set; default lookup and consumer rules in [macOS](#macos)), `GCTA_LINALG_ARCH` sets the `-march` flag compiled into the archives and `JOBS` the build parallelism.
 
 A project consumes a tree with `find_package(gcta_linalg)` after pointing `gcta_linalg_DIR` at its `lib/cmake/gcta_linalg` directory, or `CMAKE_PREFIX_PATH` at the tree, and links `gcta::linalg`. The imported targets need CMake 3.18 or newer, the target `Eigen3::Eigen` at version 3.4.0 and, for the `mkl` tree, `MKL::MKL` with the LP64 interface; they find what is missing themselves when it is not provided. They carry the Eigen definitions, the `-march` flag and the math library, so a consumer adds none of them itself and must not override the architecture flag: Eigen types cross the library boundary. The targets link OpenMP for the archives but pass none of its compile options, which the installed headers do not need. A consumer that writes `#pragma omp` or includes `<omp.h>` therefore calls `find_package(OpenMP)` itself and links `OpenMP::OpenMP_CXX`; without that its pragmas have no effect. The CI of Linux and macOS builds and consumes the package; `linalg/CMakeLists.txt` stops at configure time for the CUDA backend and Windows, and on macOS for the Accelerate backend, which reports through GCTA's Logger.
 
@@ -105,13 +107,19 @@ The nightly workflow builds `main` and `dev` every day and updates the rolling `
 
 ## macOS
 
-The build uses Apple Clang and OpenMP. Release builds enable ThinLTO and dead-stripping by default (`-DGCTA_ENABLE_LTO=OFF` disables them). Install the toolchain and native dependencies with Homebrew:
+The build uses Apple Clang and OpenMP and targets macOS 15.0 or later (`CMAKE_OSX_DEPLOYMENT_TARGET=15.0` by default; see [Requirements](#requirements)). Release builds enable ThinLTO and dead-stripping by default (`-DGCTA_ENABLE_LTO=OFF` disables them). Install the toolchain, native dependencies, Homebrew Python and `libzstd` with Homebrew:
 
 ```sh
-brew install cmake ninja libomp
+brew install cmake ninja libomp python3 zstd
 ```
 
-The configuration searches Homebrew `libomp` under `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp`; set `GCTA_LIBOMP_ROOT` to the prefix of another installation.
+The Homebrew `python3` formula provides Python 3.10 or newer (3.15 at the time of writing), satisfying the Python floor in [Requirements](#requirements); `zstd` installs `libzstd.dylib` into Homebrew's `lib` directory. `libomp` is keg-only and need not be linked into the Homebrew prefix.
+
+`cmake/GCTALibOMP.cmake` searches libomp under the `GCTA_LIBOMP_ROOT` CMake cache variable when that variable is non-empty, and otherwise under `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp` (`NO_DEFAULT_PATH`, searching only the chosen prefixes). The main build (`cmake/GCTAPlatform.cmake`), the standalone `linalg/` project and the installed `gcta_linalgConfig.cmake` (unless the consumer already defined `OpenMP::OpenMP_CXX`) all include this file, and it reads the CMake cache variable only, never `$ENV{GCTA_LIBOMP_ROOT}` itself:
+
+- Preset configures (`cmake --preset release`, `coverage` or `sanitizer`) map the environment variable `GCTA_LIBOMP_ROOT` into that cache variable via `CMakePresets.json`, so `export GCTA_LIBOMP_ROOT=/path/to/libomp/prefix` works for them and for `scripts/mac/build.sh`, which configures through `cmake --preset release`. An explicit `-DGCTA_LIBOMP_ROOT=<prefix>` after `cmake --preset` also works and overrides the preset value.
+- `scripts/package_linalg.sh` reads `GCTA_LIBOMP_ROOT` from its environment and passes `-DGCTA_LIBOMP_ROOT=<prefix>` to the `linalg/` build and (through `tests/linalg_package_smoke.cmake`) to the staged and extracted consumer configures.
+- A manual configure without a preset (`cmake -S . -B ...` or `cmake -S linalg -B ...`) and a consumer project's own configure of `find_package(gcta_linalg)` take `-DGCTA_LIBOMP_ROOT=<prefix>` on the CMake command line; setting only the shell environment variable has no effect there. Running `tests/linalg_package_smoke.cmake` directly takes `-DGCTA_LIBOMP_ROOT=<prefix>` in `cmake -D... -P`, which forwards it to every configure it runs.
 
 Ordinary builds do not need `dylibbundler`; packaging with `scripts/mac/build.sh` does:
 
@@ -119,19 +127,21 @@ Ordinary builds do not need `dylibbundler`; packaging with `scripts/mac/build.sh
 brew install dylibbundler
 ```
 
-Keep the Homebrew Python: the BGEN drivers locate libzstd through ctypes, and an isolated venv on that interpreter installs the pinned style tools without replacing it. Use the same releases as CI (clang-format 23.1.5 and ruff 0.17.6):
+Keep Homebrew Python (3.10 or newer) for the test suite: the BGEN drivers load `libzstd` through `ctypes.util.find_library("zstd")`, and Homebrew Python's `ctypes` fallback search path includes Homebrew's `lib` directory (`/opt/homebrew/lib` on Apple Silicon; `/usr/local/lib` on Intel is already a system fallback). On Apple Silicon the Command Line Tools `/usr/bin/python3` searches only `~/lib`, `/usr/local/lib`, `/lib` and `/usr/lib`, so `find_library("zstd")` returns `None` even when Homebrew `zstd` is installed: BGEN zstd fixtures raise `zstd is unavailable` (and `test_bgen_coverage.py` skips its zstd variant). The Command Line Tools `/usr/bin/python3` is also older on macOS releases shipping Python 3.9 (3.9.6 on the host verified here), below the 3.10 floor. A venv created on the Homebrew interpreter inherits its stdlib and `ctypes` search path, so it finds `libzstd` while giving pip an isolated install target instead of modifying Homebrew's site-packages. Invoke Homebrew's `python3` explicitly so a `/usr/bin/python3` earlier on `PATH` is not picked, and install the CI releases of the style tools (clang-format 23.1.5 and ruff 0.17.6):
 
 ```sh
-python3 -m venv build/style-tools
+"$(brew --prefix python3)/bin/python3" -m venv build/style-tools
 build/style-tools/bin/python -m pip install --upgrade pip
 build/style-tools/bin/python -m pip install 'clang-format==23.1.5' 'ruff==0.17.6'
 export PATH="$PWD/build/style-tools/bin:$PATH"
 export CPM_SOURCE_CACHE="$HOME/.cache/CPM"  # optional: reuse the CPM package cache
 ```
 
+With `build/style-tools/bin` at the front of `PATH`, CMake's `find_package(Python3)` selects the venv's interpreter for the regression tests and `style.audit` finds the pinned `clang-format` and `ruff`. You can confirm the `libzstd` lookup with `build/style-tools/bin/python -c 'import ctypes.util; print(ctypes.util.find_library("zstd"))'`, which should print Homebrew's `libzstd.dylib` path rather than `None`.
+
 On macOS arm64 the differential against the pinned Linux reference binary and the `analysis.he.perturbed` test are unavailable. Use the `build/style-tools` versions for `style.audit`; the `clang-format` bundled with the Command Line Tools cannot read `.clang-format`, and other releases may format differently.
 
-`scripts/mac/build.sh` packages the release through the release preset: it stages the installation with `cmake --install --prefix`, so the build directory keeps the configuration the developer gave it, and bundles the runtime libraries with `dylibbundler`. It refuses to archive a package whose bundled libraries require a newer macOS than the executable's deployment target, because the linker only warns about such libraries; build the release package on the oldest supported macOS, or set `GCTA_PACKAGE_MIN_MACOS` to state a higher floor. The macOS CI job builds the package on `macos-15` for that reason.
+`scripts/mac/build.sh` packages the release through the release preset: it stages the installation with `cmake --install --prefix`, so the build directory keeps the configuration the developer gave it, and bundles the runtime libraries with `dylibbundler`. It refuses to archive a package whose bundled libraries require a newer macOS than the executable's deployment target, because the linker only warns about such libraries; build the release package on macOS 15.0 (the oldest supported macOS), or set `GCTA_PACKAGE_MIN_MACOS` to state a higher floor. The macOS CI job builds the package on `macos-15` for that reason.
 
 ## Windows
 

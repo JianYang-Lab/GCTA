@@ -12,6 +12,7 @@
       "generator": "Ninja",
       "cacheVariables": {
         "MKL_DIR": "$env{MKL_DIR}",
+        "GCTA_LIBOMP_ROOT": "$env{GCTA_LIBOMP_ROOT}",
         "GCTA_LEGACY_REFERENCE": "$env{GCTA_LEGACY_REFERENCE}",
         "GCTA_REQUIRE_REFERENCE": "$env{GCTA_REQUIRE_REFERENCE}"
       }

@@ -41,10 +41,21 @@ gcta --<legacy-flag> ...   # legacy raw-flag compatibility mode
   only; `grm unify` writes per-input
   `<out-dir>/<input-basename>_<out-basename>.grm.id` and `.grm.bin` and no
   count file. The specifications list every artifact.
-- `--threads <n>` accepts `[1, 1000]`, default `OMP_NUM_THREADS` or 1 (ACAT
-  has no `--threads`). The count applies to OpenMP and to MKL, overriding
-  `MKL_NUM_THREADS`; a run without either setting leaves MKL's own default.
-  `--verbose` reports peak memory after a successful run.
+- `--threads <n>` accepts `[1, 1000]` (ACAT has no `--threads`). The effective
+  thread count is `--threads` when given, else `OMP_NUM_THREADS` if it parses
+  as a positive `int`, else 1. Every run using the shared runtime writes that
+  count into `OMP_NUM_THREADS` and sets OpenMP to it (`omp_set_dynamic(0)`,
+  `omp_set_num_threads`). A count from `--threads` or a valid
+  `OMP_NUM_THREADS` also pins MKL (`MKL_Set_Num_Threads` and
+  `MKL_Set_Dynamic(0)`, overriding `MKL_NUM_THREADS` and `MKL_DYNAMIC`); a run
+  that fell back to 1 calls no MKL override and follows MKL's own settings or
+  `OMP_NUM_THREADS=1`. On macOS, Accelerate ignores `OMP_NUM_THREADS`, so every
+  run calls `BLASSetThreading` (`BLAS_THREADING_SINGLE_THREADED` at 1,
+  `BLAS_THREADING_MULTI_THREADED` above 1) and exports
+  `VECLIB_MAXIMUM_THREADS=<count>` only when that variable is unset (an
+  existing value is kept). See [Run contract](../adr/0003-typed-cli-family-specifications.md#run-contract)
+  for the backend specifics. `--verbose` reports peak memory after a
+  successful run.
 
 ## Configuration and completion
 
