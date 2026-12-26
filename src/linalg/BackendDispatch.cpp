@@ -56,6 +56,14 @@ template <typename Scalar>
 void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMatrixView<Scalar> rhs,
           MatrixView<Scalar> output, const Transpose transpose_lhs, const Transpose transpose_rhs, const Scalar alpha,
           const Scalar beta) {
+    if (context.num_threads < 0) {
+        throw std::invalid_argument("gemm: context.num_threads must not be negative");
+    }
+    // Negative GPU device_id fails before device queries and before stub or
+    // FP64 rejections; CPU ignores device_id.
+    if ((context.backend == BackendKind::Cuda || context.backend == BackendKind::Metal) && context.device_id < 0) {
+        throw std::invalid_argument("gemm: context.device_id must not be negative");
+    }
     switch (context.backend) {
     case BackendKind::Cpu:
         cpu::gemm<Scalar>(context, lhs, rhs, output, transpose_lhs, transpose_rhs, alpha, beta);
@@ -73,6 +81,14 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
 template <typename Scalar>
 void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, MatrixView<Scalar> output,
                 const Scalar alpha, const Scalar beta) {
+    if (context.num_threads < 0) {
+        throw std::invalid_argument("syrk_lower: context.num_threads must not be negative");
+    }
+    // Negative GPU device_id fails before device queries and before stub or
+    // FP64 rejections; CPU ignores device_id.
+    if ((context.backend == BackendKind::Cuda || context.backend == BackendKind::Metal) && context.device_id < 0) {
+        throw std::invalid_argument("syrk_lower: context.device_id must not be negative");
+    }
     switch (context.backend) {
     case BackendKind::Cpu:
         cpu::syrk_lower<Scalar>(context, input, output, alpha, beta);

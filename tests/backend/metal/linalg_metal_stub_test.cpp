@@ -107,6 +107,38 @@ int main() {
         }
     }
 
+    // ExecutionContext validation precedes the stub's disabled-backend error.
+    {
+        gcta_linalg::ExecutionContext bad_threads;
+        bad_threads.backend = gcta_linalg::BackendKind::Metal;
+        bad_threads.num_threads = -1;
+        gcta_linalg::ExecutionContext neg_device = bad_threads;
+        neg_device.num_threads = 0;
+        neg_device.device_id = -1;
+        const auto rejects_invalid_argument = [&](const gcta_linalg::ExecutionContext& context) {
+            return throws<std::invalid_argument>([&] {
+                       gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<float>(lhs_f.view()),
+                                         gcta_linalg::ConstMatrixView<float>(rhs_f.view()), out_f.view());
+                   }) &&
+                   throws<std::invalid_argument>([&] {
+                       gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<double>(lhs_d.view()),
+                                         gcta_linalg::ConstMatrixView<double>(rhs_d.view()), out_d.view());
+                   }) &&
+                   throws<std::invalid_argument>([&] {
+                       gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(lhs_f.view()),
+                                               out_f.view());
+                   }) &&
+                   throws<std::invalid_argument>([&] {
+                       gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<double>(lhs_d.view()),
+                                               out_d.view());
+                   });
+        };
+        if (!rejects_invalid_argument(bad_threads) || !rejects_invalid_argument(neg_device)) {
+            std::cerr << "Metal stub did not reject negative context fields with std::invalid_argument\n";
+            return 15;
+        }
+    }
+
     std::cout << "linalg_metal_stub_test: all checks passed\n";
     return 0;
 }

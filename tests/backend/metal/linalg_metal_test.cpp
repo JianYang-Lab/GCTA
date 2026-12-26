@@ -757,6 +757,12 @@ bool check_metal_ld_window(const gcta_linalg::ExecutionContext& ctx) {
 }
 
 bool check_metal_fp64_and_error_paths(const gcta_linalg::ExecutionContext& ctx) {
+    gcta_linalg::Buffer<float> a_f(4, 4);
+    gcta_linalg::Buffer<float> b_f(4, 4);
+    gcta_linalg::Buffer<float> c_f(4, 4);
+    a_f.view().map().setIdentity();
+    b_f.view().map().setIdentity();
+    c_f.view().map().setZero();
     gcta_linalg::Buffer<double> a_d(4, 4);
     gcta_linalg::Buffer<double> b_d(4, 4);
     gcta_linalg::Buffer<double> c_d(4, 4);
@@ -790,6 +796,32 @@ bool check_metal_fp64_and_error_paths(const gcta_linalg::ExecutionContext& ctx) 
     neg_device.device_id = -1;
     gcta_linalg::ExecutionContext oob_device = ctx;
     oob_device.device_id = 999;
+
+    // Context errors precede both FP32 backend work and FP64 unsupported-type
+    // rejections on the real Metal backend.
+    const auto rejects_with_invalid_argument = [&](const gcta_linalg::ExecutionContext& bad_ctx) {
+        return throws<std::invalid_argument>([&] {
+                   gcta_linalg::gemm(bad_ctx, gcta_linalg::ConstMatrixView<float>(a_f.view()),
+                                     gcta_linalg::ConstMatrixView<float>(b_f.view()), c_f.view());
+               }) &&
+               throws<std::invalid_argument>([&] {
+                   gcta_linalg::gemm(bad_ctx, gcta_linalg::ConstMatrixView<double>(a_d.view()),
+                                     gcta_linalg::ConstMatrixView<double>(b_d.view()), c_d.view());
+               }) &&
+               throws<std::invalid_argument>([&] {
+                   gcta_linalg::syrk_lower(bad_ctx, gcta_linalg::ConstMatrixView<float>(a_f.view()), c_f.view());
+               }) &&
+               throws<std::invalid_argument>([&] {
+                   gcta_linalg::syrk_lower(bad_ctx, gcta_linalg::ConstMatrixView<double>(a_d.view()), c_d.view());
+               });
+    };
+    gcta_linalg::ExecutionContext both_bad = bad_threads;
+    both_bad.device_id = -1;
+    if (!rejects_with_invalid_argument(bad_threads) || !rejects_with_invalid_argument(neg_device) ||
+        !rejects_with_invalid_argument(both_bad)) {
+        std::cerr << "Metal gemm/syrk_lower context errors did not take priority in FP32/FP64\n";
+        return false;
+    }
 
     return !gcta_linalg::device_name(ctx).empty() &&
            throws<std::invalid_argument>([&] { gcta_linalg::require_backend(bad_threads); }) &&

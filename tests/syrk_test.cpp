@@ -10,6 +10,7 @@
 #include "linalg/Buffer.hpp"
 #include "linalg/Gemm.h"
 #include "linalg/Syrk.h"
+#include "../src/linalg/BackendHooks.h"
 #include <Eigen/Dense>
 
 #include <cstring>
@@ -350,13 +351,31 @@ int main() {
         }
     }
 
-    // A negative thread count throws std::invalid_argument.
+    // A negative thread count throws std::invalid_argument. Shared dispatch now
+    // rejects the public call first, so also call cpu::syrk_lower directly to
+    // keep the CPU backend's internal defensive check exercised.
     {
         gcta_linalg::Buffer<float> input(4, 2);
         gcta_linalg::Buffer<float> output(4, 4);
+        gcta_linalg::Buffer<double> input_double(4, 2);
+        gcta_linalg::Buffer<double> output_double(4, 4);
+        input.view().map().setZero();
+        output.view().map().setZero();
+        input_double.view().map().setZero();
+        output_double.view().map().setZero();
+        const gcta_linalg::ExecutionContext bad_threads{-1};
         if (!throws<std::invalid_argument>([&] {
-                gcta_linalg::syrk_lower(gcta_linalg::ExecutionContext{-1},
-                                        gcta_linalg::ConstMatrixView<float>(input.view()), output.view());
+                gcta_linalg::syrk_lower(bad_threads, gcta_linalg::ConstMatrixView<float>(input.view()),
+                                        output.view());
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                gcta_linalg::cpu::syrk_lower(bad_threads, gcta_linalg::ConstMatrixView<float>(input.view()),
+                                             output.view(), 1.0f, 0.0f);
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                gcta_linalg::cpu::syrk_lower(
+                    bad_threads, gcta_linalg::ConstMatrixView<double>(input_double.view()), output_double.view(), 1.0,
+                    0.0);
             })) {
             std::cerr << "negative SYRK threads were accepted\n";
             return 5;

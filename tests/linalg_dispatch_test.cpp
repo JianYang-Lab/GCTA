@@ -30,6 +30,53 @@ bool throws(const Callable& callable) {
     return false;
 }
 
+// Valid shapes, mismatched shapes and LP64-overflowing strides must all yield
+// std::invalid_argument when the context itself is invalid: context validation
+// runs before shape checks, stride narrowing and any backend entry point.
+template <typename Scalar>
+bool product_context_checked_before_shapes(const gcta_linalg::ExecutionContext& context) {
+    gcta_linalg::Buffer<Scalar> lhs(2, 3);
+    gcta_linalg::Buffer<Scalar> rhs(3, 4);
+    gcta_linalg::Buffer<Scalar> mismatched_rhs(4, 4);
+    gcta_linalg::Buffer<Scalar> output(2, 4);
+    gcta_linalg::Buffer<Scalar> square_output(2, 2);
+    lhs.view().map().setZero();
+    rhs.view().map().setZero();
+    mismatched_rhs.view().map().setZero();
+    output.view().map().setZero();
+    square_output.view().map().setZero();
+
+    alignas(Scalar) Scalar fake_storage[4] = {};
+    const Eigen::Index huge_stride = static_cast<Eigen::Index>(1) << 31;
+    const gcta_linalg::ConstMatrixView<Scalar> wide_input(fake_storage, 2, 3, huge_stride);
+    const gcta_linalg::MatrixView<Scalar> wide_gemm_output(fake_storage, 2, 4, huge_stride);
+    const gcta_linalg::MatrixView<Scalar> wide_square_output(fake_storage, 2, 2, huge_stride);
+
+    return throws<std::invalid_argument>([&] {
+               gcta_linalg::gemm(context, lhs.const_view(), rhs.const_view(), output.view());
+           }) &&
+           throws<std::invalid_argument>([&] {
+               gcta_linalg::syrk_lower(context, lhs.const_view(), square_output.view());
+           }) &&
+           throws<std::invalid_argument>([&] {
+               gcta_linalg::gemm(context, lhs.const_view(), mismatched_rhs.const_view(), output.view());
+           }) &&
+           throws<std::invalid_argument>([&] {
+               gcta_linalg::syrk_lower(context, lhs.const_view(), output.view());
+           }) &&
+           throws<std::invalid_argument>([&] {
+               gcta_linalg::gemm(context, wide_input, rhs.const_view(), wide_gemm_output);
+           }) &&
+           throws<std::invalid_argument>([&] {
+               gcta_linalg::syrk_lower(context, wide_input, wide_square_output);
+           });
+}
+
+bool product_context_checked_for_both_precisions(const gcta_linalg::ExecutionContext& context) {
+    return product_context_checked_before_shapes<float>(context) &&
+           product_context_checked_before_shapes<double>(context);
+}
+
 } // namespace
 
 int main() {
@@ -79,6 +126,102 @@ int main() {
             })) {
             std::cerr << "make_symmetric accepted negative num_threads\n";
             return 1;
+        }
+    }
+
+    // gemm and syrk_lower reject negative num_threads before any backend runs
+    // (including stubs and Metal FP64), on every backend and unknown backends.
+    {
+        for (const auto backend : {gcta_linalg::BackendKind::Cpu, gcta_linalg::BackendKind::Cuda,
+                                   gcta_linalg::BackendKind::Metal, static_cast<gcta_linalg::BackendKind>(99)}) {
+            gcta_linalg::ExecutionContext context;
+            context.backend = backend;
+            context.num_threads = -1;
+            if (!product_context_checked_for_both_precisions(context)) {
+                std::cerr << "gemm/syrk_lower did not prioritize negative num_threads on backend "
+                          << static_cast<int>(backend) << '\n';
+                return 16;
+            }
+        }
+    }
+
+    // A negative device_id is rejected with std::invalid_argument on GPU
+    // backends (real or stub, FP32 or FP64) before device queries, shape or
+    // stride errors; CPU ignores device_id and keeps computing.
+    {
+        for (const auto backend : {gcta_linalg::BackendKind::Cuda, gcta_linalg::BackendKind::Metal}) {
+            gcta_linalg::ExecutionContext neg_device;
+            neg_device.backend = backend;
+            neg_device.device_id = -1;
+            if (!product_context_checked_for_both_precisions(neg_device)) {
+                std::cerr << "gemm/syrk_lower did not reject negative GPU device_id on backend "
+                          << static_cast<int>(backend) << '\n';
+                return 17;
+            }
+            neg_device.num_threads = -1;
+            if (!product_context_checked_for_both_precisions(neg_device)) {
+                std::cerr << "gemm/syrk_lower mishandled combined negative num_threads and device_id on backend "
+                          << static_cast<int>(backend) << '\n';
+                return 18;
+            }
+        }
+
+        gcta_linalg::ExecutionContext cpu_default;
+        cpu_default.num_threads = 1;
+        gcta_linalg::ExecutionContext cpu_neg_device = cpu_default;
+        cpu_neg_device.device_id = -1;
+        gcta_linalg::Buffer<float> lhs_f_small(2, 3);
+        gcta_linalg::Buffer<float> rhs_f_small(3, 2);
+        gcta_linalg::Buffer<float> gemm_f_expected(2, 2);
+        gcta_linalg::Buffer<float> gemm_f_actual(2, 2);
+        gcta_linalg::Buffer<float> syrk_f_expected(2, 2);
+        gcta_linalg::Buffer<float> syrk_f_actual(2, 2);
+        gcta_linalg::Buffer<double> lhs_d_small(2, 3);
+        gcta_linalg::Buffer<double> rhs_d_small(3, 2);
+        gcta_linalg::Buffer<double> gemm_d_expected(2, 2);
+        gcta_linalg::Buffer<double> gemm_d_actual(2, 2);
+        gcta_linalg::Buffer<double> syrk_d_expected(2, 2);
+        gcta_linalg::Buffer<double> syrk_d_actual(2, 2);
+        for (Eigen::Index col = 0; col < 3; ++col) {
+            for (Eigen::Index row = 0; row < 2; ++row) {
+                lhs_f_small.view()(row, col) = static_cast<float>(row + 2 * col + 1);
+                lhs_d_small.view()(row, col) = static_cast<double>(row + 2 * col + 1);
+            }
+        }
+        for (Eigen::Index col = 0; col < 2; ++col) {
+            for (Eigen::Index row = 0; row < 3; ++row) {
+                rhs_f_small.view()(row, col) = static_cast<float>(row - col + 2);
+                rhs_d_small.view()(row, col) = static_cast<double>(row - col + 2);
+            }
+        }
+        gcta_linalg::gemm(cpu_default, lhs_f_small.const_view(), rhs_f_small.const_view(), gemm_f_expected.view());
+        gcta_linalg::gemm(cpu_neg_device, lhs_f_small.const_view(), rhs_f_small.const_view(), gemm_f_actual.view());
+        gcta_linalg::syrk_lower(cpu_default, lhs_f_small.const_view(), syrk_f_expected.view());
+        gcta_linalg::syrk_lower(cpu_neg_device, lhs_f_small.const_view(), syrk_f_actual.view());
+        gcta_linalg::gemm(cpu_default, lhs_d_small.const_view(), rhs_d_small.const_view(), gemm_d_expected.view());
+        gcta_linalg::gemm(cpu_neg_device, lhs_d_small.const_view(), rhs_d_small.const_view(), gemm_d_actual.view());
+        gcta_linalg::syrk_lower(cpu_default, lhs_d_small.const_view(), syrk_d_expected.view());
+        gcta_linalg::syrk_lower(cpu_neg_device, lhs_d_small.const_view(), syrk_d_actual.view());
+
+        bool cpu_results_match = true;
+        for (Eigen::Index col = 0; col < 2; ++col) {
+            for (Eigen::Index row = 0; row < 2; ++row) {
+                cpu_results_match = cpu_results_match &&
+                                    gemm_f_expected.view()(row, col) == gemm_f_actual.view()(row, col) &&
+                                    gemm_d_expected.view()(row, col) == gemm_d_actual.view()(row, col);
+            }
+        }
+        // SYRK updates only the lower triangle; compare that triangle.
+        for (Eigen::Index col = 0; col < 2; ++col) {
+            for (Eigen::Index row = col; row < 2; ++row) {
+                cpu_results_match = cpu_results_match &&
+                                    syrk_f_expected.view()(row, col) == syrk_f_actual.view()(row, col) &&
+                                    syrk_d_expected.view()(row, col) == syrk_d_actual.view()(row, col);
+            }
+        }
+        if (!cpu_results_match) {
+            std::cerr << "CPU gemm/syrk_lower did not preserve results with negative device_id\n";
+            return 19;
         }
     }
 
