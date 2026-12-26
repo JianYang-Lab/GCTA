@@ -75,6 +75,11 @@ void read_sparse_grm(const std::string& filename, SpMat& fam, const std::vector<
             const uint32_t mapped_id1 = static_cast<uint32_t>(index_lookup[static_cast<std::size_t>(parsed_id1)]);
             const uint32_t mapped_id2 = static_cast<uint32_t>(index_lookup[static_cast<std::size_t>(parsed_id2)]);
             const double parsed_grm = std::strtod(cursor, &parse_end);
+            if (parse_end == cursor) {
+                LOGGER.e(0, "the sparse GRM file [" + filename + ".grm.sp], line " +
+                                std::to_string(line_number) +
+                                " has an invalid or missing value in the third column.");
+            }
             id1.push_back(mapped_id1);
             id2.push_back(mapped_id2);
             num_elements[mapped_id2] += 1;
