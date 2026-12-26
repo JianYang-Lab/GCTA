@@ -126,9 +126,9 @@ void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& inp
     // matching can shrink keep_ to empty after recoding, while the legacy Eigen
     // product (and the pinned downstream artifacts) always cover the full matrix.
     // Compute lower triangle of X * X^T via syrk_lower (~2x fewer FLOPs than
-    // full GEMM) when explicitly opted in or on CUDA; keep full GEMM on CPU
-    // when product_dim != num_indi (subpopulation edge case) or default pinned
-    // path so legacy artifacts stay bit-identical.
+    // full GEMM) when explicitly opted in or on a GPU with matching dimensions;
+    // keep full GEMM when product_dim != num_indi (subpopulation edge case) or
+    // on the default pinned CPU path so legacy artifacts stay bit-identical.
     const Eigen::Index product_dim = input.genotypes_.rows();
     {
         gcta_linalg::Buffer<float> product(product_dim, product_dim);
@@ -136,8 +136,9 @@ void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& inp
         product.view().map().setZero();
         gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
 #else
-        if (context.backend == gcta_linalg::BackendKind::Cuda ||
-            context.backend == gcta_linalg::BackendKind::Metal) {
+        if (product_dim == num_indi &&
+            (context.backend == gcta_linalg::BackendKind::Cuda ||
+             context.backend == gcta_linalg::BackendKind::Metal)) {
             gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
         } else {
             gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_),

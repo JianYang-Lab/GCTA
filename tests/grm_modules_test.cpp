@@ -1,5 +1,6 @@
 #include "analysis/grm/GRMManipulation.h"
 #include "analysis/grm/GRMBuilder.h"
+#include "analysis/grm/DenseGRM.h"
 #include "analysis/grm/GRMMerge.h"
 #include "analysis/grm/GRMPruning.h"
 #include "analysis/pca/ProjectLoading.h"
@@ -19,6 +20,7 @@
 #include <initializer_list>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -310,6 +312,111 @@ bool test_projection(const std::filesystem::path& directory, const std::string& 
     return true;
 }
 
+struct BuilderProductRun {
+    Eigen::MatrixXd full_matrix_;
+    Eigen::MatrixXd expected_matrix_;
+    dense_grm::MatrixData artifact_;
+    std::string ids_;
+    std::string output_prefix_;
+};
+
+BuilderProductRun run_builder_product(const gcta_linalg::ExecutionContext& context,
+                                      const std::string& output_prefix, const std::vector<int>& keep) {
+    Eigen::MatrixXf genotypes(4, 3);
+    genotypes << 1.0f, 0.0f, 2.0f,
+        0.0f, 1.0f, 1.0f,
+        2.0f, 1.0f, 0.0f,
+        1.0f, -1.0f, 1.0f;
+    const std::vector<int> include{0, 1, 2};
+    const std::vector<double> mu{0.5, 0.5, 0.5};
+    Eigen::VectorXd marker_sd = Eigen::VectorXd::Ones(3);
+    Eigen::MatrixXd matrix;
+    Eigen::MatrixXf counts;
+    const std::vector<std::string> family_ids(4, "F1");
+    const std::vector<std::string> individual_ids{"I0", "I1", "I2", "I3"};
+
+    Eigen::MatrixXd expected = genotypes.cast<double>() * genotypes.cast<double>().transpose();
+    const int num_indi = static_cast<int>(keep.size());
+    const int num_marker = static_cast<int>(include.size());
+    for (int j = 0; j < num_indi; j++) {
+        for (int i = j; i < num_indi; i++) {
+            const double value = expected(i, j) / num_marker;
+            expected(i, j) = value;
+            expected(j, i) = value;
+        }
+    }
+
+    grm_builder::Input input{genotypes, matrix, counts, include, keep, mu, marker_sd,
+                             false, false, false, true, 0, false, false, false, false,
+                             family_ids, individual_ids, output_prefix};
+    grm_builder::build(context, input);
+    dense_grm::MatrixData artifact = dense_grm::read(output_prefix, num_indi, true, false, false);
+    std::ifstream id_file(output_prefix + ".grm.id");
+    std::ostringstream ids;
+    ids << id_file.rdbuf();
+    return {matrix, expected, std::move(artifact), ids.str(), output_prefix};
+}
+
+// Subpopulation matching can shrink keep_ after recoding, leaving a larger
+// product matrix whose strict upper triangle is copied before the output GRM is
+// reduced. A real Metal run must use full GEMM for both partial and zero matches.
+bool test_grm_builder_metal_subpopulation_edges() {
+    gcta_linalg::ExecutionContext metal_context;
+    metal_context.backend = gcta_linalg::BackendKind::Metal;
+    metal_context.num_threads = 1;
+    try {
+        gcta_linalg::require_backend(metal_context);
+    } catch (const std::runtime_error&) {
+        std::cout << "SKIP: Metal subpopulation GRM checks require a Metal device" << std::endl;
+        return true;
+    }
+    gcta_linalg::ExecutionContext cpu_context;
+    cpu_context.num_threads = 1;
+
+    const auto directory = std::filesystem::temp_directory_path() /
+                           ("gcta_grm_builder_metal_" +
+                            std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(directory);
+    const auto matrices_close = [](const auto& first, const auto& second, double tolerance) {
+        if (first.rows() != second.rows() || first.cols() != second.cols()) return false;
+        if (first.size() == 0) return true;
+        return (first - second).cwiseAbs().maxCoeff() <= tolerance;
+    };
+    const std::vector<std::vector<int>> scenarios{{0, 1}, {}};
+    for (std::size_t scenario = 0; scenario < scenarios.size(); scenario++) {
+        const std::vector<int>& keep = scenarios[scenario];
+        const std::string name = scenario == 0 ? "partial" : "zero";
+        const BuilderProductRun metal = run_builder_product(metal_context, (directory / (name + "_metal")).string(), keep);
+        const BuilderProductRun cpu = run_builder_product(cpu_context, (directory / (name + "_cpu")).string(), keep);
+        const int num_indi = static_cast<int>(keep.size());
+        const auto expected_artifact = metal.expected_matrix_.topLeftCorner(num_indi, num_indi);
+        std::string expected_ids;
+        for (int sample : keep) expected_ids += "F1\tI" + std::to_string(sample) + "\n";
+
+        const bool passed =
+            check(matrices_close(metal.full_matrix_, metal.expected_matrix_, 2e-6),
+                  "Metal subpopulation full product contains an invalid triangle") &&
+            check(matrices_close(cpu.full_matrix_, cpu.expected_matrix_, 2e-6),
+                  "CPU subpopulation full product differs from its oracle") &&
+            check(matrices_close(metal.artifact_.matrix_, expected_artifact, 2e-6),
+                  "Metal subpopulation GRM artifact differs from its oracle") &&
+            check(matrices_close(cpu.artifact_.matrix_, metal.artifact_.matrix_, 2e-6) &&
+                      matrices_close(cpu.artifact_.counts_, metal.artifact_.counts_, 0.0),
+                  "CPU and Metal subpopulation GRM artifacts differ") &&
+            check(cpu.ids_ == metal.ids_ && metal.ids_ == expected_ids, "CPU and Metal subpopulation GRM IDs differ") &&
+            check(keep.size() != 0 ||
+                      (std::filesystem::file_size(metal.output_prefix_ + ".grm.bin") == 0 &&
+                       std::filesystem::file_size(metal.output_prefix_ + ".grm.N.bin") == 0),
+                  "Zero-match Metal GRM artifacts are not empty");
+        if (!passed) {
+            std::filesystem::remove_all(directory);
+            return false;
+        }
+    }
+    std::filesystem::remove_all(directory);
+    return true;
+}
+
 // Association-only builds (the mlma path) standardize the marker standard
 // deviations and genotypes in place and must not write a GRM file.
 bool test_grm_builder_association_only() {
@@ -389,6 +496,7 @@ int main() {
     if (!test_pruning()) return 1;
     if (!test_subset()) return 1;
     if (!test_adjust_and_dosage_compensate()) return 1;
+    if (!test_grm_builder_metal_subpopulation_edges()) return 1;
     if (!test_grm_builder_association_only()) return 1;
     if (!test_grm_builder_missing_masks()) return 1;
     const auto directory = std::filesystem::temp_directory_path() /
