@@ -2,12 +2,17 @@
 
 Expose GCTA functionality to AI tools (Claude, Codex, opencode, etc.) via the MCP (Model Context Protocol) protocol, enabling users to invoke various GCTA analysis functions through natural language conversations.
 
-Analysis tools run the GCTA command line (`gcta <command> [options]`); the
-retired raw-flag spelling (`gcta --bfile ... --make-grm ...`) is no longer
-accepted by the binary. `gcta_help`, `gcta_list_files` and `gcta_read_file` are
-local helpers, and `gcta_check` only runs `gcta --help`.
+Analysis tools run the GCTA command line (`gcta <command> [options]`). Typed
+commands are the recommended path and the form every analysis tool emits.
+Traditional raw flags (`gcta --bfile ... --make-grm ...`) are still accepted
+by the binary through its compatibility translator
+(`src/cli/LegacyTranslator.cpp`), which maps them onto typed commands.
+`gcta_help`, `gcta_list_files` and `gcta_read_file` are local helpers, and
+`gcta_check` only runs `gcta --help`.
 
 ## Directory Structure and Defaults
+
+### Running from the source tree
 
 In the source tree, the server is under `.opencode/gcta-mcp/` and uses the
 CMake Release binary and source root by default:
@@ -23,13 +28,52 @@ GCTA/
 └── tests/data/gcta_legacy/
 ```
 
-A release package can instead keep `gcta` and `gcta-mcp/` in the same
-directory. In that layout, the defaults remain `../gcta` relative to
-`server.py` and the package root as the working directory.
+### Running with a release archive
+
+macOS and Linux release archives do not contain `gcta-mcp/`. In
+`scripts/mac/build.sh` (also used by `.github/workflows/package.yml`), the
+`gcta-macos-<arch>.tar.gz` archive unpacks to a `gcta-package/` directory
+holding `gcta` and bundled `.dylib` libraries. In `scripts/linux/package.sh`,
+`gcta-linux-<arch>.tar.gz` unpacks to a flat `gcta-linux-<arch>/` directory
+holding `gcta` and `.so` libraries, while the AppImage puts `gcta` under
+`usr/bin/` with libraries in `usr/lib/`. Copy `gcta-mcp/` from a source
+checkout yourself.
+
+For a macOS or Linux flat tarball, run from a source checkout root to extract
+the archive and copy `gcta-mcp/` beside `gcta`:
+
+```bash
+ARCHIVE=build/gcta-macos-arm64.tar.gz   # or build/gcta-linux-$(uname -m).tar.gz
+DEST=/path/to/gcta-release
+mkdir -p "$DEST" && tar -xzf "$ARCHIVE" -C "$DEST"
+PKG_DIR="$DEST/gcta-package"            # Linux tarball: "$DEST/gcta-linux-$(uname -m)"
+cp -R .opencode/gcta-mcp "$PKG_DIR/gcta-mcp"
+```
+
+```
+gcta-package/                  # or gcta-linux-<arch>/
+├── gcta
+├── *.dylib                    # *.so on Linux
+└── gcta-mcp/
+    ├── server.py
+    └── requirements.txt
+```
+
+With `gcta-mcp/` directly beside `gcta` outside `.opencode/`, the defaults are
+`../gcta` relative to `server.py` and the directory containing `gcta-mcp/`
+(the package root) as the working directory. Create a virtual environment and
+install from `$PKG_DIR/gcta-mcp/requirements.txt` (as in step 1 below, with
+that path substituted). Skip step 2 (build) because the archive already
+provides `gcta`, and point verification and the MCP client at
+`$PKG_DIR/gcta-mcp/server.py` instead of the source-tree path.
 
 `GCTA_BINARY_PATH` and `GCTA_WORK_DIR` override the binary path and the
-working directory. The server does not build GCTA; build `gcta` first or
-point it at an existing binary.
+working directory. Set them explicitly when `server.py` is not in a
+`gcta-mcp/` directory beside `gcta` — for example, a source-tree `server.py`
+pointed at an extracted binary, or an AppImage extracted with
+`--appimage-extract` (`GCTA_BINARY_PATH=<dir>/squashfs-root/usr/bin/gcta`).
+The server does not build GCTA; build `gcta` first or point it at an existing
+binary.
 
 ## Installation
 
@@ -126,8 +170,8 @@ Edit `~/.codex/config.json`:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `GCTA_BINARY_PATH` | Path to the GCTA binary | `build/Release/gcta` in the source tree; `../gcta` in a release package |
-| `GCTA_WORK_DIR` | Working directory for analysis subprocesses, binary checks and test-data checks | Source or release package root |
+| `GCTA_BINARY_PATH` | Path to the GCTA binary | `<source root>/build/Release/gcta` in a source checkout; `<dir>/gcta` when `server.py` is in `<dir>/gcta-mcp/` outside `.opencode/` (`../gcta` relative to `server.py`) |
+| `GCTA_WORK_DIR` | Working directory for analysis subprocesses, binary checks and test-data checks | Source root in a source checkout; otherwise the parent directory of `gcta-mcp/` |
 | `GCTA_TIMEOUT` | Execution timeout (seconds) | `3600` |
 
 Analysis tools run the binary with this directory as the working directory
@@ -213,9 +257,10 @@ Once configured, use natural language requests in AI tools:
   drift back to the retired CLI.
 - `pyproject.toml` exposes the same server through the `gcta-mcp` console
   script after installation; direct `python3 server.py` execution is also
-  supported. Automatic source/release path detection applies to those two
-  on-disk layouts, so set `GCTA_BINARY_PATH` and, when needed,
-  `GCTA_WORK_DIR` for an installed console script.
+  supported. Automatic path detection applies to `server.py` in
+  `.opencode/gcta-mcp/` or in a `gcta-mcp/` directory placed beside `gcta`, so
+  set `GCTA_BINARY_PATH` and, when needed, `GCTA_WORK_DIR` for an installed
+  console script.
 
 ## License
 
