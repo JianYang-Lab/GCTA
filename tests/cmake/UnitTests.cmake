@@ -658,6 +658,14 @@ if(GCTA_ENABLE_METAL)
         LABELS gpu backend backend-metal)
     # 77 skips cleanly on headless hosts without a Metal GPU.
     set_tests_properties(linalg.metal.operators PROPERTIES SKIP_RETURN_CODE 77)
+    gcta_add_unit_test(linalg.metal.runtime metal_runtime_test
+        LIBRARIES gcta_linalg
+        SOURCE backend/metal/metal_runtime_test.mm
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+        PLATFORM macos
+        LABELS backend backend-metal)
+    target_compile_options(metal_runtime_test PRIVATE -fobjc-arc)
+    target_include_directories(metal_runtime_test PRIVATE "${GCTA_SOURCE_DIR}/src/linalg/backends/metal")
 else()
     # Without Metal the archive is MetalStub.cpp and every dispatch entry
     # point must fail loudly instead of falling back to CPU.

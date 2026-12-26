@@ -1,4 +1,5 @@
 #include "BackendHooks.h"
+#include "MetalRuntime.h"
 
 #include <vDSP.h>
 
@@ -254,20 +255,6 @@ id<MTLBuffer> acquire_scratch(int device_id, id<MTLDevice> device, int slot_inde
     return scratch_pool().acquire(device_id, device, slot_index, bytes, operation);
 }
 
-void wait_and_check(id<MTLCommandBuffer> command_buffer, const char* operation) {
-    [command_buffer waitUntilCompleted];
-    if ([command_buffer status] == MTLCommandBufferStatusError) {
-        NSError* error = [command_buffer error];
-        const char* detail = error != nil ? [[error localizedDescription] UTF8String] : "unknown Metal error";
-        throw std::runtime_error(std::string(operation) + ": Metal command buffer failed: " + detail);
-    }
-}
-
-void commit_and_wait(id<MTLCommandBuffer> command_buffer, const char* operation) {
-    [command_buffer commit];
-    wait_and_check(command_buffer, operation);
-}
-
 void encode_add_diagonal_scaled(id<MTLCommandBuffer> command_buffer, id<MTLComputePipelineState> pipeline,
                                 id<MTLBuffer> y_buf, id<MTLBuffer> x_buf, id<MTLBuffer> diag_buf,
                                 NSUInteger diag_offset, NSUInteger rows, NSUInteger cols, NSUInteger stride) {
@@ -465,6 +452,7 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
                                                                      columns:static_cast<NSUInteger>(top_count_)
                                                                     rowBytes:top_row_bytes_
                                                                     dataType:MPSDataTypeFloat32]];
+            require_mps_matrix(top_matrix_, "DeviceFolded(metal)");
 
             if (bottom_count_ > 0) {
                 // Materialize symmetric bottom block (upper triangle of packed_triangles, zero diagonal).
@@ -489,6 +477,7 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
                                                                          columns:static_cast<NSUInteger>(bottom_count_)
                                                                         rowBytes:bottom_row_bytes_
                                                                         dataType:MPSDataTypeFloat32]];
+                require_mps_matrix(bottom_matrix_, "DeviceFolded(metal)");
 
                 // Store cross_block (bottom_count x top_count col-major) as (top_count x bottom_count row-major).
                 cross_row_bytes_ = mps_row_bytes(bottom_count_);
@@ -504,6 +493,7 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
                                                                          columns:static_cast<NSUInteger>(bottom_count_)
                                                                         rowBytes:cross_row_bytes_
                                                                         dataType:MPSDataTypeFloat32]];
+                require_mps_matrix(cross_matrix_, "DeviceFolded(metal)");
             }
 
             // Upload the diagonal once; both diagonal passes read this buffer at
@@ -547,7 +537,7 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
                 pack_colmajor_float_into(bottom_input, x_bot_buf_, bot_vec_rb_);
             }
 
-            id<MTLCommandBuffer> cb = [selection.queue_ commandBuffer];
+            id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "DeviceFolded(metal)");
             // Y_top = T * X_top  <=>  Y_top_row = X_top_row * T_row
             [top_diag_mm_ encodeToCommandBuffer:cb
                                      leftMatrix:x_top_matrix_
@@ -635,6 +625,9 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
                                                        interiorColumns:static_cast<NSUInteger>(top_count_)
                                                                  alpha:1.0
                                                                   beta:0.0];
+        require_mps_matrix(x_top_matrix_, "DeviceFolded(metal)");
+        require_mps_matrix(y_top_matrix_, "DeviceFolded(metal)");
+        require_mps_matrix_multiplication(top_diag_mm_, "DeviceFolded(metal)");
         if (bottom_count_ > 0) {
             bot_vec_rb_ = mps_row_bytes(bottom_count_);
             const std::size_t bot_vec_bytes = checked_buffer_bytes(static_cast<NSUInteger>(num_cols), bot_vec_rb_,
@@ -677,6 +670,11 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
                                                             interiorColumns:static_cast<NSUInteger>(top_count_)
                                                                       alpha:1.0
                                                                        beta:1.0];
+            require_mps_matrix(x_bot_matrix_, "DeviceFolded(metal)");
+            require_mps_matrix(y_bot_matrix_, "DeviceFolded(metal)");
+            require_mps_matrix_multiplication(top_cross_mm_, "DeviceFolded(metal)");
+            require_mps_matrix_multiplication(bot_diag_mm_, "DeviceFolded(metal)");
+            require_mps_matrix_multiplication(bot_cross_mm_, "DeviceFolded(metal)");
         }
         cached_num_cols_ = num_cols;
     }
@@ -761,6 +759,8 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
                                                                      columns:static_cast<NSUInteger>(part_rows_)
                                                                     rowBytes:grm_row_bytes_
                                                                     dataType:MPSDataTypeFloat32]];
+            require_mps_matrix(grm_matrix_whole_, "PartitionedGrmAccumulator(metal)");
+            require_mps_matrix(grm_matrix_diag_, "PartitionedGrmAccumulator(metal)");
             if (part_first_ > 0) {
                 grm_matrix_lead_ = [[MPSMatrix alloc]
                     initWithBuffer:grm_buf_
@@ -769,6 +769,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
                                                                          columns:static_cast<NSUInteger>(part_rows_)
                                                                         rowBytes:grm_row_bytes_
                                                                         dataType:MPSDataTypeFloat32]];
+                require_mps_matrix(grm_matrix_lead_, "PartitionedGrmAccumulator(metal)");
             }
         }
     }
@@ -825,6 +826,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
                 lead_matrices_[slot] = nil;
                 slot_markers_[slot] = num_markers;
             }
+            require_mps_matrix(part_matrices_[slot], "PartitionedGrmAccumulator(metal)");
             if (part_first_ > 0) {
                 const std::size_t lead_bytes =
                     checked_buffer_bytes(static_cast<NSUInteger>(num_markers), lead_row_bytes_, entry_.device_,
@@ -842,6 +844,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
                                                                             rowBytes:lead_row_bytes_
                                                                             dataType:MPSDataTypeFloat32]];
                 }
+                require_mps_matrix(lead_matrices_[slot], "PartitionedGrmAccumulator(metal)");
             }
 
             const std::size_t part_stride = static_cast<std::size_t>(part_row_bytes_) / sizeof(float);
@@ -854,7 +857,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
                                                   static_cast<float*>([lead_bufs_[slot] contents]), lead_stride);
             }
 
-            id<MTLCommandBuffer> cb = [selection.queue_ commandBuffer];
+            id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "PartitionedGrmAccumulator(metal)");
             if (part_first_ == 0) {
                 [mm_whole_ encodeToCommandBuffer:cb
                                       leftMatrix:part_matrices_[slot]
@@ -910,6 +913,7 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
                                                         interiorColumns:static_cast<NSUInteger>(num_markers)
                                                                   alpha:1.0
                                                                    beta:1.0];
+            require_mps_matrix_multiplication(mm_whole_, "PartitionedGrmAccumulator(metal)");
         } else {
             mm_lead_ = [[MPSMatrixMultiplication alloc] initWithDevice:device
                                                          transposeLeft:YES
@@ -927,6 +931,8 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
                                                        interiorColumns:static_cast<NSUInteger>(num_markers)
                                                                  alpha:1.0
                                                                   beta:1.0];
+            require_mps_matrix_multiplication(mm_lead_, "PartitionedGrmAccumulator(metal)");
+            require_mps_matrix_multiplication(mm_diag_, "PartitionedGrmAccumulator(metal)");
         }
         cached_markers_ = num_markers;
     }
@@ -1110,7 +1116,11 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
                                                     interiorColumns:static_cast<NSUInteger>(inner_lhs)
                                                               alpha:static_cast<double>(alpha)
                                                                beta:static_cast<double>(beta)];
-                id<MTLCommandBuffer> cb = [selection.queue_ commandBuffer];
+                require_mps_matrix(mat_lhs, "gemm(metal)");
+                require_mps_matrix(mat_rhs, "gemm(metal)");
+                require_mps_matrix(mat_out, "gemm(metal)");
+                require_mps_matrix_multiplication(mm, "gemm(metal)");
+                id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "gemm(metal)");
                 [mm encodeToCommandBuffer:cb leftMatrix:mat_rhs rightMatrix:mat_lhs resultMatrix:mat_out];
                 commit_and_wait(cb, "gemm(metal)");
                 unpack_colmajor_float(out_buf, out_rb, output);
@@ -1217,7 +1227,11 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
                                                         interiorColumns:static_cast<NSUInteger>(inner_lhs)
                                                                   alpha:static_cast<double>(alpha)
                                                                    beta:static_cast<double>(beta)];
-                    id<MTLCommandBuffer> cb = [selection.queue_ commandBuffer];
+                    require_mps_matrix(mat_lhs, "gemm(metal)");
+                    require_mps_matrix(mat_rhs, "gemm(metal)");
+                    require_mps_matrix(mat_out, "gemm(metal)");
+                    require_mps_matrix_multiplication(mm, "gemm(metal)");
+                    id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "gemm(metal)");
                     [mm encodeToCommandBuffer:cb leftMatrix:mat_rhs rightMatrix:mat_lhs resultMatrix:mat_out];
                     commit_and_wait(cb, "gemm(metal)");
                     unpack_submatrix_float(out_tile_buf, tile_out_rb_now, output, row0, col0, cur_rows, cur_cols);
@@ -1276,8 +1290,11 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
                                                                     rowBytes:out_rb
                                                                     dataType:MPSDataTypeFloat32]];
 
+            require_mps_matrix(mat_in, "syrk_lower(metal)");
+            require_mps_matrix(mat_out, "syrk_lower(metal)");
+
             // Column-major A * A^T equals row-major A_row^T * A_row.
-            id<MTLCommandBuffer> cb = [selection.queue_ commandBuffer];
+            id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "syrk_lower(metal)");
             if (order < 512) {
                 MPSMatrixMultiplication* mm =
                     [[MPSMatrixMultiplication alloc] initWithDevice:device
@@ -1288,6 +1305,7 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
                                                     interiorColumns:static_cast<NSUInteger>(inner)
                                                               alpha:static_cast<double>(alpha)
                                                                beta:0.0];
+                require_mps_matrix_multiplication(mm, "syrk_lower(metal)");
                 [mm encodeToCommandBuffer:cb leftMatrix:mat_in rightMatrix:mat_in resultMatrix:mat_out];
             } else {
                 // Only block tiles at or below the diagonal are needed. The
@@ -1309,6 +1327,7 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
                                                             interiorColumns:static_cast<NSUInteger>(inner)
                                                                       alpha:static_cast<double>(alpha)
                                                                        beta:0.0];
+                        require_mps_matrix_multiplication(mm, "syrk_lower(metal)");
                         mm.leftMatrixOrigin = MTLOriginMake(0, static_cast<NSUInteger>(col0), 0);
                         mm.rightMatrixOrigin = MTLOriginMake(0, static_cast<NSUInteger>(row0), 0);
                         mm.resultMatrixOrigin = MTLOriginMake(static_cast<NSUInteger>(col0),
@@ -1469,7 +1488,7 @@ void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> 
                                                                     rowBytes:within_row_bytes
                                                                     dataType:MPSDataTypeFloat32]];
 
-            id<MTLCommandBuffer> cb = [selection.queue_ commandBuffer];
+            id<MTLCommandBuffer> cb = make_command_buffer(selection.queue_, "compute_ld_window(metal)");
             MPSMatrixMultiplication* within_mm =
                 [[MPSMatrixMultiplication alloc] initWithDevice:device
                                                   transposeLeft:NO
@@ -1479,6 +1498,10 @@ void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> 
                                                 interiorColumns:static_cast<NSUInteger>(num_rows)
                                                           alpha:alpha
                                                            beta:0.0];
+            require_mps_matrix(mat_strip, "compute_ld_window(metal)");
+            require_mps_matrix(mat_tail, "compute_ld_window(metal)");
+            require_mps_matrix(mat_within, "compute_ld_window(metal)");
+            require_mps_matrix_multiplication(within_mm, "compute_ld_window(metal)");
             [within_mm encodeToCommandBuffer:cb leftMatrix:mat_strip rightMatrix:mat_tail resultMatrix:mat_within];
 
             if (need > 0) {
@@ -1503,6 +1526,9 @@ void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> 
                                                     interiorColumns:static_cast<NSUInteger>(num_rows)
                                                               alpha:alpha
                                                                beta:0.0];
+                require_mps_matrix(mat_next, "compute_ld_window(metal)");
+                require_mps_matrix(mat_cross, "compute_ld_window(metal)");
+                require_mps_matrix_multiplication(cross_mm, "compute_ld_window(metal)");
                 [cross_mm encodeToCommandBuffer:cb leftMatrix:mat_strip rightMatrix:mat_next resultMatrix:mat_cross];
             }
 
