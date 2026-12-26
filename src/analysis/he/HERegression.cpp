@@ -33,7 +33,7 @@ he_regression::GrmInputs he_regression::open_grm_inputs(
         }
         const std::string filename = prefixes[i] + ".grm.bin";
         inputs.streams_[i] = std::make_unique<std::ifstream>(filename.c_str(), std::ios::in | std::ios::binary);
-        if (inputs.streams_[i]->bad()) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+        if (!*inputs.streams_[i]) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
     }
     return inputs;
 }

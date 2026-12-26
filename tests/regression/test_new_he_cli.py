@@ -314,6 +314,18 @@ def check_errors(gcta, work):
         "cannot open the file",
     )
 
+    missing_bin = Path(work) / "input" / "missing_bin"
+    Path(f"{missing_bin}.grm.id").write_bytes(Path(f"{grm}.grm.id").read_bytes())
+    two_trait = write_two_trait(pheno, Path(work) / "input" / "two.phen")
+    for action, phenotype in (("univariate", pheno), ("bivariate", two_trait)):
+        name = f"runtime_missing_bin_{action}"
+        expect_runtime_error(
+            name,
+            [action, "--grm", missing_bin, "--pheno", phenotype, "--out", name],
+            f"cannot open the file [{missing_bin}.grm.bin] to read.",
+        )
+        assert not Path(work / f"{name}.HEreg").exists(), f"{name}: missing GRM binary produced a result"
+
     disjoint = Path(work) / "input" / "disjoint.phen"
     disjoint.write_text(
         "".join(f"OTHER\tJ{index}\t{index / 7.0}\n" for index in range(64)),
