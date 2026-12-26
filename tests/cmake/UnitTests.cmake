@@ -694,6 +694,17 @@ if(GCTA_ENABLE_METAL)
         LABELS gpu backend backend-metal)
     set_tests_properties(linalg.metal.folded_cache PROPERTIES SKIP_RETURN_CODE 77)
     target_compile_options(linalg_metal_cache_test PRIVATE -fobjc-arc)
+    # GEMM full-size byte-overflow vs allocated-buffer maxBufferLength checks:
+    # test-thread-only maxBufferLength getter swizzling, no production hooks.
+    gcta_add_unit_test(linalg.metal.gemm_limits linalg_metal_gemm_limits_test
+        LIBRARIES gcta_linalg
+        MATH
+        SOURCE backend/metal/linalg_metal_gemm_limits_test.mm
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+        PLATFORM macos
+        LABELS gpu backend backend-metal)
+    set_tests_properties(linalg.metal.gemm_limits PROPERTIES SKIP_RETURN_CODE 77)
+    target_compile_options(linalg_metal_gemm_limits_test PRIVATE -fobjc-arc)
     # Host OpenMP thread-count contract: a test-only libomp interposer dylib
     # observes actual team sizes of Metal host loops under ambient
     # OMP_NUM_THREADS=4 (positive num_threads = exact team size; 0 = max threads).

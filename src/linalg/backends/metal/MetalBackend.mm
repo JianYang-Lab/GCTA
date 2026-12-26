@@ -162,17 +162,25 @@ NSUInteger mps_row_bytes(Eigen::Index columns) {
     return [MPSMatrixDescriptor rowBytesForColumns:static_cast<NSUInteger>(columns) dataType:MPSDataTypeFloat32];
 }
 
-std::size_t checked_buffer_bytes(NSUInteger rows, NSUInteger row_bytes, id<MTLDevice> device, const char* operation) {
+std::size_t checked_byte_size(NSUInteger rows, NSUInteger row_bytes, const char* operation) {
     if (rows == 0 || row_bytes == 0) return 0;
     const std::size_t r_count = static_cast<std::size_t>(rows);
     const std::size_t r_bytes = static_cast<std::size_t>(row_bytes);
     if (r_count > std::numeric_limits<std::size_t>::max() / r_bytes) {
         throw std::overflow_error(std::string(operation) + ": Metal buffer byte size overflow");
     }
-    const std::size_t total = r_count * r_bytes;
-    if (total > static_cast<std::size_t>([device maxBufferLength])) {
+    return r_count * r_bytes;
+}
+
+void check_max_buffer_length(std::size_t bytes, id<MTLDevice> device, const char* operation) {
+    if (bytes > static_cast<std::size_t>([device maxBufferLength])) {
         throw std::runtime_error(std::string(operation) + ": required buffer exceeds Metal maxBufferLength");
     }
+}
+
+std::size_t checked_buffer_bytes(NSUInteger rows, NSUInteger row_bytes, id<MTLDevice> device, const char* operation) {
+    const std::size_t total = checked_byte_size(rows, row_bytes, operation);
+    check_max_buffer_length(total, device, operation);
     return total;
 }
 
@@ -1099,16 +1107,19 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
             const NSUInteger lhs_rb = mps_row_bytes(lhs.rows());
             const NSUInteger rhs_rb = mps_row_bytes(rhs.rows());
             const NSUInteger out_rb = mps_row_bytes(product_rows);
-            const std::size_t lhs_bytes = checked_buffer_bytes(static_cast<NSUInteger>(lhs.cols()), lhs_rb, device,
-                                                               "gemm(metal)");
-            const std::size_t rhs_bytes = checked_buffer_bytes(static_cast<NSUInteger>(rhs.cols()), rhs_rb, device,
-                                                               "gemm(metal)");
-            const std::size_t out_bytes = checked_buffer_bytes(static_cast<NSUInteger>(product_cols), out_rb, device,
-                                                               "gemm(metal)");
+            // Full matrix byte counts feed only the working-set fit test; the
+            // out-of-core path allocates tiles instead of full matrices.
+            const std::size_t lhs_bytes = checked_byte_size(static_cast<NSUInteger>(lhs.cols()), lhs_rb, "gemm(metal)");
+            const std::size_t rhs_bytes = checked_byte_size(static_cast<NSUInteger>(rhs.cols()), rhs_rb, "gemm(metal)");
+            const std::size_t out_bytes =
+                checked_byte_size(static_cast<NSUInteger>(product_cols), out_rb, "gemm(metal)");
             const std::size_t budget_bytes = working_set_budget_bytes(device);
             const bool fits_in_core = lhs_bytes <= budget_bytes && rhs_bytes <= budget_bytes - lhs_bytes &&
                                       out_bytes <= budget_bytes - lhs_bytes - rhs_bytes;
             if (fits_in_core) {
+                check_max_buffer_length(lhs_bytes, device, "gemm(metal)");
+                check_max_buffer_length(rhs_bytes, device, "gemm(metal)");
+                check_max_buffer_length(out_bytes, device, "gemm(metal)");
                 id<MTLBuffer> lhs_buf = acquire_scratch(context.device_id, device, 0, lhs_bytes, "gemm(metal)");
                 id<MTLBuffer> rhs_buf = acquire_scratch(context.device_id, device, 1, rhs_bytes, "gemm(metal)");
                 id<MTLBuffer> out_buf = acquire_scratch(context.device_id, device, 2, out_bytes, "gemm(metal)");
@@ -1159,23 +1170,27 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
             }
 
             // Out-of-core tiled path: stream one output tile plus its lhs/rhs
-            // slabs through three reusable buffers.
+            // slabs through three reusable buffers. Candidate tiles are not yet
+            // allocated: shrink overflow-checked sizes until they fit both the
+            // budget and maxBufferLength; actual tile allocations re-check
+            // maxBufferLength below via checked_buffer_bytes.
+            const std::size_t max_buffer_bytes = static_cast<std::size_t>([device maxBufferLength]);
             Eigen::Index tile_rows = product_rows;
             Eigen::Index tile_cols = product_cols;
             while (tile_rows > 0 && tile_cols > 0) {
                 const NSUInteger lhs_block_rb = mps_row_bytes(lhs_transposed ? inner_lhs : tile_rows);
                 const NSUInteger lhs_block_cols = static_cast<NSUInteger>(lhs_transposed ? tile_rows : inner_lhs);
-                const std::size_t tile_lhs_bytes =
-                    checked_buffer_bytes(lhs_block_cols, lhs_block_rb, device, "gemm(metal)");
+                const std::size_t tile_lhs_bytes = checked_byte_size(lhs_block_cols, lhs_block_rb, "gemm(metal)");
                 const NSUInteger rhs_block_rb = mps_row_bytes(rhs_transposed ? tile_cols : inner_lhs);
                 const NSUInteger rhs_block_cols = static_cast<NSUInteger>(rhs_transposed ? inner_lhs : tile_cols);
-                const std::size_t tile_rhs_bytes =
-                    checked_buffer_bytes(rhs_block_cols, rhs_block_rb, device, "gemm(metal)");
+                const std::size_t tile_rhs_bytes = checked_byte_size(rhs_block_cols, rhs_block_rb, "gemm(metal)");
                 const NSUInteger tile_out_rb = mps_row_bytes(tile_rows);
                 const std::size_t tile_out_bytes =
-                    checked_buffer_bytes(static_cast<NSUInteger>(tile_cols), tile_out_rb, device, "gemm(metal)");
+                    checked_byte_size(static_cast<NSUInteger>(tile_cols), tile_out_rb, "gemm(metal)");
                 if (tile_lhs_bytes <= budget_bytes && tile_rhs_bytes <= budget_bytes - tile_lhs_bytes &&
-                    tile_out_bytes <= budget_bytes - tile_lhs_bytes - tile_rhs_bytes) {
+                    tile_out_bytes <= budget_bytes - tile_lhs_bytes - tile_rhs_bytes &&
+                    tile_lhs_bytes <= max_buffer_bytes && tile_rhs_bytes <= max_buffer_bytes &&
+                    tile_out_bytes <= max_buffer_bytes) {
                     break;
                 }
                 if (tile_rows >= tile_cols && tile_rows > 1) {
