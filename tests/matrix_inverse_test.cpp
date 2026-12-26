@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 int fail(const char* message) {
     std::cerr << message << std::endl;
@@ -69,5 +70,11 @@ int main() {
     Eigen::MatrixXd tiny = Eigen::MatrixXd::Identity(2, 2) * 1e-8;
     double tiny_logdet = 0.0;
     if (matrix_operations::inverse_lu(tiny, tiny_logdet)) return fail("tiny determinant was accepted by LU");
+
+    // The 1x1 case isolates determinant validation from pivot selection.
+    Eigen::MatrixXd nan_matrix(1, 1);
+    nan_matrix(0, 0) = std::numeric_limits<double>::quiet_NaN();
+    double nan_logdet = 0.0;
+    if (matrix_operations::inverse_lu(nan_matrix, nan_logdet)) return fail("NaN determinant was accepted by LU");
     return 0;
 }

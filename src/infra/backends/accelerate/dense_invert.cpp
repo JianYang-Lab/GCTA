@@ -34,7 +34,8 @@ bool inverse_lu(Eigen::MatrixXd& matrix, double& logdet) {
         det *= diag;
         abs_logdet += std::log(std::abs(diag));
     }
-    if (det < 1e-10 && det > -1e-10) return false;
+    // Positive acceptance rejects NaN just as square_matrix_inverse does.
+    if (!(det >= 1e-10 || det <= -1e-10)) return false;
 
     numeric_backend::BlasIndex lwork = -1;
     double work_query = 0.0;
