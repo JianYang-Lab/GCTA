@@ -199,11 +199,7 @@ id<MTLBuffer> allocate_shared_buffer(id<MTLDevice> device, std::size_t bytes, co
 std::size_t working_set_budget_bytes(id<MTLDevice> device) {
     const char* override_text = std::getenv("GCTA_METAL_BUDGET_BYTES");
     if (override_text != nullptr) {
-        char* parse_end = nullptr;
-        const unsigned long long parsed = std::strtoull(override_text, &parse_end, 10);
-        if (parse_end != override_text && parsed > 0) {
-            return static_cast<std::size_t>(parsed);
-        }
+        return parse_working_set_budget_bytes(override_text);
     }
     const std::size_t recommended = static_cast<std::size_t>([device recommendedMaxWorkingSetSize]);
     return recommended / 4 * 3;

@@ -3,6 +3,8 @@
 #include <Foundation/Foundation.h>
 #include <Metal/Metal.h>
 
+#include <cerrno>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -119,6 +121,17 @@ bool throws_overflow(const std::function<void()>& callable) {
     return false;
 }
 
+bool throws_invalid_argument(const std::function<void()>& callable) {
+    try {
+        callable();
+    } catch (const std::invalid_argument&) {
+        return true;
+    } catch (...) {
+        return false;
+    }
+    return false;
+}
+
 bool check_shader_overflow_rejected(NSUInteger rows, NSUInteger cols, NSUInteger stride, const std::string& label) {
     TestCommandBuffer* cmd = [[TestCommandBuffer alloc] init];
     const bool rejected = throws_overflow([&] {
@@ -196,6 +209,110 @@ bool check_add_diagonal_shader_geometry() {
     return ok;
 }
 
+bool check_budget_valid(const char* text, std::size_t expected, const std::string& label) {
+    try {
+        const std::size_t actual = gcta_linalg::metal::parse_working_set_budget_bytes(text);
+        if (actual != expected) {
+            std::cerr << "Budget parse mismatch (" << label << "): expected " << expected << ", got " << actual << '\n';
+            return false;
+        }
+        return true;
+    } catch (const std::exception& error) {
+        std::cerr << "Valid budget rejected (" << label << "): " << error.what() << '\n';
+        return false;
+    }
+}
+
+bool check_budget_invalid(const char* text, const std::string& label) {
+    const bool rejected = throws_invalid_argument([&] {
+        (void)gcta_linalg::metal::parse_working_set_budget_bytes(text);
+    });
+    if (!rejected) std::cerr << "Invalid budget not rejected with invalid_argument (" << label << ")\n";
+    return rejected;
+}
+
+bool check_budget_overflow(const char* text, const std::string& label) {
+    const bool rejected = throws_overflow([&] {
+        (void)gcta_linalg::metal::parse_working_set_budget_bytes(text);
+    });
+    if (!rejected) std::cerr << "Out-of-range budget not rejected with overflow_error (" << label << ")\n";
+    return rejected;
+}
+
+bool check_working_set_budget_parsing() {
+    bool ok = true;
+    ok = check_budget_valid("1", 1, "minimum positive integer") && ok;
+    ok = check_budget_valid("16384", 16384, "typical override") && ok;
+    ok = check_budget_valid("00016384", 16384, "leading zeros") && ok;
+
+    const std::size_t size_max = std::numeric_limits<std::size_t>::max();
+    const std::string size_max_text = std::to_string(size_max);
+    ok = check_budget_valid(size_max_text.c_str(), size_max, "size_t max") && ok;
+
+    const unsigned long long ull_max = std::numeric_limits<unsigned long long>::max();
+    const unsigned long long size_max_as_ull = static_cast<unsigned long long>(size_max);
+    const std::string ull_max_text = std::to_string(ull_max);
+    if (ull_max <= size_max_as_ull) {
+        ok = check_budget_valid(ull_max_text.c_str(), static_cast<std::size_t>(ull_max), "ULLONG_MAX") && ok;
+    } else {
+        const std::string size_overflow_text = std::to_string(size_max_as_ull + 1);
+        ok = check_budget_overflow(ull_max_text.c_str(), "ULLONG_MAX exceeds size_t") && ok;
+        ok = check_budget_overflow(size_overflow_text.c_str(), "size_t max + 1") && ok;
+    }
+
+    ok = check_budget_overflow("18446744073709551616", "ULLONG_MAX + 1") && ok;
+    ok = check_budget_overflow("340282366920938463463374607431768211456", "2^128") && ok;
+    ok = check_budget_overflow("99999999999999999999999999999999999999999999999999999999", "very long decimal overflow") && ok;
+
+    const char* invalid_cases[] = {
+        nullptr,
+        "",
+        " ",
+        "   ",
+        "\t",
+        "\n",
+        "0",
+        "00",
+        "000",
+        "-0",
+        "-1",
+        "-16384",
+        "-18446744073709551616",
+        "+1",
+        "+16384",
+        "abc",
+        "12abc",
+        "0x10",
+        "1.5",
+        "1e3",
+        "1_000",
+        "1,000",
+        " 1",
+        "\t1024",
+        "1024abc",
+        "1024MiB",
+        "1024 ",
+        "1024\n",
+        "1024\t",
+        "18446744073709551615x",
+    };
+    for (const char* text : invalid_cases) {
+        ok = check_budget_invalid(text, text != nullptr ? text : "<null>") && ok;
+    }
+
+    const int saved_errno = errno;
+    errno = ERANGE;
+    bool stale_errno_ignored = false;
+    try {
+        stale_errno_ignored = gcta_linalg::metal::parse_working_set_budget_bytes("4096") == 4096;
+    } catch (...) {
+        stale_errno_ignored = false;
+    }
+    errno = saved_errno;
+    ok = check(stale_errno_ignored, "stale ERANGE must not reject a valid budget") && ok;
+    return ok;
+}
+
 } // namespace
 
 int main() {
@@ -249,6 +366,7 @@ int main() {
         }
     }
     ok = check_add_diagonal_shader_geometry() && ok;
+    ok = check_working_set_budget_parsing() && ok;
     if (!ok) return 1;
     std::cout << "metal_runtime_test: all checks passed\n";
     return 0;

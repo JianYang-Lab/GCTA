@@ -4,13 +4,45 @@
 #include <Metal/Metal.h>
 #include <MetalPerformanceShaders/MetalPerformanceShaders.h>
 
+#include <cerrno>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <stdexcept>
 #include <string>
 
 namespace gcta_linalg {
 namespace metal {
+
+// Strictly parses a GCTA_METAL_BUDGET_BYTES override: ASCII decimal digits only
+// and a positive value representable in both unsigned long long and size_t.
+// Validate syntax before strtoull so signs and whitespace cannot wrap to a huge
+// budget, and format errors take precedence over conversion range errors.
+inline std::size_t parse_working_set_budget_bytes(const char* text) {
+    if (text == nullptr || *text == '\0') {
+        throw std::invalid_argument("GCTA_METAL_BUDGET_BYTES must be a positive decimal integer");
+    }
+    for (const char* cursor = text; *cursor != '\0'; ++cursor) {
+        if (*cursor < '0' || *cursor > '9') {
+            throw std::invalid_argument("GCTA_METAL_BUDGET_BYTES must be a positive decimal integer");
+        }
+    }
+
+    errno = 0;
+    char* parse_end = nullptr;
+    const unsigned long long parsed = std::strtoull(text, &parse_end, 10);
+    if (errno == ERANGE) {
+        throw std::overflow_error("GCTA_METAL_BUDGET_BYTES exceeds the unsigned long long range");
+    }
+    if (parse_end == text || *parse_end != '\0' || parsed == 0) {
+        throw std::invalid_argument("GCTA_METAL_BUDGET_BYTES must be a positive decimal integer");
+    }
+    if (parsed > static_cast<unsigned long long>(std::numeric_limits<std::size_t>::max())) {
+        throw std::overflow_error("GCTA_METAL_BUDGET_BYTES exceeds the std::size_t range");
+    }
+    return static_cast<std::size_t>(parsed);
+}
 
 inline id<MTLCommandBuffer> make_command_buffer(id<MTLCommandQueue> queue, const char* operation) {
     id<MTLCommandBuffer> command_buffer = [queue commandBuffer];

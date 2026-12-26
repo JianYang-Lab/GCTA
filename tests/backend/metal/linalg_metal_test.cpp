@@ -318,6 +318,36 @@ bool check_metal_out_of_core_gemm(const gcta_linalg::ExecutionContext& ctx) {
             return false;
         }
     }
+
+    // Malformed or overflowing overrides must fail in the Metal operator instead
+    // of wrapping (e.g. "-1") or falling back to a working budget.
+    const Eigen::MatrixXf lhs = make_pattern_float(4, 2);
+    const Eigen::MatrixXf rhs = make_pattern_float(2, 3);
+    for (const char* budget_text : {"-1", "-16384", "", "   ", "0", "+1024", "16384junk", " 16384", "16384 ",
+                                    "0x4000"}) {
+        MetalBudgetOverride budget(budget_text);
+        if (!throws<std::invalid_argument>([&] {
+                Eigen::MatrixXf out(4, 3);
+                gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(lhs),
+                                  gcta_linalg::ConstMatrixView<float>(rhs),
+                                  gcta_linalg::MatrixView<float>(out));
+            })) {
+            std::cerr << "Metal GEMM did not reject invalid budget override: '" << budget_text << "'\n";
+            return false;
+        }
+    }
+    for (const char* budget_text : {"18446744073709551616", "9999999999999999999999999999999999999999"}) {
+        MetalBudgetOverride budget(budget_text);
+        if (!throws<std::overflow_error>([&] {
+                Eigen::MatrixXf out(4, 3);
+                gcta_linalg::gemm(ctx, gcta_linalg::ConstMatrixView<float>(lhs),
+                                  gcta_linalg::ConstMatrixView<float>(rhs),
+                                  gcta_linalg::MatrixView<float>(out));
+            })) {
+            std::cerr << "Metal GEMM did not reject overflowing budget override: '" << budget_text << "'\n";
+            return false;
+        }
+    }
     return true;
 }
 
