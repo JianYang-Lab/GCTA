@@ -482,11 +482,15 @@ void population::standardize_subpopulations(Eigen::MatrixXf& genotypes, Vector<S
                                             const std::vector<int>& include,
                                             const std::vector<double>& mu, bool dosage,
                                             bool divide_by_std, bool miss_with_mu) {
-    unsigned long i = 0, j = 0, num_samples = genotypes.rows(), num_markers = include.size();
+    // Subpopulation matching can shrink the design after genotype recoding. Keep
+    // the legacy retained-prefix bound: trailing unmatched rows must not contribute.
+    unsigned long i = 0, j = 0, num_samples = design.rows(), num_markers = include.size();
     sd_snp.resize(num_markers);
     if (dosage) {
         for (j = 0; j < num_markers; j++) {
-            sd_snp[j] = (genotypes.col(j) - Eigen::VectorXf::Constant(num_samples, mu[include[j]])).squaredNorm() /
+            sd_snp[j] = (genotypes.col(j).head(num_samples) -
+                         Eigen::VectorXf::Constant(num_samples, mu[include[j]]))
+                            .squaredNorm() /
                         (num_samples - 1.0);
         }
     } else {

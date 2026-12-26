@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <ostream>
 #include <vector>
 
@@ -22,8 +23,16 @@ namespace {
 
 void summarize(const Eigen::MatrixXd& matrix, int num_indi, double& diag_mean, double& diag_variance,
                double& off_mean, double& off_variance) {
-    diag_mean = matrix.diagonal().mean();
-    diag_variance = (matrix.diagonal() - Eigen::VectorXd::Constant(num_indi, diag_mean)).squaredNorm() / (num_indi - 1.0);
+    // The product can include unmatched trailing rows after subpopulation matching.
+    const auto retained_diagonal = matrix.diagonal().head(num_indi);
+    if (num_indi == 0) {
+        diag_mean = std::numeric_limits<double>::quiet_NaN();
+        diag_variance = -0.0;
+    } else {
+        diag_mean = retained_diagonal.mean();
+        diag_variance =
+            (retained_diagonal - Eigen::VectorXd::Constant(num_indi, diag_mean)).squaredNorm() / (num_indi - 1.0);
+    }
     const double off_count = 0.5 * num_indi * (num_indi - 1.0);
     off_mean = 0.0;
     for (int i = 1; i < num_indi; i++) off_mean += matrix.row(i).segment(0, i).sum();
