@@ -963,6 +963,13 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
 };
 
 struct PendingLdStrip {
+    // Exception unwinding must finish submitted work before thread-local
+    // scratch can be reused. Do not replace the original exception with a
+    // status error during this cleanup.
+    ~PendingLdStrip() noexcept {
+        if (command_buffer_ != nil) [command_buffer_ waitUntilCompleted];
+    }
+
     int row_start_ = 0;
     int block_rows_ = 0;
     int stride_ = 0;

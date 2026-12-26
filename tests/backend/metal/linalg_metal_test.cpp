@@ -571,12 +571,14 @@ bool check_metal_ld_window(const gcta_linalg::ExecutionContext& ctx) {
 
     // Reconstruct full lower-within and cross matrices from both CPU and Metal strips.
     auto collect = [&](const gcta_linalg::ExecutionContext& run_ctx, const Eigen::MatrixXd& cur_window,
-                       const Eigen::MatrixXd& next_window, const std::vector<uint32_t>& band_values) {
+                       const Eigen::MatrixXd& next_window, const std::vector<uint32_t>& band_values,
+                       std::vector<int>* consumer_starts = nullptr) {
         std::vector<std::vector<float>> rows(static_cast<std::size_t>(cur_window.cols()));
         gcta_linalg::compute_ld_window(
             run_ctx, gcta_linalg::ConstMatrixView<double>(cur_window),
             gcta_linalg::ConstMatrixView<double>(next_window), alpha, band_values,
             [&](int row_start, int block_rows, int stride, int need, const float* within, const float* cross) {
+                if (consumer_starts != nullptr) consumer_starts->push_back(row_start);
                 for (int col = 0; col < block_rows; ++col) {
                     const int marker = row_start + col;
                     const uint32_t band = band_values[static_cast<std::size_t>(marker)];
@@ -596,12 +598,12 @@ bool check_metal_ld_window(const gcta_linalg::ExecutionContext& ctx) {
         return rows;
     };
     auto compare_rows = [](const std::vector<std::vector<float>>& cpu_rows,
-                           const std::vector<std::vector<float>>& gpu_rows) {
+                           const std::vector<std::vector<float>>& gpu_rows, double tolerance = 1e-5) {
         if (cpu_rows.size() != gpu_rows.size()) return false;
         for (std::size_t i = 0; i < cpu_rows.size(); ++i) {
             if (cpu_rows[i].size() != gpu_rows[i].size()) return false;
             for (std::size_t j = 0; j < cpu_rows[i].size(); ++j) {
-                if (std::abs(cpu_rows[i][j] - gpu_rows[i][j]) > 1e-5f) {
+                if (std::abs(cpu_rows[i][j] - gpu_rows[i][j]) > tolerance) {
                     std::cerr << "Metal compute_ld_window mismatch at (" << i << "," << j << ")\n";
                     return false;
                 }
@@ -641,6 +643,92 @@ bool check_metal_ld_window(const gcta_linalg::ExecutionContext& ctx) {
     if (!compare_rows(collect(gcta_linalg::ExecutionContext{}, cur, empty_next, small_bands),
                       collect(ctx, cur, empty_next, small_bands))) {
         return false;
+    }
+
+    // A consumer exception must drain the other in-flight strip before its
+    // shared cross buffer can be observed or reused by a same-thread retry.
+    {
+        constexpr Eigen::Index exception_samples = 16384;
+        constexpr Eigen::Index exception_markers = 1536;
+        constexpr int exception_next_count = 16;
+        constexpr int active_row_start = 512;
+        const Eigen::MatrixXd warm_cur = Eigen::MatrixXd::Zero(exception_samples, exception_markers);
+        const Eigen::MatrixXd warm_next = Eigen::MatrixXd::Zero(exception_samples, exception_next_count);
+        const Eigen::MatrixXd actual_cur = make_pattern_float(exception_samples, exception_markers).cast<double>();
+        const Eigen::MatrixXd actual_next = make_pattern_float(exception_samples, exception_next_count).cast<double>();
+        std::vector<uint32_t> exception_bands(static_cast<std::size_t>(exception_markers));
+        for (Eigen::Index row = 0; row < exception_markers; ++row) {
+            exception_bands[static_cast<std::size_t>(row)] =
+                static_cast<uint32_t>(exception_markers - row + exception_next_count);
+        }
+
+        // 1536 * 4 + 16 * 4 = 6208 bytes per strip row; this budget
+        // selects three 512-row strips and a direct 16-column cross buffer.
+        MetalBudgetOverride budget("6356992");
+        const float* active_cross = nullptr;
+        bool active_shape = false;
+        gcta_linalg::compute_ld_window(
+            ctx, gcta_linalg::ConstMatrixView<double>(warm_cur), gcta_linalg::ConstMatrixView<double>(warm_next),
+            alpha, exception_bands,
+            [&](int row_start, int block_rows, int, int need, const float*, const float* cross) {
+                if (row_start == active_row_start) {
+                    active_shape = block_rows == 512 && need == exception_next_count && cross != nullptr;
+                    active_cross = cross;
+                }
+            });
+        if (!active_shape) {
+            std::cerr << "Metal LD exception setup did not select the direct second strip\n";
+            return false;
+        }
+
+        struct ExpectedConsumerError {};
+        int consumer_calls = 0;
+        int first_row_start = -1;
+        bool expected_error = false;
+        try {
+            gcta_linalg::compute_ld_window(
+                ctx, gcta_linalg::ConstMatrixView<double>(actual_cur),
+                gcta_linalg::ConstMatrixView<double>(actual_next), alpha, exception_bands,
+                [&](int row_start, int, int, int, const float*, const float*) {
+                    ++consumer_calls;
+                    first_row_start = row_start;
+                    throw ExpectedConsumerError{};
+                });
+        } catch (const ExpectedConsumerError&) {
+            expected_error = true;
+        } catch (...) {
+            std::cerr << "Metal LD consumer exception changed type during cleanup\n";
+            return false;
+        }
+        if (!expected_error || consumer_calls != 1 || first_row_start != 0) {
+            std::cerr << "Metal LD consumer exception did not reach the first delivered strip\n";
+            return false;
+        }
+
+        // The second slot was submitted but not delivered when slot zero's
+        // consumer threw. Its cross values must already match an independent
+        // host dot-product oracle when the exception reaches the caller.
+        for (int col = 0; col < 512; ++col) {
+            for (int next_col = 0; next_col < exception_next_count; ++next_col) {
+                const double expected =
+                    alpha * actual_next.col(next_col).dot(actual_cur.col(active_row_start + col));
+                const float actual = active_cross[static_cast<std::size_t>(col) * exception_next_count + next_col];
+                if (std::abs(static_cast<double>(actual) - expected) > 5e-3) {
+                    std::cerr << "Metal LD exception returned with an unfinished second strip at (" << col << ","
+                              << next_col << "): actual=" << actual << " expected=" << expected << "\n";
+                    return false;
+                }
+            }
+        }
+
+        std::vector<int> consumer_starts;
+        const auto gpu_rows = collect(ctx, actual_cur, actual_next, exception_bands, &consumer_starts);
+        const auto cpu_rows = collect(gcta_linalg::ExecutionContext{}, actual_cur, actual_next, exception_bands);
+        const std::vector<int> expected_starts{0, 512, 1024};
+        if (consumer_starts != expected_starts || !compare_rows(cpu_rows, gpu_rows, 5e-3)) {
+            std::cerr << "Metal LD same-thread retry after consumer exception mismatched\n";
+            return false;
+        }
     }
 
     // Empty current window invokes no callback.
