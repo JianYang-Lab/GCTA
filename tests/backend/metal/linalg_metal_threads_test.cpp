@@ -18,6 +18,7 @@
 #include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/SymmetricOperator.hpp"
 #include "linalg/Syrk.h"
+#include "backend/metal/metal_test_init.h"
 
 #include <Eigen/Dense>
 #include <omp.h>
@@ -539,12 +540,7 @@ int main() {
     }
 
     gcta_linalg::ExecutionContext probe_ctx = make_context(1);
-    try {
-        gcta_linalg::require_backend(probe_ctx);
-    } catch (const std::runtime_error& error) {
-        std::cout << "SKIP: " << error.what() << "\n";
-        return 77;
-    }
+    if (const int init_exit_code = metal_test::require_metal_ctest_backend(probe_ctx)) return init_exit_code;
 
     if (!check_gemm_threads()) return 1;
     if (!check_syrk_threads()) return 2;

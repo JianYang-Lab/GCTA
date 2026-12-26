@@ -15,6 +15,7 @@
 #include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/Shifted.hpp"
 #include "linalg/Syrk.h"
+#include "backend/metal/metal_test_init.h"
 
 #include <Eigen/Dense>
 
@@ -804,12 +805,7 @@ int main() {
     gcta_linalg::ExecutionContext ctx;
     ctx.backend = gcta_linalg::BackendKind::Metal;
     ctx.device_id = 0;
-    try {
-        gcta_linalg::require_backend(ctx);
-    } catch (const std::runtime_error& error) {
-        std::cout << "SKIP: " << error.what() << "\n";
-        return 77;
-    }
+    if (const int init_exit_code = metal_test::require_metal_ctest_backend(ctx)) return init_exit_code;
 
     if (!check_metal_gemm(ctx)) return 1;
     if (!check_metal_syrk(ctx)) return 2;

@@ -620,6 +620,14 @@ gcta_add_unit_test(linalg.dispatch linalg_dispatch_test
     MATH
     ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
     LABELS backend backend-${GCTA_MATH_BACKEND})
+# Metal test initialization skip classifier: runs on every host without needing
+# a Metal GPU and never skips itself (no SKIP_RETURN_CODE).
+gcta_add_unit_test(linalg.metal.init linalg_metal_init_test
+    LIBRARIES gcta_linalg
+    MATH
+    SOURCE backend/metal/linalg_metal_init_test.cpp
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+    LABELS backend backend-metal)
 # CMake builds exactly one of the two device tests per backend (the operator
 # suite or the stub test), mirroring src/linalg/CMakeLists.txt.
 if(GCTA_ENABLE_CUDA)

@@ -8,6 +8,7 @@
 #include "data/individual/BitRow.hpp"
 
 #include "linalg/ExecutionContext.hpp"
+#include "backend/metal/metal_test_init.h"
 
 #include <Eigen/Dense>
 
@@ -360,16 +361,14 @@ BuilderProductRun run_builder_product(const gcta_linalg::ExecutionContext& conte
 // Subpopulation matching can shrink keep_ after recoding, leaving a larger
 // product matrix whose strict upper triangle is copied before the output GRM is
 // reduced. A real Metal run must use full GEMM for both partial and zero matches.
+// Only an unbuilt Metal backend or a missing Metal device skips this sub-check.
 bool test_grm_builder_metal_subpopulation_edges() {
     gcta_linalg::ExecutionContext metal_context;
     metal_context.backend = gcta_linalg::BackendKind::Metal;
     metal_context.num_threads = 1;
-    try {
-        gcta_linalg::require_backend(metal_context);
-    } catch (const std::runtime_error&) {
-        std::cout << "SKIP: Metal subpopulation GRM checks require a Metal device" << std::endl;
-        return true;
-    }
+    const metal_test::MetalInitOutcome init = metal_test::check_metal_test_subcheck(metal_context);
+    if (metal_test::metal_subcheck_skipped(init)) return true;
+    if (init != metal_test::MetalInitOutcome::Ready) return false;
     gcta_linalg::ExecutionContext cpu_context;
     cpu_context.num_threads = 1;
 

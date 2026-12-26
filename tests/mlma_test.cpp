@@ -2,6 +2,7 @@
 #include "analysis/mlma/MLMA.h"
 
 #include "linalg/ExecutionContext.hpp"
+#include "backend/metal/metal_test_init.h"
 
 #include <Eigen/Dense>
 
@@ -10,6 +11,7 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -580,16 +582,15 @@ mlma::Result<Scalar> batched_scan(const mlma::CovariateInput<Scalar>& input) {
 }
 
 // The Metal device is the only one a macOS build can reach, so a host without
-// it compares the CPU batched scan alone instead of failing.
-std::vector<gcta_linalg::ExecutionContext> batched_contexts() {
+// Metal (or a build without the backend) compares the CPU batched scan alone.
+// Metal initialization faults must fail the test rather than drop Metal.
+std::optional<std::vector<gcta_linalg::ExecutionContext>> batched_contexts() {
     std::vector<gcta_linalg::ExecutionContext> contexts(1);
     gcta_linalg::ExecutionContext device;
     device.backend = gcta_linalg::BackendKind::Metal;
-    try {
-        gcta_linalg::require_backend(device);
-    } catch (const std::runtime_error&) {
-        return contexts;
-    }
+    const metal_test::MetalInitOutcome init = metal_test::check_metal_test_subcheck(device);
+    if (metal_test::metal_subcheck_skipped(init)) return contexts;
+    if (init != metal_test::MetalInitOutcome::Ready) return std::nullopt;
     contexts.push_back(device);
     return contexts;
 }
@@ -673,7 +674,9 @@ bool test_batched(double tolerance) {
                "MLMA batched empty-covariate sentinel reference differs"))
         return false;
 
-    for (const gcta_linalg::ExecutionContext& context : batched_contexts()) {
+    const auto contexts = batched_contexts();
+    if (!contexts.has_value()) return false;
+    for (const gcta_linalg::ExecutionContext& context : *contexts) {
         mlma::Matrix<Scalar> batched_variance = inverse_variance;
         const mlma::Input<Scalar> batched_input{
             phenotype_values.data(), batched_variance, num_indi, num_marker, reader, context};
@@ -745,7 +748,9 @@ bool test_batched_blocks(double tolerance) {
         phenotype, reference_covariance, reference_fixed, 1, num_indi, num_marker, reference_reader, invert};
     const mlma::Result<Scalar> reference_adjusted = mlma::run_with_covariates(reference_covariate_input);
 
-    for (const gcta_linalg::ExecutionContext& context : batched_contexts()) {
+    const auto contexts = batched_contexts();
+    if (!contexts.has_value()) return false;
+    for (const gcta_linalg::ExecutionContext& context : *contexts) {
         std::vector<std::pair<int, int>> batched_calls;
         const mlma::BlockReader batched_reader = [&batched_calls, &large_block](int start, int count) {
             batched_calls.emplace_back(start, count);
