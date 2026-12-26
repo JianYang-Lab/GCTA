@@ -34,11 +34,13 @@ struct SymmetricEigenFloat {
 };
 
 // Only the lower triangle of matrix is read, as with
-// Eigen::SelfAdjointEigenSolver's default option. Implemented per math library
-// in src/infra/backends/<backend>/symmetric_eigen.cpp: the MKL pairs keep
-// Eigen's solver, whose numerics the pinned reference defines, while Accelerate
-// uses its divide-and-conquer LAPACK routines (dsyevd/ssyevd and the 2-stage
-// eigenvalues-only variants for large matrices).
+// Eigen::SelfAdjointEigenSolver's default option. The MKL pairs and the
+// standalone Eigen fallback share src/infra/symmetric_eigen.cpp: Eigen's
+// solver, which reaches MKL LAPACK under EIGEN_USE_MKL_ALL on the MKL pairs,
+// whose numerics the pinned reference defines. Accelerate uses its own
+// src/infra/backends/accelerate/symmetric_eigen.cpp with divide-and-conquer
+// LAPACK routines (dsyevd/ssyevd and the 2-stage eigenvalues-only variants
+// for large matrices).
 SymmetricEigen symmetric_eigen(const Eigen::MatrixXd& matrix);
 Eigen::VectorXd symmetric_eigen_values(const Eigen::MatrixXd& matrix);
 SymmetricEigenFloat symmetric_eigen_float(const Eigen::MatrixXf& matrix);

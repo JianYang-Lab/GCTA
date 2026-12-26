@@ -190,9 +190,11 @@ if(GCTA_LINALG_MATH_BACKEND STREQUAL "eigen")
     endfunction()
     add_library(gcta_math_abi INTERFACE)
     add_library(gcta::math_abi ALIAS gcta_math_abi)
+    # The numeric backend binding belongs to the eigen axis; symmetric_eigen.cpp
+    # is the shared Eigen solver the MKL pairs also compile.
     set(_gcta_linalg_runtime_sources
         "${GCTA_ROOT}/src/infra/backends/eigen/numeric_backend.cpp"
-        "${GCTA_ROOT}/src/infra/backends/mkl/symmetric_eigen.cpp")
+        "${GCTA_ROOT}/src/infra/symmetric_eigen.cpp")
 else()
     if(NOT GCTA_LINALG_MATH_BACKEND STREQUAL "auto")
         set(GCTA_BLAS_BACKEND "${GCTA_LINALG_MATH_BACKEND}" CACHE STRING

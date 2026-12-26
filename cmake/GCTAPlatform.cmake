@@ -139,15 +139,18 @@ endif()
 # pair compiles, links and includes. The source variables name files relative
 # to the directory that owns them: src/infra for the numeric-backend binding,
 # the symmetric eigendecomposition and the OpenBLAS runtime override, src/linalg
-# for the folded operator. A pair listed in GCTA_COMBINATIONS must have a row
-# here.
+# for the folded operator. The MKL pairs use the shared symmetric_eigen.cpp
+# (Eigen's solver reaches MKL LAPACK through EIGEN_USE_MKL_ALL), which the
+# standalone Eigen package also compiles; Accelerate uses its own backends
+# directory's symmetric_eigen.cpp. A pair listed in GCTA_COMBINATIONS must have
+# a row here.
 include(CheckCXXSourceCompiles)
 if(GCTA_COMBINATION STREQUAL "linux+mkl")
     set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
     set(GCTA_MATH_LINK_LIBRARIES MKL::MKL)
     set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
-    set(GCTA_SYMMETRIC_EIGEN_SOURCE backends/mkl/symmetric_eigen.cpp)
+    set(GCTA_SYMMETRIC_EIGEN_SOURCE symmetric_eigen.cpp)
     set(GCTA_DENSE_INVERT_SOURCE backends/mkl/dense_invert.cpp)
     set(GCTA_SPARSE_SOLVER_SOURCE backends/mkl/sparse_solver.cpp)
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
@@ -199,7 +202,7 @@ elseif(GCTA_COMBINATION STREQUAL "windows+mkl")
     set(GCTA_MATH_LINK_LIBRARIES MKL::MKL)
     set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
-    set(GCTA_SYMMETRIC_EIGEN_SOURCE backends/mkl/symmetric_eigen.cpp)
+    set(GCTA_SYMMETRIC_EIGEN_SOURCE symmetric_eigen.cpp)
     set(GCTA_DENSE_INVERT_SOURCE backends/mkl/dense_invert.cpp)
     set(GCTA_SPARSE_SOLVER_SOURCE backends/mkl/sparse_solver.cpp)
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
