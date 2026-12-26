@@ -26,4 +26,15 @@ target_link_libraries(linalg_folded_threads_test PRIVATE gcta::linalg OpenMP::Op
 if(gcta_linalg_MATH_BACKEND STREQUAL "eigen")
     add_executable(numeric_backend_eigen_test ../backend/eigen/numeric_backend_eigen_test.cpp)
     target_link_libraries(numeric_backend_eigen_test PRIVATE gcta::linalg OpenMP::OpenMP_CXX)
+
+    # These two TUs include <omp.h> before or after infra/numeric_backend.h
+    # without OpenMP compile options (_OPENMP stays undefined): they take only
+    # OpenMP's header directory and get libomp/libgomp on the link line through
+    # gcta::linalg's link-only dependencies. The tests assert _OPENMP is unset.
+    foreach(omp_header_test omp_header_after_backend_test omp_header_before_backend_test)
+        add_executable(${omp_header_test} ../backend/eigen/${omp_header_test}.cpp)
+        target_link_libraries(${omp_header_test} PRIVATE gcta::linalg)
+        target_include_directories(${omp_header_test} SYSTEM PRIVATE ${OpenMP_CXX_INCLUDE_DIRS})
+    endforeach()
+    unset(omp_header_test)
 endif()

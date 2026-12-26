@@ -92,6 +92,9 @@ THIRD_PARTY_HEADERS = {
     "cusolverDn.h",
 }
 MKL_ORDER_PREINCLUDES = {"infra/numeric_backend.h", "infra/fortran_blas.h"}
+# Specific (first, second) include pairs whose order a regression deliberately
+# reverses: package consumers without -fopenmp may put <omp.h> before the header.
+INCLUDE_ORDER_EXCEPTIONS = {("omp.h", "infra/numeric_backend.h")}
 # The compiler's architecture macros, in the spellings of GCC, Clang and MSVC,
 # for the two families the project distinguishes.
 COMPILER_ARCHITECTURE_MACROS = (
@@ -647,6 +650,8 @@ def check_include_groups(files):
         ):
             if second_group < first_group:
                 if first_header in MKL_ORDER_PREINCLUDES and second_group == 0:
+                    continue
+                if (first_header, second_header) in INCLUDE_ORDER_EXCEPTIONS:
                     continue
                 report(
                     path,

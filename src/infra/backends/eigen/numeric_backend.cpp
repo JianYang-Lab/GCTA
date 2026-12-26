@@ -1,5 +1,7 @@
 #include "infra/numeric_backend.h"
 
+#include <omp.h>
+
 #include <string>
 
 namespace numeric_backend {
@@ -18,6 +20,14 @@ void eigen_dgemm_entry(const char* transa, const char* transb, const int* rows, 
 }
 
 } // namespace
+
+ScopedSingleThreadBlas::ScopedSingleThreadBlas() : previous_threads_(::omp_get_max_threads()) {
+    ::omp_set_num_threads(1);
+}
+
+ScopedSingleThreadBlas::~ScopedSingleThreadBlas() {
+    ::omp_set_num_threads(previous_threads_);
+}
 
 DsyrkFunc dsyrk = &eigen_dsyrk_entry;
 DgemmFunc dgemm = &eigen_dgemm_entry;

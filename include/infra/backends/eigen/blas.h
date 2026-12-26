@@ -20,15 +20,6 @@ enum CBLAS_UPLO { CblasUpper = 121,
 enum CBLAS_SIDE { CblasLeft = 141,
                   CblasRight = 142 };
 
-// Declare the two standard OpenMP C entry points used by ScopedSingleThreadBlas
-// without including <omp.h>: consumers include numeric_backend.h without the
-// package passing OpenMP include or compile options. The backend targets link
-// the OpenMP runtime themselves.
-extern "C" {
-int omp_get_max_threads(void);
-void omp_set_num_threads(int num_threads);
-}
-
 namespace numeric_backend {
 
 using BlasIndex = int;
@@ -180,15 +171,12 @@ inline void cast_double_to_float(const double* src, float* dst, std::size_t coun
 // guard; the guard deliberately does not write that process-wide static
 // (doing so races with other threads), and callers that must keep internal
 // Eigen GEMMs serial regardless of that override use an explicit serial
-// product path (see HostFoldedEigen.cpp).
+// product path (see HostFoldedEigen.cpp). Defined in numeric_backend.cpp with
+// <omp.h> so this header declares no OpenMP functions itself.
 class ScopedSingleThreadBlas {
   public:
-    ScopedSingleThreadBlas() : previous_threads_(::omp_get_max_threads()) {
-        ::omp_set_num_threads(1);
-    }
-    ~ScopedSingleThreadBlas() {
-        ::omp_set_num_threads(previous_threads_);
-    }
+    ScopedSingleThreadBlas();
+    ~ScopedSingleThreadBlas();
 
     ScopedSingleThreadBlas(const ScopedSingleThreadBlas&) = delete;
     ScopedSingleThreadBlas& operator=(const ScopedSingleThreadBlas&) = delete;

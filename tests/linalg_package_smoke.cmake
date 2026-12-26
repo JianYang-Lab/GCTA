@@ -224,6 +224,12 @@ function(check_variant variant)
         # the test raises max threads to 4 itself through omp_set_num_threads.
         run("${CMAKE_COMMAND}" -E env "OMP_NUM_THREADS=1" "${_gcta_linalg_consumer}/numeric_backend_eigen_test")
         message(STATUS "numeric_backend_eigen_test (${variant} package, ambient OMP_NUM_THREADS=1): passed")
+        foreach(_gcta_linalg_omp_header_test omp_header_after_backend_test omp_header_before_backend_test)
+            run("${CMAKE_COMMAND}" -E env "OMP_NUM_THREADS=1"
+                "${_gcta_linalg_consumer}/${_gcta_linalg_omp_header_test}")
+        endforeach()
+        unset(_gcta_linalg_omp_header_test)
+        message(STATUS "omp.h include-order tests without OpenMP compile options (${variant} package): passed")
     endif()
     # Pin OpenMP max threads to 4 explicitly so the folded num_threads=1 check
     # exercises a nested team from a size-1 outer region regardless of the
