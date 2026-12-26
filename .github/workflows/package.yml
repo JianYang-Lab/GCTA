@@ -240,11 +240,13 @@ jobs:
         with:
           artifact-ids: ${{ needs.linux.outputs.artifact_id }}
           path: dist/linux
+          merge-multiple: true
       - name: Download macOS package
         uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ needs.macos.outputs.artifact_id }}
           path: dist/macos
+          merge-multiple: true
       - name: Assemble release assets
         run: |
           set -euo pipefail
