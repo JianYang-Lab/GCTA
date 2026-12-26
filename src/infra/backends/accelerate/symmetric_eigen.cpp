@@ -4,6 +4,9 @@
 #include "infra/numeric_backend.h"
 
 #include <cstddef>
+#include <limits>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace infra {
@@ -14,13 +17,20 @@ namespace {
 // the extra band-reduction overhead outweighs the gain on Apple Silicon.
 constexpr numeric_backend::BlasIndex TWO_STAGE_THRESHOLD = 512;
 
+numeric_backend::BlasIndex narrow_blas_index(Eigen::Index value, const char* name) {
+    if (value > static_cast<Eigen::Index>(std::numeric_limits<numeric_backend::BlasIndex>::max())) {
+        throw std::overflow_error(std::string("symmetric_eigen: ") + name + " exceeds the LP64 BLAS index range");
+    }
+    return static_cast<numeric_backend::BlasIndex>(value);
+}
+
 } // namespace
 
 SymmetricEigen symmetric_eigen(const Eigen::MatrixXd& matrix) {
     SymmetricEigen result;
     if (matrix.rows() == 0) return result;
+    numeric_backend::BlasIndex size = narrow_blas_index(matrix.rows(), "matrix.rows");
     result.eigenvectors_ = matrix;
-    numeric_backend::BlasIndex size = static_cast<numeric_backend::BlasIndex>(matrix.rows());
     result.eigenvalues_.resize(size);
 
     // dsyevd needs a floating-point and an integer workspace; a query with a
@@ -49,8 +59,8 @@ SymmetricEigen symmetric_eigen(const Eigen::MatrixXd& matrix) {
 Eigen::VectorXd symmetric_eigen_values(const Eigen::MatrixXd& matrix) {
     Eigen::VectorXd eigenvalues;
     if (matrix.rows() == 0) return eigenvalues;
+    numeric_backend::BlasIndex size = narrow_blas_index(matrix.rows(), "matrix.rows");
     Eigen::MatrixXd scratch = matrix;
-    numeric_backend::BlasIndex size = static_cast<numeric_backend::BlasIndex>(matrix.rows());
     eigenvalues.resize(size);
 
     char jobz = 'N';
@@ -88,8 +98,8 @@ Eigen::VectorXd symmetric_eigen_values(const Eigen::MatrixXd& matrix) {
 SymmetricEigenFloat symmetric_eigen_float(const Eigen::MatrixXf& matrix) {
     SymmetricEigenFloat result;
     if (matrix.rows() == 0) return result;
+    numeric_backend::BlasIndex size = narrow_blas_index(matrix.rows(), "matrix.rows");
     result.eigenvectors_ = matrix;
-    numeric_backend::BlasIndex size = static_cast<numeric_backend::BlasIndex>(matrix.rows());
     result.eigenvalues_.resize(size);
 
     char jobz = 'V';
@@ -116,8 +126,8 @@ SymmetricEigenFloat symmetric_eigen_float(const Eigen::MatrixXf& matrix) {
 Eigen::VectorXf symmetric_eigen_values_float(const Eigen::MatrixXf& matrix) {
     Eigen::VectorXf eigenvalues;
     if (matrix.rows() == 0) return eigenvalues;
+    numeric_backend::BlasIndex size = narrow_blas_index(matrix.rows(), "matrix.rows");
     Eigen::MatrixXf scratch = matrix;
-    numeric_backend::BlasIndex size = static_cast<numeric_backend::BlasIndex>(matrix.rows());
     eigenvalues.resize(size);
 
     char jobz = 'N';

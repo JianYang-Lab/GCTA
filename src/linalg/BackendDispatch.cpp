@@ -7,6 +7,7 @@
 #include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/Syrk.h"
 
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -111,6 +112,9 @@ std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(
     }
     if (part_first < 0 || part_rows < 0) {
         throw std::invalid_argument("make_partitioned_grm_accumulator: partition bounds must not be negative");
+    }
+    if (part_first > std::numeric_limits<Eigen::Index>::max() - part_rows) {
+        throw std::overflow_error("make_partitioned_grm_accumulator: part_first + part_rows exceeds Eigen::Index range");
     }
     const Eigen::Index total_samples = part_first + part_rows;
     if (host_grm.rows() != part_rows || host_grm.cols() != total_samples) {

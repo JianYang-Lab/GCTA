@@ -255,24 +255,6 @@ id<MTLBuffer> acquire_scratch(int device_id, id<MTLDevice> device, int slot_inde
     return scratch_pool().acquire(device_id, device, slot_index, bytes, operation);
 }
 
-void encode_add_diagonal_scaled(id<MTLCommandBuffer> command_buffer, id<MTLComputePipelineState> pipeline,
-                                id<MTLBuffer> y_buf, id<MTLBuffer> x_buf, id<MTLBuffer> diag_buf,
-                                NSUInteger diag_offset, NSUInteger rows, NSUInteger cols, NSUInteger stride) {
-    id<MTLComputeCommandEncoder> encoder = [command_buffer computeCommandEncoder];
-    [encoder setComputePipelineState:pipeline];
-    [encoder setBuffer:y_buf offset:0 atIndex:0];
-    [encoder setBuffer:x_buf offset:0 atIndex:1];
-    [encoder setBuffer:diag_buf offset:diag_offset atIndex:2];
-    const uint32_t row_count = static_cast<uint32_t>(rows);
-    const uint32_t col_count = static_cast<uint32_t>(cols);
-    const uint32_t row_stride = static_cast<uint32_t>(stride);
-    [encoder setBytes:&row_count length:sizeof(row_count) atIndex:3];
-    [encoder setBytes:&col_count length:sizeof(col_count) atIndex:4];
-    [encoder setBytes:&row_stride length:sizeof(row_stride) atIndex:5];
-    [encoder dispatchThreads:MTLSizeMake(rows, cols, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
-    [encoder endEncoding];
-}
-
 // ExecutionContext thread contract for host OpenMP loops: positive values pin
 // the team to exactly that many threads; 0 keeps the caller's
 // omp_get_max_threads default without changing any OpenMP ICV.
@@ -990,6 +972,13 @@ class DevicePartitionedGrmMetal final : public PartitionedGrmAccumulator {
     MPSMatrixMultiplication* mm_diag_ = nil;
 };
 
+int narrow_ld_index(Eigen::Index value, const char* name) {
+    if (value > static_cast<Eigen::Index>(std::numeric_limits<int>::max())) {
+        throw std::overflow_error(std::string("compute_ld_window(metal): ") + name + " exceeds the 32-bit Metal index range");
+    }
+    return static_cast<int>(value);
+}
+
 struct PendingLdStrip {
     // Exception unwinding must finish submitted work before thread-local
     // scratch can be reused. Do not replace the original exception with a
@@ -1416,11 +1405,11 @@ void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> 
                        double alpha, const std::vector<uint32_t>& band_sizes, const LdStripConsumer& on_strip) {
     const MetalDeviceSelection selection = device_pool().select(context, "compute_ld_window(metal)");
     id<MTLDevice> device = selection.entry_.device_;
-    const int num_rows = static_cast<int>(current.rows());
-    const int num_cur = static_cast<int>(current.cols());
+    const int num_rows = narrow_ld_index(current.rows(), "current.rows");
+    const int num_cur = narrow_ld_index(current.cols(), "current.cols");
+    const int num_next = narrow_ld_index(next.cols(), "next.cols");
     if (num_rows == 0 || num_cur == 0) return;
 
-    const int num_next = static_cast<int>(next.cols());
     int max_next_need = 0;
     if (num_next > 0) {
         for (int i = 0; i < num_cur; ++i) {

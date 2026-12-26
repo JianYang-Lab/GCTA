@@ -5,16 +5,29 @@
 
 #include <cmath>
 #include <cstddef>
+#include <limits>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace matrix_operations {
+namespace {
+
+int narrow_lapack_int(Eigen::Index value, const char* name) {
+    if (value > static_cast<Eigen::Index>(std::numeric_limits<int>::max())) {
+        throw std::overflow_error(std::string("inverse_lu: ") + name + " exceeds the LP64 LAPACK index range");
+    }
+    return static_cast<int>(value);
+}
+
+} // namespace
 
 // Accelerate lacks LAPACKE, so Eigen::PartialPivLU runs Eigen's own C++ path on
 // macOS. Delegate dense double LU inversion to Accelerate's $NEWLAPACK
 // dgetrf_/dgetri_ instead while keeping the exact determinant threshold of
 // square_matrix_inverse.
 bool inverse_lu(Eigen::MatrixXd& matrix, double& logdet) {
-    const int size = static_cast<int>(matrix.rows());
+    const int size = narrow_lapack_int(matrix.rows(), "matrix.rows");
     if (size == 0) {
         logdet = 0.0;
         return true;

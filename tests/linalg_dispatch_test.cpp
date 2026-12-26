@@ -2,6 +2,7 @@
 // thread counts fail loudly, and the CPU backend serves every operator. The
 // contract of a device backend that is not built lives in that backend's stub
 // test under tests/backend/<backend>/.
+#include "BackendHooks.h"
 #include "linalg/Buffer.hpp"
 #include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
@@ -12,9 +13,15 @@
 #include "linalg/Syrk.h"
 #include <Eigen/Dense>
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -75,6 +82,285 @@ bool product_context_checked_before_shapes(const gcta_linalg::ExecutionContext& 
 bool product_context_checked_for_both_precisions(const gcta_linalg::ExecutionContext& context) {
     return product_context_checked_before_shapes<float>(context) &&
            product_context_checked_before_shapes<double>(context);
+}
+
+// Borrows no heap block of the claimed extent: m_storage resizes to zero
+// elements so data() is a null pointer while rows() and cols() report the
+// requested Eigen::Index extents. Dereferencing data() faults immediately.
+template <typename Scalar>
+class FakeDenseMatrix : public Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> {
+  public:
+    FakeDenseMatrix(Eigen::Index rows, Eigen::Index cols) {
+        this->m_storage.resize(0, rows, cols);
+    }
+};
+
+Eigen::Index int_limit_plus_one() {
+    return static_cast<Eigen::Index>(std::numeric_limits<int>::max()) + 1;
+}
+
+Eigen::Index int_wrap_to_zero() {
+    return static_cast<Eigen::Index>(1) << 32;
+}
+
+const double* unmapped_double_ptr() {
+    return reinterpret_cast<const double*>(static_cast<std::uintptr_t>(1));
+}
+
+double* unmapped_mutable_double_ptr() {
+    return reinterpret_cast<double*>(static_cast<std::uintptr_t>(1));
+}
+
+bool check_cpu_ld_index_overflow() {
+    const gcta_linalg::ExecutionContext context;
+    const gcta_linalg::ConstMatrixView<double> empty_next(nullptr, 0, 0, 0);
+    bool ok = true;
+
+    // Public dispatch accepts these shapes (band_sizes only scales with cols),
+    // so every rejection comes from the CPU kernel before touching data().
+    for (const Eigen::Index huge_rows : {int_limit_plus_one(), int_wrap_to_zero()}) {
+        const gcta_linalg::ConstMatrixView<double> current(unmapped_double_ptr(), huge_rows, 1, huge_rows);
+        int consumer_calls = 0;
+        if (!throws<std::overflow_error>([&] {
+                gcta_linalg::compute_ld_window(context, current, empty_next, 1.0, {1},
+                                               [&](int, int, int, int, const float*, const float*) {
+                                                   ++consumer_calls;
+                                               });
+            }) ||
+            consumer_calls != 0) {
+            std::cerr << "CPU compute_ld_window accepted current.rows=" << huge_rows << '\n';
+            ok = false;
+        }
+    }
+
+    // current.cols above INT_MAX (beyond band_sizes' allocatable size in a
+    // non-allocating test) reaches cpu::compute_ld_window directly.
+    for (const Eigen::Index huge_cols : {int_limit_plus_one(), int_wrap_to_zero()}) {
+        const gcta_linalg::ConstMatrixView<double> current(unmapped_double_ptr(), 4, huge_cols, 4);
+        int consumer_calls = 0;
+        if (!throws<std::overflow_error>([&] {
+                gcta_linalg::cpu::compute_ld_window(
+                    context, current, empty_next, 1.0, {1},
+                    [&](int, int, int, int, const float*, const float*) { ++consumer_calls; });
+            }) ||
+            consumer_calls != 0) {
+            std::cerr << "cpu::compute_ld_window accepted current.cols=" << huge_cols << '\n';
+            ok = false;
+        }
+    }
+
+    {
+        const gcta_linalg::ConstMatrixView<double> wide_stride(unmapped_double_ptr(), 4, 2, int_limit_plus_one());
+        int consumer_calls = 0;
+        if (!throws<std::overflow_error>([&] {
+                gcta_linalg::compute_ld_window(context, wide_stride, empty_next, 1.0, {3, 3},
+                                               [&](int, int, int, int, const float*, const float*) {
+                                                   ++consumer_calls;
+                                               });
+            }) ||
+            consumer_calls != 0) {
+            std::cerr << "CPU compute_ld_window accepted current.outer_stride above INT_MAX\n";
+            ok = false;
+        }
+    }
+
+    // next.cols and next.outer_stride overflow while current is a real 4x2
+    // window; public dispatch's shape checks all pass.
+    const Eigen::MatrixXd current_real = Eigen::MatrixXd::Identity(4, 4).leftCols(2) * 0.5 + Eigen::MatrixXd::Ones(4, 2);
+    for (const Eigen::Index huge_next_cols : {int_limit_plus_one(), int_wrap_to_zero()}) {
+        const gcta_linalg::ConstMatrixView<double> huge_next(unmapped_double_ptr(), 4, huge_next_cols, 4);
+        int consumer_calls = 0;
+        if (!throws<std::overflow_error>([&] {
+                gcta_linalg::compute_ld_window(context, gcta_linalg::ConstMatrixView<double>(current_real), huge_next, 1.0,
+                                               {6, 6}, [&](int, int, int, int, const float*, const float*) {
+                                                   ++consumer_calls;
+                                               });
+            }) ||
+            consumer_calls != 0) {
+            std::cerr << "CPU compute_ld_window accepted next.cols=" << huge_next_cols << '\n';
+            ok = false;
+        }
+    }
+    {
+        const gcta_linalg::ConstMatrixView<double> wide_next(unmapped_double_ptr(), 4, 2, int_limit_plus_one());
+        int consumer_calls = 0;
+        if (!throws<std::overflow_error>([&] {
+                gcta_linalg::compute_ld_window(context, gcta_linalg::ConstMatrixView<double>(current_real), wide_next, 1.0,
+                                               {6, 6}, [&](int, int, int, int, const float*, const float*) {
+                                                   ++consumer_calls;
+                                               });
+            }) ||
+            consumer_calls != 0) {
+            std::cerr << "CPU compute_ld_window accepted next.outer_stride above INT_MAX\n";
+            ok = false;
+        }
+    }
+
+    // Legal INT_MAX row boundary with zero columns still returns empty, and a
+    // padded normal window keeps exact BLAS results through checked narrowing.
+    {
+        int consumer_calls = 0;
+        gcta_linalg::compute_ld_window(context,
+                                       gcta_linalg::ConstMatrixView<double>(nullptr, std::numeric_limits<int>::max(), 0,
+                                                                            std::numeric_limits<int>::max()),
+                                       empty_next, 1.0, {},
+                                       [&](int, int, int, int, const float*, const float*) { ++consumer_calls; });
+        if (consumer_calls != 0) {
+            std::cerr << "CPU compute_ld_window emitted strips for zero-column INT_MAX-row window\n";
+            ok = false;
+        }
+    }
+    {
+        Eigen::MatrixXd padded_cur = Eigen::MatrixXd::Constant(8, 5, -99.0);
+        Eigen::MatrixXd padded_next = Eigen::MatrixXd::Constant(9, 3, -88.0);
+        for (Eigen::Index col = 0; col < 5; ++col) {
+            for (Eigen::Index row = 0; row < 6; ++row) {
+                padded_cur(row, col) = 0.1 * static_cast<double>(1 + row + 3 * col);
+            }
+        }
+        for (Eigen::Index col = 0; col < 3; ++col) {
+            for (Eigen::Index row = 0; row < 6; ++row) {
+                padded_next(row, col) = -0.2 * static_cast<double>(2 + row + 2 * col);
+            }
+        }
+        const gcta_linalg::ConstMatrixView<double> cur_view(padded_cur.data(), 6, 5, 8);
+        const gcta_linalg::ConstMatrixView<double> next_view(padded_next.data(), 6, 3, 9);
+        const std::vector<uint32_t> bands = {6, 6, 4, 2, 1};
+        const double alpha = 0.25;
+        const auto cur_map = cur_view.map();
+        const auto next_map = next_view.map();
+        bool values_ok = true;
+        gcta_linalg::compute_ld_window(
+            context, cur_view, next_view, alpha, bands,
+            [&](int row_start, int block_rows, int stride, int need, const float* within, const float* cross) {
+                if (stride != 5 - row_start) values_ok = false;
+                int expected_need = 0;
+                for (int col = 0; col < block_rows; ++col) {
+                    const Eigen::Index marker = static_cast<Eigen::Index>(row_start + col);
+                    const uint32_t inside = static_cast<uint32_t>(5 - marker);
+                    if (bands[static_cast<std::size_t>(marker)] > inside) {
+                        const uint32_t extra = bands[static_cast<std::size_t>(marker)] - inside;
+                        expected_need = std::max(expected_need, static_cast<int>(std::min<uint32_t>(extra, 3)));
+                    }
+                    for (int row_offset = col; row_offset < stride; ++row_offset) {
+                        const Eigen::Index other = static_cast<Eigen::Index>(row_start + row_offset);
+                        const double expected = alpha * cur_map.col(other).dot(cur_map.col(marker));
+                        const float actual = within[col * stride + row_offset];
+                        if (std::abs(static_cast<double>(actual) - expected) > 1e-5) values_ok = false;
+                    }
+                }
+                if (need != expected_need) values_ok = false;
+                if (need > 0) {
+                    for (int col = 0; col < block_rows; ++col) {
+                        const Eigen::Index marker = static_cast<Eigen::Index>(row_start + col);
+                        for (int k = 0; k < need; ++k) {
+                            const double expected = alpha * next_map.col(k).dot(cur_map.col(marker));
+                            const float actual = cross[col * need + k];
+                            if (std::abs(static_cast<double>(actual) - expected) > 1e-5) values_ok = false;
+                        }
+                    }
+                }
+            });
+        if (!values_ok) {
+            std::cerr << "CPU compute_ld_window padded normal result mismatch\n";
+            ok = false;
+        }
+    }
+    return ok;
+}
+
+bool check_cpu_cholesky_index_overflow() {
+    const gcta_linalg::ExecutionContext context;
+    bool ok = true;
+    double logdet = -42.0;
+
+    // Direct cpu::cholesky_inverse on a non-square fake matrix whose single
+    // diagonal element would read data()[0] before potrf.
+    {
+        FakeDenseMatrix<double> wide(1, int_limit_plus_one());
+        if (!throws<std::overflow_error>([&] { (void)gcta_linalg::cpu::cholesky_inverse(context, wide, logdet); }) ||
+            logdet != -42.0) {
+            std::cerr << "cpu::cholesky_inverse accepted matrix.cols above INT_MAX\n";
+            ok = false;
+        }
+        FakeDenseMatrix<double> wrap_cols(4, int_wrap_to_zero());
+        if (!throws<std::overflow_error>([&] { (void)gcta_linalg::cpu::cholesky_inverse(context, wrap_cols, logdet); }) ||
+            logdet != -42.0) {
+            std::cerr << "cpu::cholesky_inverse accepted matrix.cols wrapping to zero\n";
+            ok = false;
+        }
+    }
+
+    // Public dispatch requires square matrices; a square fake above INT_MAX
+    // passes that shape check and is rejected before matrix.diagonal() runs.
+    // (Keep fake rows * cols within int64_t because Eigen's destructor passes
+    // that product to conditional_aligned_delete_auto.)
+    {
+        FakeDenseMatrix<double> square(int_limit_plus_one(), int_limit_plus_one());
+        if (!throws<std::overflow_error>([&] { (void)gcta_linalg::cholesky_inverse(context, square, logdet); }) ||
+            logdet != -42.0) {
+            std::cerr << "public cholesky_inverse accepted huge square matrix\n";
+            ok = false;
+        }
+    }
+
+    // Zero-row fast path is unchanged (returns true, logdet = 0).
+    {
+        FakeDenseMatrix<double> empty_rows(0, int_limit_plus_one());
+        double empty_logdet = 1.0;
+        if (!gcta_linalg::cpu::cholesky_inverse(context, empty_rows, empty_logdet) || empty_logdet != 0.0) {
+            std::cerr << "cpu::cholesky_inverse changed zero-row behavior\n";
+            ok = false;
+        }
+    }
+    return ok;
+}
+
+bool check_partition_sum_overflow() {
+    bool ok = true;
+    const Eigen::Index max_index = std::numeric_limits<Eigen::Index>::max();
+    const gcta_linalg::MatrixView<double> host_view(unmapped_mutable_double_ptr(), 6, 123, 6);
+    const gcta_linalg::ExecutionContext context;
+
+    for (const auto& bounds : {std::pair<Eigen::Index, Eigen::Index>{max_index - 5, 6},
+                               {max_index, 1},
+                               {max_index, max_index},
+                               {1, max_index}}) {
+        if (!throws<std::overflow_error>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(context, bounds.first, bounds.second, host_view);
+            })) {
+            std::cerr << "make_partitioned_grm_accumulator accepted overflowing part_first + part_rows\n";
+            ok = false;
+        }
+    }
+
+    // Exact sum == Eigen::Index max must not trip the addition guard: shape
+    // mismatch (not overflow) still raises std::invalid_argument.
+    {
+        const gcta_linalg::MatrixView<double> narrow_host(unmapped_mutable_double_ptr(), 5, 123, 5);
+        if (!throws<std::invalid_argument>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(context, max_index - 5, 5, narrow_host);
+            })) {
+            std::cerr << "make_partitioned_grm_accumulator misclassified exact Eigen::Index max sum\n";
+            ok = false;
+        }
+    }
+
+    // Existing argument checks keep priority over the addition check.
+    {
+        gcta_linalg::ExecutionContext bad_threads;
+        bad_threads.num_threads = -1;
+        if (!throws<std::invalid_argument>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(bad_threads, max_index, 1, host_view);
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(context, -1, max_index, host_view);
+            })) {
+            std::cerr << "make_partitioned_grm_accumulator changed argument error priority\n";
+            ok = false;
+        }
+    }
+    return ok;
 }
 
 } // namespace
@@ -438,6 +724,10 @@ int main() {
             }
         }
     }
+
+    if (!check_cpu_ld_index_overflow()) return 20;
+    if (!check_cpu_cholesky_index_overflow()) return 21;
+    if (!check_partition_sum_overflow()) return 22;
 
     std::cout << "linalg_dispatch_test: all checks passed\n";
     return 0;

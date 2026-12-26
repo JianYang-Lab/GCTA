@@ -136,14 +136,21 @@ bool SparseSpdSolver::compute(const Eigen::SparseMatrix<double, Eigen::ColMajor,
 
 bool SparseSpdSolver::solve(const Eigen::MatrixXd& rhs, Eigen::MatrixXd& solution) const {
     if (!impl_->ready_ || rhs.rows() != impl_->dim_) return false;
+    if (rhs.cols() > static_cast<Eigen::Index>(std::numeric_limits<int>::max()) ||
+        rhs.outerStride() > static_cast<Eigen::Index>(std::numeric_limits<int>::max())) {
+        return false;
+    }
     if (impl_->dim_ == 0 || rhs.cols() == 0) {
         solution.resize(impl_->dim_, rhs.cols());
         return true;
     }
     solution.resize(impl_->dim_, rhs.cols());
-    accelerate_sparse::solve_double_matrix(impl_->handle_, impl_->dim_, static_cast<int>(rhs.cols()), rhs.data(),
-                                           static_cast<int>(rhs.outerStride()), solution.data(),
-                                           static_cast<int>(solution.outerStride()));
+    if (solution.outerStride() > static_cast<Eigen::Index>(std::numeric_limits<int>::max())) return false;
+    const int num_cols = static_cast<int>(rhs.cols());
+    const int rhs_stride = static_cast<int>(rhs.outerStride());
+    const int solution_stride = static_cast<int>(solution.outerStride());
+    accelerate_sparse::solve_double_matrix(impl_->handle_, impl_->dim_, num_cols, rhs.data(), rhs_stride,
+                                           solution.data(), solution_stride);
     return true;
 }
 
@@ -314,14 +321,21 @@ bool SparseLdltSolver::log_determinant(double& logdet) const {
 
 bool SparseLdltSolver::solve(const Eigen::MatrixXd& rhs, Eigen::MatrixXd& solution) const {
     if (!impl_->ready_ || rhs.rows() != impl_->dim_) return false;
+    if (rhs.cols() > static_cast<Eigen::Index>(std::numeric_limits<int>::max()) ||
+        rhs.outerStride() > static_cast<Eigen::Index>(std::numeric_limits<int>::max())) {
+        return false;
+    }
     if (impl_->dim_ == 0 || rhs.cols() == 0) {
         solution.resize(impl_->dim_, rhs.cols());
         return true;
     }
     solution.resize(impl_->dim_, rhs.cols());
-    accelerate_sparse::solve_double_matrix(impl_->handle_, impl_->dim_, static_cast<int>(rhs.cols()), rhs.data(),
-                                           static_cast<int>(rhs.outerStride()), solution.data(),
-                                           static_cast<int>(solution.outerStride()));
+    if (solution.outerStride() > static_cast<Eigen::Index>(std::numeric_limits<int>::max())) return false;
+    const int num_cols = static_cast<int>(rhs.cols());
+    const int rhs_stride = static_cast<int>(rhs.outerStride());
+    const int solution_stride = static_cast<int>(solution.outerStride());
+    accelerate_sparse::solve_double_matrix(impl_->handle_, impl_->dim_, num_cols, rhs.data(), rhs_stride,
+                                           solution.data(), solution_stride);
     return true;
 }
 

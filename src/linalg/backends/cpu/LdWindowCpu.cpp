@@ -5,22 +5,35 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace gcta_linalg {
 namespace cpu {
+namespace {
+
+int narrow_ld_index(Eigen::Index value, const char* name) {
+    if (value > static_cast<Eigen::Index>(std::numeric_limits<int>::max())) {
+        throw std::overflow_error(std::string("compute_ld_window(cpu): ") + name + " exceeds the 32-bit BLAS index range");
+    }
+    return static_cast<int>(value);
+}
+
+} // namespace
 
 void compute_ld_window(const ExecutionContext&, ConstMatrixView<double> current, ConstMatrixView<double> next,
                        double alpha, const std::vector<uint32_t>& band_sizes, const LdStripConsumer& on_strip) {
-    int nr = static_cast<int>(current.rows());
-    const int nc1 = static_cast<int>(current.cols());
+    const int nr = narrow_ld_index(current.rows(), "current.rows");
+    const int nc1 = narrow_ld_index(current.cols(), "current.cols");
+    const int nc2 = narrow_ld_index(next.cols(), "next.cols");
     if (nr == 0 || nc1 == 0) return;
 
     const double* ptr1 = current.data();
     const double* ptr2 = next.cols() > 0 ? next.data() : nullptr;
-    const int nc2 = static_cast<int>(next.cols());
-    int ld1 = static_cast<int>(current.outer_stride());
-    int ld2 = ptr2 ? static_cast<int>(next.outer_stride()) : nr;
+    const int ld1 = narrow_ld_index(current.outer_stride(), "current.outer_stride");
+    const int ld2 = ptr2 ? narrow_ld_index(next.outer_stride(), "next.outer_stride") : nr;
 
     char trans = 'T';
     char notrans = 'N';

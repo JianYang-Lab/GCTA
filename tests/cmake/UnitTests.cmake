@@ -462,6 +462,12 @@ gcta_add_unit_test(infra.numeric_backend.accelerate numeric_backend_accelerate_t
     BACKEND accelerate
     ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 
+gcta_add_unit_test(infra.accelerate_index_overflow infra_index_overflow_test
+    LIBRARIES gcta_infra Eigen3::Eigen OpenMP::OpenMP_CXX
+    MATH
+    BACKEND accelerate
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+
 gcta_add_unit_test(infra.sparse_solver sparse_solver_test
     LIBRARIES gcta_infra Eigen3::Eigen OpenMP::OpenMP_CXX
     MATH
@@ -620,6 +626,7 @@ gcta_add_unit_test(linalg.dispatch linalg_dispatch_test
     MATH
     ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
     LABELS backend backend-${GCTA_MATH_BACKEND})
+target_include_directories(linalg_dispatch_test PRIVATE "${GCTA_SOURCE_DIR}/src/linalg")
 # Metal test initialization skip classifier: runs on every host without needing
 # a Metal GPU and never skips itself (no SKIP_RETURN_CODE).
 gcta_add_unit_test(linalg.metal.init linalg_metal_init_test
@@ -666,6 +673,7 @@ if(GCTA_ENABLE_METAL)
         LABELS gpu backend backend-metal)
     # 77 skips cleanly on headless hosts without a Metal GPU.
     set_tests_properties(linalg.metal.operators PROPERTIES SKIP_RETURN_CODE 77)
+    target_include_directories(linalg_metal_test PRIVATE "${GCTA_SOURCE_DIR}/src/linalg")
     gcta_add_unit_test(linalg.metal.runtime metal_runtime_test
         LIBRARIES gcta_linalg
         SOURCE backend/metal/metal_runtime_test.mm

@@ -5,6 +5,7 @@
 // multi-strip compute_ld_window, concurrent multi-thread GEMM, FP64 loud
 // rejections, and device/argument error paths.
 // Returns 77 (CTest skip) when built on a host without an available Metal GPU.
+#include "BackendHooks.h"
 #include "linalg/BatchCG.h"
 #include "linalg/Buffer.hpp"
 #include "linalg/DenseSolvers.h"
@@ -24,6 +25,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -756,6 +758,82 @@ bool check_metal_ld_window(const gcta_linalg::ExecutionContext& ctx) {
     return !invoked;
 }
 
+// Metal LD is a real FP32 GPU operator (double inputs are cast to float on
+// upload, not an FP64-only operator), so oversized 64-bit rows/cols must fail
+// with std::overflow_error on this path rather than an FP64 rejection or silent
+// narrowing. Fake pointers live in unmapped page zero so any dereference faults.
+bool check_metal_ld_index_overflow(const gcta_linalg::ExecutionContext& ctx) {
+    const Eigen::Index limit_plus_one = static_cast<Eigen::Index>(std::numeric_limits<int>::max()) + 1;
+    const Eigen::Index wrap_to_zero = static_cast<Eigen::Index>(1) << 32;
+    const double* fake_ptr = reinterpret_cast<const double*>(static_cast<uintptr_t>(1));
+    const gcta_linalg::ConstMatrixView<double> empty_next(nullptr, 0, 0, 0);
+    bool ok = true;
+
+    for (const Eigen::Index huge_rows : {limit_plus_one, wrap_to_zero}) {
+        const gcta_linalg::ConstMatrixView<double> current(fake_ptr, huge_rows, 1, huge_rows);
+        int consumer_calls = 0;
+        if (!throws<std::overflow_error>([&] {
+                gcta_linalg::compute_ld_window(ctx, current, empty_next, 1.0, {1},
+                                               [&](int, int, int, int, const float*, const float*) {
+                                                   ++consumer_calls;
+                                               });
+            }) ||
+            consumer_calls != 0) {
+            std::cerr << "Metal compute_ld_window accepted current.rows=" << huge_rows << '\n';
+            ok = false;
+        }
+    }
+
+    // current.cols beyond band_sizes' non-allocating extent is driven through
+    // the backend hook directly on the same real Metal float LD path.
+    for (const Eigen::Index huge_cols : {limit_plus_one, wrap_to_zero}) {
+        const gcta_linalg::ConstMatrixView<double> current(fake_ptr, 4, huge_cols, 4);
+        int consumer_calls = 0;
+        if (!throws<std::overflow_error>([&] {
+                gcta_linalg::metal::compute_ld_window(
+                    ctx, current, empty_next, 1.0, {1},
+                    [&](int, int, int, int, const float*, const float*) { ++consumer_calls; });
+            }) ||
+            consumer_calls != 0) {
+            std::cerr << "metal::compute_ld_window accepted current.cols=" << huge_cols << '\n';
+            ok = false;
+        }
+    }
+
+    // next.cols overflow on the real Metal LD path must fail before any strip
+    // is emitted (old code narrowed num_next negative and ignored next).
+    const Eigen::MatrixXd current_real = make_pattern_float(4, 2).cast<double>();
+    for (const Eigen::Index huge_next_cols : {limit_plus_one, wrap_to_zero}) {
+        const gcta_linalg::ConstMatrixView<double> huge_next(fake_ptr, 4, huge_next_cols, 4);
+        int consumer_calls = 0;
+        if (!throws<std::overflow_error>([&] {
+                gcta_linalg::compute_ld_window(ctx, gcta_linalg::ConstMatrixView<double>(current_real), huge_next, 1.0,
+                                               {6, 6}, [&](int, int, int, int, const float*, const float*) {
+                                                   ++consumer_calls;
+                                               });
+            }) ||
+            consumer_calls != 0) {
+            std::cerr << "Metal compute_ld_window accepted next.cols=" << huge_next_cols << '\n';
+            ok = false;
+        }
+    }
+
+    // Legal INT_MAX row boundary with zero columns stays a no-op on Metal LD.
+    {
+        int consumer_calls = 0;
+        gcta_linalg::compute_ld_window(ctx,
+                                       gcta_linalg::ConstMatrixView<double>(nullptr, std::numeric_limits<int>::max(), 0,
+                                                                            std::numeric_limits<int>::max()),
+                                       empty_next, 1.0, {},
+                                       [&](int, int, int, int, const float*, const float*) { ++consumer_calls; });
+        if (consumer_calls != 0) {
+            std::cerr << "Metal compute_ld_window emitted strips for zero-column INT_MAX-row window\n";
+            ok = false;
+        }
+    }
+    return ok;
+}
+
 bool check_metal_fp64_and_error_paths(const gcta_linalg::ExecutionContext& ctx) {
     gcta_linalg::Buffer<float> a_f(4, 4);
     gcta_linalg::Buffer<float> b_f(4, 4);
@@ -848,6 +926,7 @@ int main() {
     if (!check_metal_out_of_core_gemm(ctx)) return 7;
     if (!check_metal_concurrent_gemm(ctx)) return 8;
     if (!check_metal_fp64_and_error_paths(ctx)) return 9;
+    if (!check_metal_ld_index_overflow(ctx)) return 10;
 
     std::cout << "linalg_metal_test: all checks passed\n";
     return 0;
