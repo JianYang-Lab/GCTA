@@ -109,6 +109,10 @@ struct MetalDevicePool {
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (!initialized_) {
+                // Stage entries locally and publish atomically once every
+                // pipeline succeeds: a mid-loop throw leaves entries_ untouched
+                // and initialized_ false, so retry never appends to partial state.
+                std::vector<MetalDeviceEntry> pending;
                 @autoreleasepool {
                     NSArray<id<MTLDevice>>* devices = MTLCopyAllDevices();
                     if (devices != nil && [devices count] > 0) {
@@ -116,7 +120,7 @@ struct MetalDevicePool {
                             MetalDeviceEntry candidate;
                             candidate.device_ = dev;
                             candidate.add_diag_pso_ = make_add_diagonal_pipeline(dev, operation);
-                            entries_.push_back(candidate);
+                            pending.push_back(candidate);
                         }
                     } else {
                         id<MTLDevice> fallback = MTLCreateSystemDefaultDevice();
@@ -124,10 +128,11 @@ struct MetalDevicePool {
                             MetalDeviceEntry candidate;
                             candidate.device_ = fallback;
                             candidate.add_diag_pso_ = make_add_diagonal_pipeline(fallback, operation);
-                            entries_.push_back(candidate);
+                            pending.push_back(candidate);
                         }
                     }
                 }
+                entries_.swap(pending);
                 initialized_ = true;
             }
             if (entries_.empty()) {
