@@ -1102,8 +1102,9 @@ struct PendingLdStrip {
 
 void deliver_ld_strip(PendingLdStrip& pending, id<MTLBuffer> within_buf, NSUInteger within_row_bytes,
                       id<MTLBuffer> cross_buf, NSUInteger cross_row_bytes, std::vector<float>& within_f,
-                      std::vector<float>& cross_f, const LdStripConsumer& on_strip) {
+                      std::vector<float>& cross_f, int num_threads, const LdStripConsumer& on_strip) {
     wait_and_check(pending.command_buffer_, "compute_ld_window(metal)");
+    const int team_threads = host_thread_count(num_threads);
     const float* within_ptr = nullptr;
     if (within_row_bytes == static_cast<NSUInteger>(pending.stride_) * sizeof(float)) {
         // Already contiguous row-major strip rows: hand the shared buffer to the
@@ -1113,10 +1114,13 @@ void deliver_ld_strip(PendingLdStrip& pending, id<MTLBuffer> within_buf, NSUInte
         within_f.resize(static_cast<std::size_t>(pending.block_rows_) * static_cast<std::size_t>(pending.stride_));
         const auto* within_src = static_cast<const float*>([within_buf contents]);
         const std::size_t within_src_stride = static_cast<std::size_t>(within_row_bytes) / sizeof(float);
+        const std::size_t copy_bytes = static_cast<std::size_t>(pending.stride_) * sizeof(float);
+        const std::size_t total_elems =
+            static_cast<std::size_t>(pending.block_rows_) * static_cast<std::size_t>(pending.stride_);
+        #pragma omp parallel for schedule(static) num_threads(team_threads) if (total_elems >= 65536)
         for (int col = 0; col < pending.block_rows_; ++col) {
             std::memcpy(within_f.data() + static_cast<std::size_t>(col) * static_cast<std::size_t>(pending.stride_),
-                        within_src + static_cast<std::size_t>(col) * within_src_stride,
-                        static_cast<std::size_t>(pending.stride_) * sizeof(float));
+                        within_src + static_cast<std::size_t>(col) * within_src_stride, copy_bytes);
         }
         within_ptr = within_f.data();
     }
@@ -1129,10 +1133,13 @@ void deliver_ld_strip(PendingLdStrip& pending, id<MTLBuffer> within_buf, NSUInte
             cross_f.resize(static_cast<std::size_t>(pending.block_rows_) * static_cast<std::size_t>(pending.need_));
             const auto* cross_src = static_cast<const float*>([cross_buf contents]);
             const std::size_t cross_src_stride = static_cast<std::size_t>(cross_row_bytes) / sizeof(float);
+            const std::size_t copy_bytes = static_cast<std::size_t>(pending.need_) * sizeof(float);
+            const std::size_t total_elems =
+                static_cast<std::size_t>(pending.block_rows_) * static_cast<std::size_t>(pending.need_);
+            #pragma omp parallel for schedule(static) num_threads(team_threads) if (total_elems >= 65536)
             for (int col = 0; col < pending.block_rows_; ++col) {
                 std::memcpy(cross_f.data() + static_cast<std::size_t>(col) * static_cast<std::size_t>(pending.need_),
-                            cross_src + static_cast<std::size_t>(col) * cross_src_stride,
-                            static_cast<std::size_t>(pending.need_) * sizeof(float));
+                            cross_src + static_cast<std::size_t>(col) * cross_src_stride, copy_bytes);
             }
             cross_ptr = cross_f.data();
         }
@@ -1599,7 +1606,7 @@ void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> 
             next_slot ^= 1;
             if (pending[slot].active_) {
                 deliver_ld_strip(pending[slot], within_bufs[slot], within_row_bytes, cross_bufs[slot],
-                                 cross_row_bytes_max, within_f, cross_f, on_strip);
+                                 cross_row_bytes_max, within_f, cross_f, context.num_threads, on_strip);
             }
 
             int need = 0;
@@ -1697,7 +1704,7 @@ void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> 
             const int slot = even_strip_count ? step : 1 - step;
             if (pending[slot].active_) {
                 deliver_ld_strip(pending[slot], within_bufs[slot], within_row_bytes, cross_bufs[slot],
-                                 cross_row_bytes_max, within_f, cross_f, on_strip);
+                                 cross_row_bytes_max, within_f, cross_f, context.num_threads, on_strip);
             }
         }
     }

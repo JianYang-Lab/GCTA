@@ -677,6 +677,36 @@ bool check_metal_ld_window(const gcta_linalg::ExecutionContext& ctx) {
             return false;
         }
     }
+    // Non-aligned nc1 = 1023 forces serial-copy repacking whenever stride % 4 != 0;
+    // narrow bands and a ~1 MiB budget select ~127-row strips whose early strips
+    // exceed the 65536-element OpenMP threshold. Pin 1- vs 4-thread agreement and
+    // ascending delivery order against the CPU oracle.
+    {
+        const Eigen::Index wide_samples = 128;
+        const Eigen::Index wide_nc1 = 1023;
+        const Eigen::Index wide_nc2 = 160;
+        const Eigen::MatrixXd wide_cur = make_pattern_float(wide_samples, wide_nc1).cast<double>();
+        const Eigen::MatrixXd wide_next = make_pattern_float(wide_samples, wide_nc2).cast<double>();
+        std::vector<uint32_t> wide_bands(static_cast<std::size_t>(wide_nc1));
+        for (Eigen::Index i = 0; i < wide_nc1; ++i) {
+            const uint32_t inside = static_cast<uint32_t>(wide_nc1 - i);
+            wide_bands[static_cast<std::size_t>(i)] = inside + 37U;
+        }
+        gcta_linalg::ExecutionContext single_thread_ctx = ctx;
+        single_thread_ctx.num_threads = 1;
+        gcta_linalg::ExecutionContext four_thread_ctx = ctx;
+        four_thread_ctx.num_threads = 4;
+        MetalBudgetOverride budget("1088512");
+        std::vector<int> single_starts, four_starts;
+        const auto single_rows = collect(single_thread_ctx, wide_cur, wide_next, wide_bands, &single_starts);
+        const auto four_rows = collect(four_thread_ctx, wide_cur, wide_next, wide_bands, &four_starts);
+        const auto cpu_rows = collect(gcta_linalg::ExecutionContext{}, wide_cur, wide_next, wide_bands);
+        if (single_starts.size() < 2 || single_starts != four_starts || !std::is_sorted(single_starts.begin(), single_starts.end()) ||
+            !compare_rows(cpu_rows, single_rows) || !compare_rows(cpu_rows, four_rows)) {
+            std::cerr << "Metal non-aligned LD strip repack mismatch across thread counts\n";
+            return false;
+        }
+    }
     // Exact cross rowBytes and max_next_need > 0.
     if (!compare_rows(collect(gcta_linalg::ExecutionContext{}, cur, narrow_next, wide_cross_bands),
                       collect(ctx, cur, narrow_next, wide_cross_bands))) {
