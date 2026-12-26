@@ -666,6 +666,18 @@ if(GCTA_ENABLE_METAL)
         LABELS backend backend-metal)
     target_compile_options(metal_runtime_test PRIVATE -fobjc-arc)
     target_include_directories(metal_runtime_test PRIVATE "${GCTA_SOURCE_DIR}/src/linalg/backends/metal")
+    # Folded RHS vector cache rebuild: normal width switching and retry after
+    # injected shared-buffer allocation failures (Objective-C method swizzling
+    # on the test thread, no production fault-injection hooks).
+    gcta_add_unit_test(linalg.metal.folded_cache linalg_metal_cache_test
+        LIBRARIES gcta_linalg
+        MATH
+        SOURCE backend/metal/linalg_metal_cache_test.mm
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+        PLATFORM macos
+        LABELS gpu backend backend-metal)
+    set_tests_properties(linalg.metal.folded_cache PROPERTIES SKIP_RETURN_CODE 77)
+    target_compile_options(linalg_metal_cache_test PRIVATE -fobjc-arc)
 else()
     # Without Metal the archive is MetalStub.cpp and every dispatch entry
     # point must fail loudly instead of falling back to CPU.

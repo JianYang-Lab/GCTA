@@ -587,6 +587,11 @@ class DeviceFoldedMetal final : public SymmetricOperator<float> {
   private:
     void ensure_vector_cache(id<MTLDevice> device, Eigen::Index num_cols) const {
         if (cached_num_cols_ == num_cols) return;
+        // Invalidate before clearing so an exception during rebuild cannot leave
+        // the old width tag behind: a retry with that width must rebuild instead
+        // of skipping straight to pack/encode with nil or partial objects. Only
+        // positive widths reach this method, so -1 never matches a cache hit.
+        cached_num_cols_ = -1;
         x_top_buf_ = nil;
         y_top_buf_ = nil;
         x_bot_buf_ = nil;

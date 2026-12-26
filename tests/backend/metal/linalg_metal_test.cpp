@@ -380,6 +380,21 @@ bool check_metal_folded_and_batch_cg(const gcta_linalg::ExecutionContext& ctx) {
             return false;
         }
 
+        // Repeated width switches (including returning to a previously cached
+        // width and repeating a width to hit the cache) must rebuild or reuse
+        // the vector slabs correctly.
+        for (const Eigen::Index width : {3, 7, 7, 3, 1, 3, 16, 5}) {
+            const Eigen::MatrixXf width_rhs = make_pattern_float(num_samples, width);
+            const Eigen::MatrixXf width_prod = op->apply(ctx, width_rhs);
+            const Eigen::MatrixXd width_ref = dense.cast<double>() * width_rhs.cast<double>();
+            const double width_err = (width_prod.cast<double>() - width_ref).norm() / std::max(1.0, width_ref.norm());
+            if (!(width_err < 3e-6)) {
+                std::cerr << "Metal folded width-switch apply mismatch for n=" << num_samples << " width=" << width
+                          << " err=" << width_err << "\n";
+                return false;
+            }
+        }
+
         if (num_samples == 5) {
             const Eigen::MatrixXf short_rhs = rhs.topRows(num_samples - 1);
             const Eigen::MatrixXf long_rhs = make_pattern_float(num_samples + 1, 7);
