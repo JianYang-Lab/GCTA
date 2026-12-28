@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: [main, dev]
+        branch: [dev]
     uses: ./.github/workflows/package.yml
     with:
       source_ref: ${{ matrix.branch }}
