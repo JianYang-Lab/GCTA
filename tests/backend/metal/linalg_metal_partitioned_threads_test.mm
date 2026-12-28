@@ -238,6 +238,52 @@ bool check_fixed_queue(const std::vector<__strong id<MTLCommandQueue>>& queues,
     return true;
 }
 
+bool check_accumulator_fixed_queue(const std::vector<CaptureState>& captures, std::size_t expected_command_buffers,
+                                   bool check_gpu_start_order, const std::string& label) {
+    // MPS pipeline compilation inside an accumulate call can make the driver
+    // allocate command buffers on its own internal queue on the calling thread
+    // (observed on AppleParavirt virtual GPUs). Isolate the accumulator's fixed
+    // queue as the single queue shared by every caller thread, then assert the
+    // exact command-buffer count on that queue rather than on all queues of the
+    // same class used during capture.
+    if (captures.empty()) return false;
+    std::vector<__strong id<MTLCommandQueue>> common_queues;
+    for (id<MTLCommandQueue> queue : captures.front().queues_) {
+        bool seen = false;
+        for (id<MTLCommandQueue> known : common_queues) {
+            if (known == queue) seen = true;
+        }
+        if (!seen) common_queues.push_back(queue);
+    }
+    for (std::size_t idx = 1; idx < captures.size(); ++idx) {
+        std::vector<__strong id<MTLCommandQueue>> next_common;
+        for (id<MTLCommandQueue> queue : common_queues) {
+            bool present = false;
+            for (id<MTLCommandQueue> other : captures[idx].queues_) {
+                if (other == queue) present = true;
+            }
+            if (present) next_common.push_back(queue);
+        }
+        common_queues.swap(next_common);
+    }
+    if (common_queues.size() != 1) {
+        std::cerr << label << ": expected 1 queue shared by all callers, found " << common_queues.size() << '\n';
+        return false;
+    }
+    id<MTLCommandQueue> accumulator_queue = common_queues.front();
+    std::vector<__strong id<MTLCommandQueue>> all_queues;
+    std::vector<__strong id<MTLCommandBuffer>> all_command_buffers;
+    for (const CaptureState& capture : captures) {
+        for (std::size_t i = 0; i < capture.queues_.size(); ++i) {
+            if (capture.queues_[i] == accumulator_queue) {
+                all_queues.push_back(accumulator_queue);
+                all_command_buffers.push_back(capture.command_buffers_[i]);
+            }
+        }
+    }
+    return check_fixed_queue(all_queues, all_command_buffers, expected_command_buffers, check_gpu_start_order, label);
+}
+
 bool check_sequential_thread_migration(const gcta_linalg::ExecutionContext& context, Eigen::Index part_first,
                                        bool construct_on_main, id<MTLCommandQueue> sample_queue) {
     const Eigen::Index total_samples = 1024;
@@ -276,14 +322,7 @@ bool check_sequential_thread_migration(const gcta_linalg::ExecutionContext& cont
 
         oracle_ok = compare_partition(grm_view, expected, part_first, label);
 
-        std::vector<__strong id<MTLCommandQueue>> all_queues;
-        std::vector<__strong id<MTLCommandBuffer>> all_command_buffers;
-        for (const CaptureState& capture : per_thread) {
-            all_queues.insert(all_queues.end(), capture.queues_.begin(), capture.queues_.end());
-            all_command_buffers.insert(all_command_buffers.end(), capture.command_buffers_.begin(),
-                                       capture.command_buffers_.end());
-        }
-        queue_ok = check_fixed_queue(all_queues, all_command_buffers, static_cast<std::size_t>(num_blocks), true, label);
+        queue_ok = check_accumulator_fixed_queue(per_thread, static_cast<std::size_t>(num_blocks), true, label);
     }
     accumulator.reset();
     return oracle_ok && queue_ok;
@@ -345,14 +384,7 @@ bool run_concurrent_rounds(const gcta_linalg::ExecutionContext& context, Eigen::
 
             const std::string round_label = label + " round=" + std::to_string(round);
             if (!compare_partition(grm_view, expected, part_first, round_label)) return false;
-            std::vector<__strong id<MTLCommandQueue>> all_queues;
-            std::vector<__strong id<MTLCommandBuffer>> all_command_buffers;
-            for (const CaptureState& capture : per_caller) {
-                all_queues.insert(all_queues.end(), capture.queues_.begin(), capture.queues_.end());
-                all_command_buffers.insert(all_command_buffers.end(), capture.command_buffers_.begin(),
-                                           capture.command_buffers_.end());
-            }
-            if (!check_fixed_queue(all_queues, all_command_buffers, num_blocks, false, round_label)) return false;
+            if (!check_accumulator_fixed_queue(per_caller, num_blocks, false, round_label)) return false;
         }
         accumulator.reset();
     }
