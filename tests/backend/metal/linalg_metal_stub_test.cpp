@@ -5,6 +5,7 @@
 #include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
+#include "linalg/GrmConstruction.h"
 #include "linalg/LdWindow.h"
 #include "linalg/MakeSymmetric.h"
 #include "linalg/PartitionedGrmAccumulator.h"
@@ -66,6 +67,14 @@ int main() {
             }) &&
             throws<std::runtime_error>([&] {
                 gcta_linalg::syrk_lower(metal_ctx, gcta_linalg::ConstMatrixView<double>(lhs_d.view()), out_d.view());
+            }) &&
+            throws<std::runtime_error>([&] {
+                gcta_linalg::gram_product(metal_ctx, gcta_linalg::ConstMatrixView<float>(lhs_f.view()), out_f.view(),
+                                          gcta_linalg::GramOutput::LowerTriangle);
+            }) &&
+            throws<std::runtime_error>([&] {
+                gcta_linalg::gram_product(metal_ctx, gcta_linalg::ConstMatrixView<float>(lhs_f.view()), out_f.view(),
+                                          gcta_linalg::GramOutput::FullMatrix);
             }) &&
             throws<std::runtime_error>([&] {
                 Eigen::MatrixXf packed = Eigen::MatrixXf::Zero(1, 1);
@@ -131,11 +140,30 @@ int main() {
                    throws<std::invalid_argument>([&] {
                        gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<double>(lhs_d.view()),
                                                out_d.view());
+                   }) &&
+                   throws<std::invalid_argument>([&] {
+                       gcta_linalg::gram_product(context, gcta_linalg::ConstMatrixView<float>(lhs_f.view()),
+                                                 out_f.view(), gcta_linalg::GramOutput::LowerTriangle);
+                   }) &&
+                   throws<std::invalid_argument>([&] {
+                       gcta_linalg::gram_product(context, gcta_linalg::ConstMatrixView<float>(lhs_f.view()),
+                                                 out_f.view(), gcta_linalg::GramOutput::FullMatrix);
                    });
         };
         if (!rejects_invalid_argument(bad_threads) || !rejects_invalid_argument(neg_device)) {
             std::cerr << "Metal stub did not reject negative context fields with std::invalid_argument\n";
             return 15;
+        }
+    }
+
+    // Block-width policy is compile-independent and still reports 1024 on a
+    // Metal stub build; device rejection belongs to accumulator creation.
+    {
+        gcta_linalg::ExecutionContext metal_ctx;
+        metal_ctx.backend = gcta_linalg::BackendKind::Metal;
+        if (gcta_linalg::partitioned_grm_marker_block_size(metal_ctx) != 1024) {
+            std::cerr << "Metal stub build reported a non-GPU marker block width\n";
+            return 16;
         }
     }
 

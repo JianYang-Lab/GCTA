@@ -11,6 +11,7 @@
 #include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
+#include "linalg/GrmConstruction.h"
 #include "linalg/LdWindow.h"
 #include "linalg/MakeSymmetric.h"
 #include "linalg/PartitionedGrmAccumulator.h"
@@ -20,6 +21,7 @@
 
 #include <Eigen/Dense>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -1138,6 +1140,124 @@ bool check_metal_budget_accounting(const gcta_linalg::ExecutionContext& ctx) {
     return true;
 }
 
+bool check_metal_gram_product(const gcta_linalg::ExecutionContext& ctx) {
+    // LowerTriangle must use SYRK on Metal: lower entries match X * X^T while
+    // strict-upper sentinels stay untouched, across untiled and tiled orders.
+    const float sentinel = -12345.25f;
+    for (const Eigen::Index order : {41, 600}) {
+        const Eigen::Index inner = 53;
+        const Eigen::MatrixXf input = make_pattern_float(order, inner);
+        Eigen::MatrixXf padded_input = Eigen::MatrixXf::Constant(input.rows() + 4, inner, -88.0f);
+        padded_input.topRows(order) = input;
+        const Eigen::MatrixXd ref_xx = input.cast<double>() * input.cast<double>().transpose();
+
+        Eigen::MatrixXf padded_out = Eigen::MatrixXf::Constant(order + 7, order, -99.0f);
+        padded_out.topRows(order).setConstant(sentinel);
+        gcta_linalg::gram_product(ctx,
+                                  gcta_linalg::ConstMatrixView<float>(padded_input.data(), order, inner,
+                                                                      padded_input.outerStride()),
+                                  gcta_linalg::MatrixView<float>(padded_out.data(), order, order,
+                                                                 padded_out.outerStride()),
+                                  gcta_linalg::GramOutput::LowerTriangle);
+
+        for (Eigen::Index col = 0; col < order; ++col) {
+            for (Eigen::Index row = 0; row < col; ++row) {
+                if (std::memcmp(&padded_out(row, col), &sentinel, sizeof(float)) != 0) {
+                    std::cerr << "Metal gram_product LowerTriangle wrote strict upper triangle\n";
+                    return false;
+                }
+            }
+            for (Eigen::Index row = col; row < order; ++row) {
+                if (std::abs(static_cast<double>(padded_out(row, col)) - ref_xx(row, col)) > 1e-4) {
+                    std::cerr << "Metal gram_product LowerTriangle mismatch at (" << row << "," << col << ")\n";
+                    return false;
+                }
+            }
+            for (Eigen::Index row = order; row < order + 7; ++row) {
+                if (padded_out(row, col) != -99.0f) {
+                    std::cerr << "Metal gram_product LowerTriangle wrote past outer stride\n";
+                    return false;
+                }
+            }
+        }
+
+        Eigen::MatrixXf wrong_shape(order, order + 1);
+        wrong_shape.setZero();
+        if (!throws<std::invalid_argument>([&] {
+                gcta_linalg::gram_product(ctx, gcta_linalg::ConstMatrixView<float>(input),
+                                          gcta_linalg::MatrixView<float>(wrong_shape),
+                                          gcta_linalg::GramOutput::LowerTriangle);
+            })) {
+            std::cerr << "Metal gram_product LowerTriangle accepted bad output shape\n";
+            return false;
+        }
+    }
+
+    // FullMatrix must populate both triangles on Metal (full GEMM, not SYRK),
+    // even for the non-square product geometry of a shrunk keep_ subset.
+    const Eigen::Index order = 37;
+    const Eigen::Index inner = 53;
+    const Eigen::MatrixXf input = make_pattern_float(order, inner);
+    const Eigen::MatrixXd ref_xx = input.cast<double>() * input.cast<double>().transpose();
+    Eigen::MatrixXf full_out = Eigen::MatrixXf::Constant(order, order, sentinel);
+    gcta_linalg::gram_product(ctx, gcta_linalg::ConstMatrixView<float>(input),
+                              gcta_linalg::MatrixView<float>(full_out), gcta_linalg::GramOutput::FullMatrix);
+    for (Eigen::Index col = 0; col < order; ++col) {
+        for (Eigen::Index row = 0; row < order; ++row) {
+            if (std::abs(static_cast<double>(full_out(row, col)) - ref_xx(row, col)) > 1e-4) {
+                std::cerr << "Metal gram_product FullMatrix mismatch at (" << row << "," << col << ")\n";
+                return false;
+            }
+        }
+    }
+    Eigen::MatrixXf wrong_full(order, order + 1);
+    wrong_full.setZero();
+    if (!throws<std::invalid_argument>([&] {
+            gcta_linalg::gram_product(ctx, gcta_linalg::ConstMatrixView<float>(input),
+                                      gcta_linalg::MatrixView<float>(wrong_full),
+                                      gcta_linalg::GramOutput::FullMatrix);
+        })) {
+        std::cerr << "Metal gram_product FullMatrix accepted bad output shape\n";
+        return false;
+    }
+    return true;
+}
+
+bool check_metal_partitioned_block_policy(const gcta_linalg::ExecutionContext& ctx) {
+    const Eigen::Index block_width = gcta_linalg::partitioned_grm_marker_block_size(ctx);
+    if (block_width != 1024) {
+        std::cerr << "Metal partitioned marker block width is not 1024\n";
+        return false;
+    }
+    const Eigen::Index total = 16;
+    const Eigen::MatrixXd first_block = make_pattern_float(total, block_width).cast<double>();
+    const Eigen::MatrixXd tail_block = make_pattern_float(total, 37).cast<double>();
+    const Eigen::MatrixXd expected = first_block * first_block.transpose() +
+                                     tail_block * tail_block.transpose();
+
+    for (const Eigen::Index part_first : {Eigen::Index{0}, Eigen::Index{5}}) {
+        const Eigen::Index part_rows = total - part_first;
+        gcta_linalg::Buffer<double> grm(part_rows, total);
+        grm.view().map().setZero();
+        auto acc = gcta_linalg::make_partitioned_grm_accumulator(ctx, part_first, part_rows, grm.view());
+        acc->accumulate(gcta_linalg::ConstMatrixView<double>(first_block));
+        acc->accumulate(gcta_linalg::ConstMatrixView<double>(tail_block));
+        acc->finish(grm.view());
+        for (Eigen::Index row = 0; row < part_rows; ++row) {
+            for (Eigen::Index col = 0; col <= part_first + row; ++col) {
+                const double expected_value = expected(part_first + row, col);
+                const double tolerance = 2e-4 * std::max(1.0, std::abs(expected_value));
+                if (std::abs(grm.view()(row, col) - expected_value) > tolerance) {
+                    std::cerr << "Metal partitioned GRM at policy block width mismatch at (" << row << ","
+                              << col << ")\n";
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -1157,6 +1277,8 @@ int main() {
     if (!check_metal_fp64_and_error_paths(ctx)) return 9;
     if (!check_metal_ld_index_overflow(ctx)) return 10;
     if (!check_metal_budget_accounting(ctx)) return 11;
+    if (!check_metal_gram_product(ctx)) return 12;
+    if (!check_metal_partitioned_block_policy(ctx)) return 13;
 
     std::cout << "linalg_metal_test: all checks passed\n";
     return 0;

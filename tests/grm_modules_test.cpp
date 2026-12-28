@@ -8,6 +8,7 @@
 #include "data/individual/BitRow.hpp"
 
 #include "linalg/ExecutionContext.hpp"
+#include "linalg/Gemm.h"
 #include "backend/metal/metal_test_init.h"
 
 #include <Eigen/Dense>
@@ -15,6 +16,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -358,9 +360,10 @@ BuilderProductRun run_builder_product(const gcta_linalg::ExecutionContext& conte
     return {matrix, expected, std::move(artifact), ids.str(), output_prefix};
 }
 
-// Subpopulation matching can shrink keep_ after recoding, leaving a larger
-// product matrix whose strict upper triangle is copied before the output GRM is
-// reduced. A real Metal run must use full GEMM for both partial and zero matches.
+// A full keep_ match needs only the product's lower triangle (Metal dispatches
+// SYRK), while subpopulation matching can shrink keep_ after recoding, leaving
+// a larger product matrix whose strict upper triangle is copied into matrix_
+// (so Metal must use full GEMM for partial and zero matches).
 // Only an unbuilt Metal backend or a missing Metal device skips this sub-check.
 bool test_grm_builder_metal_subpopulation_edges() {
     gcta_linalg::ExecutionContext metal_context;
@@ -381,10 +384,11 @@ bool test_grm_builder_metal_subpopulation_edges() {
         if (first.size() == 0) return true;
         return (first - second).cwiseAbs().maxCoeff() <= tolerance;
     };
-    const std::vector<std::vector<int>> scenarios{{0, 1}, {}};
+    const std::vector<std::vector<int>> scenarios{{0, 1, 2, 3}, {0, 1}, {}};
+    const std::vector<std::string> names{"full", "partial", "zero"};
     for (std::size_t scenario = 0; scenario < scenarios.size(); scenario++) {
         const std::vector<int>& keep = scenarios[scenario];
-        const std::string name = scenario == 0 ? "partial" : "zero";
+        const std::string& name = names[scenario];
         const BuilderProductRun metal = run_builder_product(metal_context, (directory / (name + "_metal")).string(), keep);
         const BuilderProductRun cpu = run_builder_product(cpu_context, (directory / (name + "_cpu")).string(), keep);
         const int num_indi = static_cast<int>(keep.size());
@@ -414,6 +418,65 @@ bool test_grm_builder_metal_subpopulation_edges() {
     }
     std::filesystem::remove_all(directory);
     return true;
+}
+
+// Default CPU grm_builder::build must keep the exact legacy gemm lower triangle
+// and symmetric scaling: every matrix_ entry is bit-identical to forming
+// gemm(X, X^T) through gcta_linalg::gemm and dividing by the float count.
+bool test_grm_builder_cpu_pinned_product() {
+    const int num_indi = 5;
+    const int num_marker = 23;
+    Eigen::MatrixXf genotypes(num_indi, num_marker);
+    for (int col = 0; col < num_marker; col++) {
+        for (int row = 0; row < num_indi; row++) {
+            genotypes(row, col) = 0.25f * static_cast<float>((row * 11 + col * 7) % 17) - 1.5f;
+        }
+    }
+    const Eigen::MatrixXf original_genotypes = genotypes;
+    const std::vector<int> include(num_marker, 0);
+    const std::vector<int> keep{0, 1, 2, 3, 4};
+    const std::vector<double> mu(num_marker, 0.5);
+    Eigen::VectorXd marker_sd = Eigen::VectorXd::Ones(num_marker);
+    Eigen::MatrixXd matrix;
+    Eigen::MatrixXf counts;
+    const std::vector<std::string> family_ids(num_indi, "F1");
+    const std::vector<std::string> individual_ids{"I0", "I1", "I2", "I3", "I4"};
+    const auto directory = std::filesystem::temp_directory_path() /
+                           ("gcta_grm_builder_cpu_pinned_" +
+                            std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(directory);
+    const std::string output_prefix = (directory / "grm").string();
+    grm_builder::Input input{genotypes, matrix, counts, include, keep, mu, marker_sd,
+                             false, false, false, true, 0, false, false, false, false,
+                             family_ids, individual_ids, output_prefix};
+
+    gcta_linalg::ExecutionContext cpu_context;
+    cpu_context.num_threads = 1;
+    grm_builder::build(cpu_context, input);
+
+    Eigen::MatrixXf expected_product(num_indi, num_indi);
+    gcta_linalg::gemm<float>(
+        cpu_context, gcta_linalg::ConstMatrixView<float>(original_genotypes),
+        gcta_linalg::ConstMatrixView<float>(original_genotypes),
+        gcta_linalg::MatrixView<float>(expected_product), gcta_linalg::Transpose::No, gcta_linalg::Transpose::Yes);
+
+    bool bitwise_equal = matrix.rows() == num_indi && matrix.cols() == num_indi;
+    for (int j = 0; j < num_indi && bitwise_equal; j++) {
+        for (int i = 0; i < num_indi; i++) {
+            const double expected_value =
+                static_cast<double>(expected_product(i, j)) / static_cast<double>(counts(i, j));
+            if (std::memcmp(&matrix(i, j), &expected_value, sizeof(double)) != 0) {
+                bitwise_equal = false;
+                break;
+            }
+        }
+    }
+    const Eigen::MatrixXd stored_as_float = matrix.cast<float>().cast<double>();
+    const bool artifact_equal =
+        dense_grm::read(output_prefix, num_indi, true, false, false).matrix_ == stored_as_float;
+    std::filesystem::remove_all(directory);
+    return check(bitwise_equal && artifact_equal,
+                 "CPU grm_builder product is not bit-identical to the legacy gemm product");
 }
 
 // Association-only builds (the mlma path) standardize the marker standard
@@ -496,6 +559,7 @@ int main() {
     if (!test_subset()) return 1;
     if (!test_adjust_and_dosage_compensate()) return 1;
     if (!test_grm_builder_metal_subpopulation_edges()) return 1;
+    if (!test_grm_builder_cpu_pinned_product()) return 1;
     if (!test_grm_builder_association_only()) return 1;
     if (!test_grm_builder_missing_masks()) return 1;
     const auto directory = std::filesystem::temp_directory_path() /

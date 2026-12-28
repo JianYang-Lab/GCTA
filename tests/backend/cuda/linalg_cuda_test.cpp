@@ -12,6 +12,7 @@
 #include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
+#include "linalg/GrmConstruction.h"
 #include "linalg/LdWindow.h"
 #include "linalg/MakeSymmetric.h"
 #include "linalg/PartitionedGrmAccumulator.h"
@@ -561,6 +562,94 @@ bool check_cuda_ld_window() {
     return true;
 }
 
+bool check_cuda_grm_construction() {
+    const auto ctx = cuda_context();
+    const float sentinel = -12345.25f;
+
+    // LowerTriangle uses CUDA SYRK: lower triangle matches X * X^T and the
+    // strict upper triangle keeps its sentinel values.
+    for (const Eigen::Index order : {37, 600}) {
+        const Eigen::Index inner = 53;
+        const Eigen::MatrixXf input = Eigen::MatrixXf::Random(order, inner);
+        const Eigen::MatrixXd ref = input.cast<double>() * input.cast<double>().transpose();
+        Eigen::MatrixXf out = Eigen::MatrixXf::Constant(order, order, sentinel);
+        gcta_linalg::gram_product(ctx, gcta_linalg::ConstMatrixView<float>(input),
+                                  gcta_linalg::MatrixView<float>(out),
+                                  gcta_linalg::GramOutput::LowerTriangle);
+        for (Eigen::Index col = 0; col < order; ++col) {
+            for (Eigen::Index row = 0; row < col; ++row) {
+                if (std::memcmp(&out(row, col), &sentinel, sizeof(float)) != 0) {
+                    std::cerr << "CUDA gram_product LowerTriangle modified strict upper triangle\n";
+                    return false;
+                }
+            }
+            for (Eigen::Index row = col; row < order; ++row) {
+                if (std::abs(static_cast<double>(out(row, col)) - ref(row, col)) >
+                    1e-4 * (1.0 + std::abs(ref(row, col)))) {
+                    std::cerr << "CUDA gram_product LowerTriangle mismatch\n";
+                    return false;
+                }
+            }
+        }
+        Eigen::MatrixXf wrong(order, order + 1);
+        wrong.setZero();
+        if (!throws<std::invalid_argument>([&] {
+                gcta_linalg::gram_product(ctx, gcta_linalg::ConstMatrixView<float>(input),
+                                          gcta_linalg::MatrixView<float>(wrong),
+                                          gcta_linalg::GramOutput::LowerTriangle);
+            })) {
+            std::cerr << "CUDA gram_product LowerTriangle accepted bad output shape\n";
+            return false;
+        }
+    }
+
+    // FullMatrix populates both triangles through CUDA GEMM.
+    const Eigen::Index order = 37;
+    const Eigen::Index inner = 53;
+    const Eigen::MatrixXf input = Eigen::MatrixXf::Random(order, inner);
+    const Eigen::MatrixXd ref = input.cast<double>() * input.cast<double>().transpose();
+    Eigen::MatrixXf full_out = Eigen::MatrixXf::Constant(order, order, sentinel);
+    gcta_linalg::gram_product(ctx, gcta_linalg::ConstMatrixView<float>(input),
+                              gcta_linalg::MatrixView<float>(full_out),
+                              gcta_linalg::GramOutput::FullMatrix);
+    for (Eigen::Index col = 0; col < order; ++col) {
+        for (Eigen::Index row = 0; row < order; ++row) {
+            if (std::abs(static_cast<double>(full_out(row, col)) - ref(row, col)) >
+                1e-4 * (1.0 + std::abs(ref(row, col)))) {
+                std::cerr << "CUDA gram_product FullMatrix mismatch\n";
+                return false;
+            }
+        }
+    }
+
+    // Partitioned accumulator consumes the policy marker block width in two batches.
+    const Eigen::Index block_width = gcta_linalg::partitioned_grm_marker_block_size(ctx);
+    if (block_width != 1024) {
+        std::cerr << "CUDA partitioned marker block width is not 1024\n";
+        return false;
+    }
+    const Eigen::Index total = 16;
+    const Eigen::MatrixXd first_block = Eigen::MatrixXd::Random(total, block_width);
+    const Eigen::MatrixXd tail_block = Eigen::MatrixXd::Random(total, 37);
+    const Eigen::MatrixXd expected = first_block * first_block.transpose() + tail_block * tail_block.transpose();
+    gcta_linalg::Buffer<double> grm(total, total);
+    grm.view().map().setZero();
+    auto acc = gcta_linalg::make_partitioned_grm_accumulator(ctx, 0, total, grm.view());
+    acc->accumulate(gcta_linalg::ConstMatrixView<double>(first_block));
+    acc->accumulate(gcta_linalg::ConstMatrixView<double>(tail_block));
+    acc->finish(grm.view());
+    for (Eigen::Index col = 0; col < total; ++col) {
+        for (Eigen::Index row = col; row < total; ++row) {
+            if (std::abs(grm.view()(row, col) - expected(row, col)) >
+                1e-4 * (1.0 + std::abs(expected(row, col)))) {
+                std::cerr << "CUDA partitioned GRM at policy block width mismatch\n";
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -581,6 +670,7 @@ int main() {
     if (!check_cuda_dense_solvers()) return 5;
     if (!check_cuda_ld_window()) return 6;
     if (!check_cuda_error_paths()) return 7;
+    if (!check_cuda_grm_construction()) return 8;
     std::cout << "linalg_cuda_test: all checks passed\n";
     return 0;
 }

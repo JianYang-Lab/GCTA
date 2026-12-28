@@ -7,6 +7,7 @@
 #include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
+#include "linalg/GrmConstruction.h"
 #include "linalg/LdWindow.h"
 #include "linalg/MakeSymmetric.h"
 #include "linalg/PartitionedGrmAccumulator.h"
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -361,6 +363,148 @@ bool check_partition_sum_overflow() {
         }
     }
     return ok;
+}
+
+bool check_grm_block_size_policy() {
+    for (const int num_threads : {0, 1, 4}) {
+        gcta_linalg::ExecutionContext cpu_context;
+        cpu_context.backend = gcta_linalg::BackendKind::Cpu;
+        cpu_context.num_threads = num_threads;
+        cpu_context.device_id = -1; // CPU ignores device_id
+        if (gcta_linalg::partitioned_grm_marker_block_size(cpu_context) != 128) {
+            std::cerr << "CPU partitioned GRM marker block size is not 128\n";
+            return false;
+        }
+    }
+    // Pure batch-width policy: device builds report 1024 without querying or
+    // requiring a device, including when the backend is a stub in this binary.
+    for (const auto backend : {gcta_linalg::BackendKind::Cuda, gcta_linalg::BackendKind::Metal}) {
+        gcta_linalg::ExecutionContext gpu_context;
+        gpu_context.backend = backend;
+        gpu_context.device_id = 2;
+        if (gcta_linalg::partitioned_grm_marker_block_size(gpu_context) != 1024) {
+            std::cerr << "GPU partitioned GRM marker block size is not 1024\n";
+            return false;
+        }
+    }
+    gcta_linalg::ExecutionContext unknown_context;
+    unknown_context.backend = static_cast<gcta_linalg::BackendKind>(99);
+    if (!throws<std::invalid_argument>([&] {
+            (void)gcta_linalg::partitioned_grm_marker_block_size(unknown_context);
+        })) {
+        std::cerr << "partitioned_grm_marker_block_size accepted an unknown backend\n";
+        return false;
+    }
+    return true;
+}
+
+bool check_gram_product_cpu_and_errors() {
+    const Eigen::Index order = 6;
+    const Eigen::Index inner = 9;
+    const Eigen::Index padded_rows = order + 3;
+    const float pad_sentinel = -999.25f;
+    Eigen::MatrixXf padded_input = Eigen::MatrixXf::Constant(padded_rows, inner, -555.0f);
+    for (Eigen::Index col = 0; col < inner; ++col) {
+        for (Eigen::Index row = 0; row < order; ++row) {
+            padded_input(row, col) = 0.125f * static_cast<float>((row * 7 + col * 3) % 13) - 0.75f;
+        }
+    }
+    const Eigen::MatrixXf input_copy = padded_input;
+    const gcta_linalg::ConstMatrixView<float> input_view(padded_input.data(), order, inner,
+                                                         padded_input.outerStride());
+    const gcta_linalg::ExecutionContext cpu_context;
+
+    // Reference full product through the exact gemm call legacy CPU GRMBuilder used.
+    Eigen::MatrixXf gemm_reference(order, order);
+    gcta_linalg::gemm<float>(cpu_context, input_view, input_view, gcta_linalg::MatrixView<float>(gemm_reference),
+                             gcta_linalg::Transpose::No, gcta_linalg::Transpose::Yes);
+
+    for (const auto mode : {gcta_linalg::GramOutput::LowerTriangle, gcta_linalg::GramOutput::FullMatrix}) {
+        Eigen::MatrixXf padded_output = Eigen::MatrixXf::Constant(padded_rows, order, pad_sentinel);
+        gcta_linalg::gram_product(
+            cpu_context, input_view,
+            gcta_linalg::MatrixView<float>(padded_output.data(), order, order, padded_output.outerStride()), mode);
+        // CPU evaluates full gemm in both modes (documented contract): both
+        // triangles match gemm_reference bitwise, which also proves
+        // LowerTriangle did not route to SYRK (SYRK never writes strict upper).
+        for (Eigen::Index col = 0; col < order; ++col) {
+            for (Eigen::Index row = 0; row < order; ++row) {
+                if (std::memcmp(&padded_output(row, col), &gemm_reference(row, col), sizeof(float)) != 0) {
+                    std::cerr << "CPU gram_product differs bitwise from legacy gemm\n";
+                    return false;
+                }
+            }
+            for (Eigen::Index row = order; row < padded_rows; ++row) {
+                if (padded_output(row, col) != pad_sentinel) {
+                    std::cerr << "CPU gram_product wrote past output outer stride\n";
+                    return false;
+                }
+            }
+        }
+    }
+    if (std::memcmp(padded_input.data(), input_copy.data(), input_copy.size() * sizeof(float)) != 0) {
+        std::cerr << "gram_product modified its input matrix\n";
+        return false;
+    }
+
+    // Shape rejection on CPU for both modes.
+    Eigen::MatrixXf bad_shape(order, order + 1);
+    bad_shape.setZero();
+    for (const auto mode : {gcta_linalg::GramOutput::LowerTriangle, gcta_linalg::GramOutput::FullMatrix}) {
+        if (!throws<std::invalid_argument>([&] {
+                gcta_linalg::gram_product(cpu_context, input_view, gcta_linalg::MatrixView<float>(bad_shape), mode);
+            })) {
+            std::cerr << "CPU gram_product accepted a non-matching square output\n";
+            return false;
+        }
+    }
+
+    // Context validation priority: num_threads before device_id before shape
+    // and before backend/stub dispatch, for every backend kind.
+    for (const auto backend : {gcta_linalg::BackendKind::Cpu, gcta_linalg::BackendKind::Cuda,
+                               gcta_linalg::BackendKind::Metal, static_cast<gcta_linalg::BackendKind>(99)}) {
+        for (const int device_id : {0, -1}) {
+            gcta_linalg::ExecutionContext bad_threads;
+            bad_threads.backend = backend;
+            bad_threads.num_threads = -1;
+            bad_threads.device_id = device_id;
+            for (const auto mode : {gcta_linalg::GramOutput::LowerTriangle, gcta_linalg::GramOutput::FullMatrix}) {
+                if (!throws<std::invalid_argument>([&] {
+                        gcta_linalg::gram_product(bad_threads, input_view,
+                                                  gcta_linalg::MatrixView<float>(bad_shape), mode);
+                    })) {
+                    std::cerr << "gram_product did not prioritize negative num_threads\n";
+                    return false;
+                }
+            }
+        }
+    }
+    for (const auto backend : {gcta_linalg::BackendKind::Cuda, gcta_linalg::BackendKind::Metal}) {
+        gcta_linalg::ExecutionContext neg_device;
+        neg_device.backend = backend;
+        neg_device.device_id = -1;
+        for (const auto mode : {gcta_linalg::GramOutput::LowerTriangle, gcta_linalg::GramOutput::FullMatrix}) {
+            if (!throws<std::invalid_argument>([&] {
+                    gcta_linalg::gram_product(neg_device, input_view, gcta_linalg::MatrixView<float>(bad_shape), mode);
+                })) {
+                std::cerr << "gram_product did not reject negative GPU device_id before shape checks\n";
+                return false;
+            }
+        }
+    }
+    gcta_linalg::ExecutionContext unknown_backend;
+    unknown_backend.backend = static_cast<gcta_linalg::BackendKind>(99);
+    Eigen::MatrixXf valid_output = Eigen::MatrixXf::Zero(order, order);
+    for (const auto mode : {gcta_linalg::GramOutput::LowerTriangle, gcta_linalg::GramOutput::FullMatrix}) {
+        if (!throws<std::invalid_argument>([&] {
+                gcta_linalg::gram_product(unknown_backend, input_view, gcta_linalg::MatrixView<float>(valid_output),
+                                          mode);
+            })) {
+            std::cerr << "gram_product accepted an unknown backend\n";
+            return false;
+        }
+    }
+    return true;
 }
 
 } // namespace
@@ -728,6 +872,8 @@ int main() {
     if (!check_cpu_ld_index_overflow()) return 20;
     if (!check_cpu_cholesky_index_overflow()) return 21;
     if (!check_partition_sum_overflow()) return 22;
+    if (!check_grm_block_size_policy()) return 23;
+    if (!check_gram_product_cpu_and_errors()) return 24;
 
     std::cout << "linalg_dispatch_test: all checks passed\n";
     return 0;

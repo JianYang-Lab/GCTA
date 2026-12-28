@@ -10,7 +10,7 @@
 #include <Eigen/Dense>
 
 #include "linalg/Buffer.hpp"
-#include "linalg/Gemm.h"
+#include "linalg/GrmConstruction.h"
 #include "linalg/Syrk.h"
 
 #include <cmath>
@@ -134,10 +134,12 @@ void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& inp
     // The product follows genotypes_, not the retained-sample count: subpopulation
     // matching can shrink keep_ to empty after recoding, while the legacy Eigen
     // product (and the pinned downstream artifacts) always cover the full matrix.
-    // Compute lower triangle of X * X^T via syrk_lower (~2x fewer FLOPs than
-    // full GEMM) when explicitly opted in or on a GPU with matching dimensions;
-    // keep full GEMM when product_dim != num_indi (subpopulation edge case) or
-    // on the default pinned CPU path so legacy artifacts stay bit-identical.
+    // Only the lower triangle of X * X^T is read below when product_dim ==
+    // num_indi; when subpopulation matching shrinks keep_ (product_dim !=
+    // num_indi) the full product is copied into matrix_, so both triangles
+    // must be populated. GCTA_GRM_SYRK opts into lower-triangular SYRK on every
+    // backend; otherwise gcta_linalg owns the kernel choice per backend so
+    // CPU artifacts stay bit-identical without analysis branching on backends.
     const Eigen::Index product_dim = input.genotypes_.rows();
     {
         gcta_linalg::Buffer<float> product(product_dim, product_dim);
@@ -145,15 +147,11 @@ void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& inp
         product.view().map().setZero();
         gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
 #else
-        if (product_dim == num_indi &&
-            (context.backend == gcta_linalg::BackendKind::Cuda ||
-             context.backend == gcta_linalg::BackendKind::Metal)) {
-            gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
-        } else {
-            gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_),
-                              gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view(),
-                              gcta_linalg::Transpose::No, gcta_linalg::Transpose::Yes);
-        }
+        const gcta_linalg::GramOutput triangles = product_dim == num_indi
+                                                      ? gcta_linalg::GramOutput::LowerTriangle
+                                                      : gcta_linalg::GramOutput::FullMatrix;
+        gcta_linalg::gram_product(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view(),
+                                  triangles);
 #endif
         // Release the genotype matrix before allocating the N x N double GRM
         // when no downstream step (f3_ diagonal or MLMA) needs it, avoiding

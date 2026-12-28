@@ -1071,6 +1071,140 @@ def check_v2_artifacts(gcta, work, reference=None):
         standard,
     )
     check_multi_block_missing_grm(gcta, work)
+    check_metal_block_width_grm(gcta, work)
+
+
+def check_metal_block_width_grm(gcta, work):
+    """Exercise the v2 marker-block accumulator (`GRM::process_make_grm` and
+    `process_make_grmx`) on Metal across a 1,100-marker fixture whose 1024-wide
+    device blocks and 128-wide CPU blocks both end in a partial tail, covering
+    first-partition SYRK, cross-partition GEMM+SYRK and the X-chromosome path."""
+    if sys.platform != "darwin":
+        return
+    work = Path(work)
+    sample_count = 20
+    marker_count = 1100
+    genotypes = []
+    for marker in range(marker_count):
+        row = [(sample + marker) % 3 for sample in range(sample_count)]
+        for sample in range(sample_count):
+            if (marker * 37 + sample * 13) % 89 == 0:
+                row[sample] = None
+        genotypes.append(row)
+
+    auto_prefix = Path(work) / "input" / "metal_block_auto"
+    write_plink(auto_prefix, genotypes, chromosomes=[1 + marker % 4 for marker in range(marker_count)])
+    x_prefix = Path(work) / "input" / "metal_block_xchr"
+    write_plink(x_prefix, genotypes, chromosomes=[23] * marker_count)
+    sex_file = Path(work) / "input" / "metal_block_sex.txt"
+    sex_file.write_text(
+        "".join(f"F1 I{sample} {1 if sample % 2 == 0 else 2}\n" for sample in range(sample_count)),
+        encoding="utf-8",
+    )
+
+    # Independent Python pairwise non-missing counts over the autosome marker set.
+    expected_auto_counts = [
+        float(
+            sum(genotypes[marker][i] is not None and genotypes[marker][j] is not None for marker in range(marker_count))
+        )
+        for i in range(sample_count)
+        for j in range(i + 1)
+    ]
+
+    def run_metal(name, arguments):
+        output = work / name
+        environment = os.environ.copy()
+        environment["OMP_NUM_THREADS"] = "1"
+        environment["OMP_DYNAMIC"] = "FALSE"
+        environment["VECLIB_MAXIMUM_THREADS"] = "1"
+        command = [str(Path(gcta).resolve()), *[str(arg) for arg in arguments], "--out", str(output), "--threads", "1"]
+        result = subprocess.run(
+            command,
+            cwd=work,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+        if result.returncode != 0:
+            output_lines = result.stdout.splitlines()
+            unavailable_diagnostics = (
+                "Error: --device metal: Metal backend requested, but GCTA was built without GCTA_ENABLE_METAL",
+                "Error: --device metal: no Metal device is available",
+            )
+            metal_unavailable = (
+                result.returncode == 1
+                and len(output_lines) >= 2
+                and output_lines[-2] in unavailable_diagnostics
+                and output_lines[-1] == "An error occurs, please check the options or data"
+            )
+            if metal_unavailable:
+                print(f"SKIP: Metal block-width GRM is unavailable on this host ({output_lines[-2]})")
+                return None
+        assert result.returncode == 0, f"Metal GRM failed: {' '.join(command)}\n{result.stdout}"
+        return output
+
+    scenarios = [
+        ("part_1_1", auto_prefix, ["--part", 1, 1], ".part_1_1", True),
+        ("part_2_1", auto_prefix, ["--part", 2, 1], ".part_2_1", True),
+        ("part_2_2", auto_prefix, ["--part", 2, 2], ".part_2_2", True),
+        (
+            "xchr_part_1_1",
+            x_prefix,
+            ["--part", 1, 1, "--xchr", "--update-sex", sex_file, "--xchr-dc", 0],
+            ".part_1_1",
+            False,
+        ),
+    ]
+    for name, source_prefix, extra_args, part_suffix, check_counts_oracle in scenarios:
+        cpu_base = run_gcta(
+            gcta,
+            work,
+            f"{name}_metal_ref_cpu",
+            ["grm", "build", "--bfile", source_prefix, *extra_args, "--device", "cpu"],
+        )
+        metal_base = run_metal(
+            f"{name}_metal_device", ["grm", "build", "--bfile", source_prefix, *extra_args, "--device", "metal"]
+        )
+        if metal_base is None:
+            return
+        cpu_grm = Path(f"{cpu_base}{part_suffix}.grm.bin")
+        metal_grm = Path(f"{metal_base}{part_suffix}.grm.bin")
+        cpu_n = Path(f"{cpu_base}{part_suffix}.grm.N.bin")
+        metal_n = Path(f"{metal_base}{part_suffix}.grm.N.bin")
+        assert (
+            Path(f"{metal_base}{part_suffix}.grm.id").read_bytes()
+            == Path(f"{cpu_base}{part_suffix}.grm.id").read_bytes()
+        ), f"{name}: Metal GRM IDs differ from CPU"
+        assert metal_n.read_bytes() == cpu_n.read_bytes(), f"{name}: Metal count matrix differs from CPU"
+        if check_counts_oracle:
+            # v2 partition N files store consecutive lower-triangle rows pair1
+            # with pair1 + 1 entries each; match their exact contiguous slice
+            # of the full pairwise count oracle.
+            row_offsets = [0]
+            for row in range(1, sample_count + 1):
+                row_offsets.append(row_offsets[-1] + row)
+            values = list(read_floats(metal_n))
+            matches_oracle = any(
+                values == expected_auto_counts[row_offsets[first] : row_offsets[last + 1]]
+                for first in range(sample_count)
+                for last in range(first, sample_count)
+                if row_offsets[last + 1] - row_offsets[first] == len(values)
+            )
+            assert matches_oracle, f"{name}: Metal pairwise counts differ from Python"
+        assert_floats_close(
+            read_floats(metal_grm),
+            read_floats(cpu_grm),
+            metal_grm,
+            rel_tol=2e-5,
+            abs_tol=2e-5,
+        )
+        assert_compute_device_line(Path(f"{cpu_base}{part_suffix}.log"), device="cpu")
+        assert_compute_device_line(Path(f"{metal_base}{part_suffix}.log"), device="metal", gpu_id=0)
+        print(f"Passed Metal block-width GRM comparison: {name}")
 
 
 def check_multi_block_missing_grm(gcta, work):

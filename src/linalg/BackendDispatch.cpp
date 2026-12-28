@@ -2,6 +2,7 @@
 
 #include "linalg/DenseSolvers.h"
 #include "linalg/Gemm.h"
+#include "linalg/GrmConstruction.h"
 #include "linalg/LdWindow.h"
 #include "linalg/MakeSymmetric.h"
 #include "linalg/PartitionedGrmAccumulator.h"
@@ -102,6 +103,41 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
         return;
     }
     throw std::invalid_argument("syrk_lower: unknown backend");
+}
+
+void gram_product(const ExecutionContext& context, ConstMatrixView<float> input, MatrixView<float> output,
+                  const GramOutput triangles) {
+    if (context.num_threads < 0) {
+        throw std::invalid_argument("gram_product: context.num_threads must not be negative");
+    }
+    if ((context.backend == BackendKind::Cuda || context.backend == BackendKind::Metal) && context.device_id < 0) {
+        throw std::invalid_argument("gram_product: context.device_id must not be negative");
+    }
+    switch (context.backend) {
+    case BackendKind::Cpu:
+        gemm<float>(context, input, input, output, Transpose::No, Transpose::Yes, 1.0f, 0.0f);
+        return;
+    case BackendKind::Cuda:
+    case BackendKind::Metal:
+        if (triangles == GramOutput::LowerTriangle) {
+            syrk_lower<float>(context, input, output, 1.0f, 0.0f);
+        } else {
+            gemm<float>(context, input, input, output, Transpose::No, Transpose::Yes, 1.0f, 0.0f);
+        }
+        return;
+    }
+    throw std::invalid_argument("gram_product: unknown backend");
+}
+
+int partitioned_grm_marker_block_size(const ExecutionContext& context) {
+    switch (context.backend) {
+    case BackendKind::Cpu:
+        return 128;
+    case BackendKind::Cuda:
+    case BackendKind::Metal:
+        return 1024;
+    }
+    throw std::invalid_argument("partitioned_grm_marker_block_size: unknown backend");
 }
 
 std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(

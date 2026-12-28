@@ -30,6 +30,7 @@
 #include "infra/popcount.hpp"
 #include "infra/vector_utils.h"
 
+#include "linalg/GrmConstruction.h"
 #include "linalg/MatrixView.hpp"
 #include "linalg/PartitionedGrmAccumulator.h"
 
@@ -1415,12 +1416,9 @@ void GRM::run_make_fam() {
 }
 
 void GRM::process_make_grm() {
-    // Larger marker blocks amortize GPU launch overhead while keeping CPU
-    // memory and exact BLAS block boundaries unchanged.
-    n_marker_block_ = (execution_context_.backend == gcta_linalg::BackendKind::Cuda ||
-                       execution_context_.backend == gcta_linalg::BackendKind::Metal)
-                          ? 1024
-                          : 128;
+    // Marker-block width comes from the linalg accumulator policy: CPU keeps
+    // 128-marker BLAS blocks for byte-identity, device backends batch wider.
+    n_marker_block_ = gcta_linalg::partitioned_grm_marker_block_size(execution_context_);
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
     int ret = infra::aligned_alloc((void**)&std_geno_, infra::cache_line_size(), num_byte_geno_);
@@ -1466,10 +1464,7 @@ void GRM::process_make_grm() {
 }
 
 void GRM::process_make_grmx() {
-    n_marker_block_ = (execution_context_.backend == gcta_linalg::BackendKind::Cuda ||
-                       execution_context_.backend == gcta_linalg::BackendKind::Metal)
-                          ? 1024
-                          : 128;
+    n_marker_block_ = gcta_linalg::partitioned_grm_marker_block_size(execution_context_);
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
     int ret = infra::aligned_alloc((void**)&std_geno_, infra::cache_line_size(), num_byte_geno_);
