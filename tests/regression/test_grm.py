@@ -120,6 +120,33 @@ def check_missing(gcta, work_dir):
     for algorithm in (0, 1):
         check_oracle(gcta, Path(work_dir) / f"algorithm_{algorithm}", algorithm, markers)
 
+    # 73 samples and 190 markers cross the 64-sample transpose block and
+    # 64-marker N-mask word boundaries: three N-mask blocks per block, a
+    # multi-word missing mask with vector loop + scalar tail, and sub_miss_
+    # offsets beyond one 64-word block. Check both GRM algorithms and threads.
+    wide = [
+        [
+            (sample * 5 + snp * 7 + (sample * snp) % 11) % 3 if (sample * 13 + snp * 29) % 17 != 0 else None
+            for sample in range(73)
+        ]
+        for snp in range(190)
+    ]
+    for snp in range(len(wide)):
+        wide[snp][0] = 0
+        wide[snp][1] = 1
+        wide[snp][2] = 2
+    wide_dir = Path(work_dir) / "wide_missing"
+    for algorithm in (0, 1):
+        check_oracle(gcta, wide_dir / f"alg{algorithm}", algorithm, wide)
+    wide_input = wide_dir / "alg0" / "input" / "synthetic"
+    single_base = f"{wide_dir / 'alg0' / 'algorithm_0'}.part_1_1"
+    multi = bare_build(gcta, wide_dir / "threads4", wide_input, "wide_threads4", ("--algorithm", 0), threads=4)
+    multi_base = f"{multi}.part_1_1"
+    assert Path(f"{single_base}.grm.N.bin").read_bytes() == Path(f"{multi_base}.grm.N.bin").read_bytes(), (
+        "wide missing GRM N counts differ between 1 and 4 threads"
+    )
+    assert_grm_equal(single_base, multi_base)
+
 
 def check_threads(gcta, data_dir, work_dir):
     prefix = Path(data_dir) / "gcta_legacy" / "test"

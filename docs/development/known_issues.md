@@ -127,14 +127,15 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Platform caveats
 
-- ARM-only `#else` branches of `#if GCTA_CPU_x86` and Windows-only branches
-  are not compiled on the x86-64 Linux development host, and the per-OS files
-  under `src/infra/os/<os>/` of systems the host does not run are not compiled
-  there either. `style.audit` checks the platform-macro rule but does not
-  compile or statically audit these branches, and `gcta_axis_sources` catches
-  only a missing file at configure time, not a stale identifier inside one.
-  Stale names in these branches were found by review after a rename; commit
-  `44984f9` fixed one such regression.
+- Target-gated ISA branches in `src/infra/arch/*.cpp` (selected through
+  `infra/architecture.h` feature macros for targets other than the build host),
+  Windows-only branches and the per-OS files under `src/infra/os/<os>/` of
+  systems the host does not run are not compiled on a given host. `style.audit`
+  checks macro and intrinsic placement but does not compile or statically audit
+  unselected branches, and `gcta_axis_sources` catches only a missing file at
+  configure time, not a stale identifier inside one. Stale names in
+  platform-only branches were found by review after a rename; commit `44984f9`
+  fixed one such regression.
 - The macOS build previously used Accelerate's deprecated pre-13.3 CLAPACK
   and legacy CBLAS interface. It now compiles with `-DACCELERATE_NEW_LAPACK`
   (without `ACCELERATE_LAPACK_ILP64`), keeping LP64 `int` indexes

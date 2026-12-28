@@ -7,6 +7,8 @@
 
 #include "data/individual/BitRow.hpp"
 
+#include "infra/mask_counts.h"
+
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
 #include "backend/metal/metal_test_init.h"
@@ -16,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -551,6 +554,105 @@ bool test_grm_builder_missing_masks() {
                  "missing-mask GRM counts are not symmetric");
 }
 
+std::uint32_t reference_popcount(std::uint64_t word) {
+    std::uint32_t bits = 0;
+    for (int bit = 0; bit < 64; bit++) {
+        if ((word >> bit) & 1ULL) bits++;
+    }
+    return bits;
+}
+
+// Direct oracle tests for the infra missing-count kernels used by GRM::n_thread
+// and the N-matrix sample counts. Guards around the output slice catch writes
+// outside the exact [count) / packed-triangle span.
+bool test_mask_count_kernels() {
+    constexpr std::size_t guard = 8;
+    const std::uint32_t canary = 0xA5A5A5A5U;
+
+    for (const int count : {0, 1, 7, 63, 64, 65, 129}) {
+        std::vector<std::uint32_t> storage(guard + static_cast<std::size_t>(count) + guard, canary);
+        for (int i = 0; i < count; i++) {
+            storage[guard + static_cast<std::size_t>(i)] =
+                i % 3 == 0 ? 0xFFFFFFFEU : static_cast<std::uint32_t>(i * 17);
+        }
+        std::vector<std::uintptr_t> masks(static_cast<std::size_t>(count) + 1, 0);
+        std::uint64_t state = 0x51ED270B12345678ULL ^ static_cast<std::uint64_t>(count);
+        for (int i = 0; i < count; i++) {
+            state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+            const std::uintptr_t value = i % 5 == 0 ? 0 : (i % 5 == 1 ? ~std::uintptr_t{0} : state);
+            masks[static_cast<std::size_t>(i)] = value;
+        }
+        std::vector<std::uint32_t> expected = storage;
+        for (int i = 0; i < count; i++) {
+            expected[guard + static_cast<std::size_t>(i)] +=
+                reference_popcount(static_cast<std::uint64_t>(masks[static_cast<std::size_t>(i)]));
+        }
+
+        infra::accumulate_sample_missing_counts(storage.data() + guard, masks.data(), count);
+        if (!check(storage == expected, "accumulate_sample_missing_counts differs from oracle or touched guards")) {
+            return false;
+        }
+    }
+
+    const std::vector<std::pair<int, int>> ranges = {
+        {0, 0},
+        {0, 1},
+        {0, 2},
+        {0, 3},
+        {0, 4},
+        {0, 5},
+        {0, 7},
+        {0, 8},
+        {0, 11},
+        {0, 12},
+        {0, 63},
+        {0, 66},
+        {3, 10},
+        {4, 19},
+        {5, 5},
+        {7, 9},
+    };
+    for (const auto& range : ranges) {
+        const int from = range.first;
+        const int to = range.second;
+        for (int mask_variant = 0; mask_variant < 4; mask_variant++) {
+            std::vector<std::uintptr_t> masks(static_cast<std::size_t>(to) + 8, 0);
+            std::uint64_t state = 0xB5297A4D6A09E667ULL ^ static_cast<std::uint64_t>(from * 131 + to * 17 + mask_variant);
+            for (int row = 0; row <= to; row++) {
+                state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+                if (mask_variant == 0) masks[static_cast<std::size_t>(row)] = state;
+                if (mask_variant == 1 && row % 3 != 0) masks[static_cast<std::size_t>(row)] = state | 1;
+                if (mask_variant == 2) masks[static_cast<std::size_t>(row)] = row % 2 == 0 ? 0x5555555555555555ULL : 0;
+                if (mask_variant == 3) masks[static_cast<std::size_t>(row)] = 0;
+            }
+
+            std::size_t total_slots = 0;
+            for (int row = from; row <= to; row++) total_slots += static_cast<std::size_t>(row) + 1;
+            std::vector<std::uint32_t> storage(guard + total_slots + guard);
+            for (std::size_t i = 0; i < storage.size(); i++) {
+                storage[i] = static_cast<std::uint32_t>((i % 29 + 1) * 0x01010101U);
+            }
+            std::vector<std::uint32_t> expected = storage;
+
+            std::size_t cursor = guard;
+            for (int row = from; row <= to; row++) {
+                const std::uint64_t row_word = static_cast<std::uint64_t>(masks[static_cast<std::size_t>(row)]);
+                for (int col = 0; col <= row; col++) {
+                    const std::uint64_t col_word = static_cast<std::uint64_t>(masks[static_cast<std::size_t>(col)]);
+                    expected[cursor + static_cast<std::size_t>(col)] += reference_popcount(row_word & col_word);
+                }
+                cursor += static_cast<std::size_t>(row) + 1;
+            }
+
+            infra::accumulate_pair_missing_counts(from, to, masks.data(), storage.data() + guard);
+            if (!check(storage == expected, "accumulate_pair_missing_counts differs from oracle or touched guards")) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -562,6 +664,7 @@ int main() {
     if (!test_grm_builder_cpu_pinned_product()) return 1;
     if (!test_grm_builder_association_only()) return 1;
     if (!test_grm_builder_missing_masks()) return 1;
+    if (!test_mask_count_kernels()) return 1;
     const auto directory = std::filesystem::temp_directory_path() /
                            ("gcta_grm_modules_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);

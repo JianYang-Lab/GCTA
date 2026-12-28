@@ -137,7 +137,9 @@ members. Never reorder `target_link_libraries` argument lists.
 
 Two axes select implementations: the OS (`linux`, `windows`, `macos`) and the
 math backend (`mkl`, `accelerate`). The CPU architecture is a build fact, not an
-axis; only the OpenBLAS runtime override depends on it.
+OS/math axis: CPU ISA kernels live in `src/infra/arch/` and select their target
+instructions per compile slice through `architecture.h`, while the OpenBLAS
+runtime override also depends on the target CPU.
 
 [cmake/GCTAPlatform.cmake](../../cmake/GCTAPlatform.cmake) resolves both before
 the project module/source targets (dependency targets already exist) and owns
@@ -154,10 +156,82 @@ combination-table row, and shared code stays under `src/infra`, `include/infra`,
 `src/linalg` and `include/linalg`. GSL is required on Linux.
 
 - Shared infra/linalg code carries no OS/architecture/math `#if`: `style.audit`
-  ([tests/audit_style.py](../../tests/audit_style.py)) enforces this in those
-  trees outside axis directories and allows raw architecture macros only in
-  `include/infra/architecture.h`. The audit does not scan analysis/data, where
-  `Geno.cpp`/`GRM.cpp` still gate x86 `popcnt` on `GCTA_CPU_x86`; add no new callers.
+  ([tests/audit_style.py](../../tests/audit_style.py)) enforces the OS/math rule in
+  those trees outside axis directories. CPU architecture, SIMD and ISA feature
+  detection lives only in `include/infra/architecture.h` (`GCTA_ARCH_*`,
+  `GCTA_CPU_*`, `GCTA_SIMD_*`, `GCTA_ISA_*`, all 0/1 macros). ISA-specific
+  implementations live only in the flat `src/infra/arch/*.cpp` kernels that are
+  listed literally (`arch/<name>.cpp`, no variables, globs or subdirectories) in
+  `gcta_axis_sources(gcta_arch_sources "${CMAKE_CURRENT_SOURCE_DIR}" ...)` and
+  compiled into `gcta_infra` once through `${gcta_arch_sources}` in
+  `src/infra/CMakeLists.txt`. `style.audit` verifies that CMake list, checks the
+  files on disk against it (an unlisted `.cpp` on disk is both reported and audited
+  without ISA permission), and rejects other CMake files compiling `arch/*.cpp`.
+  Only those CMake-listed `.cpp` files may use `GCTA_*` feature macros and SIMD/ISA
+  constructs, and even they may not test raw compiler target macros or OS/math
+  macros. Headers never get ISA permission (including headers in `src/infra/arch/`).
+  Textually `#include`ing any `.cpp` file is rejected everywhere so a kernel cannot
+  be pulled into another translation unit.
+
+  The architecture/SIMD audit scans `src/` and `include/` over its own
+  `ARCH_AUDIT_SUFFIXES` set (`.c`, `.cc`, `.cpp`, `.cxx`, `.c++`, `.m`, `.mm`, `.cu`,
+  `.cuh`, `.h`, `.hh`, `.hpp`, `.hxx`, `.h++`, `.inc`, `.inl`, `.ipp`, `.tpp`), with
+  no per-file exclusions; `CXX_SUFFIXES` for clang-format/naming/include checks is
+  unchanged. It rejects outside `architecture.h`:
+  - raw compiler target macros on preprocessor lines, and also on ordinary code
+    lines (`int x = __FMA__;`): fixed CPU-family/endianness names plus macro
+    families `__AVX*__`, `__AMX*__`, `__SSE*`/`__SSSE*`/`__MMX*__`, `__FMA*__`,
+    `__BMI*__`, `__POPCNT*__`, `__LZCNT*__`, `__PCLMUL*__`, `__AES*__`, `__SHA*__`,
+    other listed x86 feature families, `__ARM_NEON*`, `__ARM_FEATURE_*`,
+    `__ARM_ARCH*`, `__ARM_FP*`, `__AARCH64*` and `__ORDER_*_ENDIAN__`;
+  - `GCTA_{ARCH,CPU,SIMD,ISA}_*` macros on preprocessor directive lines (`#if`,
+    `#ifdef`, `#ifndef`, `#elif`, `#define`, `#undef`), which is where macro
+    conditions and aliases live. Ordinary C++ identifiers such as a local
+    variable named `GCTA_CPU_count` are not flagged for their spelling alone;
+  - SIMD/intrinsic headers (`arm_neon.h`, `arm_sve.h`, `arm_sme.h`, `intrin.h`,
+    `*intrin.h` such as `x86intrin.h`/`immintrin.h`, `mm_malloc.h`, quoted or
+    angle-bracket, matched on comment-stripped lines so trailing `/* ... */` or
+    `//` comments cannot bypass the match);
+  - SIMD vector/scalar types (NEON `int*`/`uint*`/`float*`/`bfloat*`/`poly*` vector
+    and poly types, `__m64`/`__m128`/`__m256`/`__m512*` and `__mmask*`), intrinsic
+    calls (NEON lane-type-suffixed `v*_<lane>` family — checked to match every
+    `v*_*` intrinsic in Clang's `<arm_neon.h>` — plus `v..._p128`/`_bf16`/`_mf8`,
+    `_mm*`, `_tzcnt_*`/`_lzcnt_*`/`_popcnt`/`__popcnt*`/BMI `<intrin.h>` intrinsics,
+    `_BitScan*`, `_pdep`/`_pext`, and `__builtin_ia32_*`/`__builtin_neon_*`/
+    `__builtin_arm_*`), `__attribute__((target(...)))`/`target_clones` (and
+    `[[gnu::target...]]`, bare `target_clones` tokens outside `__has_attribute`
+    normalization in `architecture.h`), `#pragma target` / `#pragma GCC target` /
+    `#pragma clang attribute` / `#pragma intel target`, and `vector_size` /
+    `__vector_size__` attributes (an ordinary `vector_size()` method, `target()`
+    function or `vget()`/`vadd()` call is not flagged). Portable compiler builtins
+    such as `__builtin_popcountll`, `__builtin_ctzll` and `__builtin_bitreverse64`
+    and ordinary compiler auto-vectorization stay allowed.
+
+  `architecture.h` itself is the only place raw target macros may be tested via
+  `defined(...)` (bare raw target macros are rejected there too; `__linux__`,
+  `_WIN64` and `_MSC_VER` are allowed inside `defined()` for ISA guards; endian
+  comparison and `GCTA_*` composition are allowed), and may not use SIMD/ISA
+  constructs. OS/math macros keep their documented axis-directory and
+  analysis/data scope (still banned in `src/infra/arch/*.cpp`). Callers use
+  macro-free `.h` interfaces (`bit_ops.h`, `popcount.h`, `bed_decode.h`,
+  `mask_counts.h`, `geno_word_counts.h`); `bit_ops.hpp` and `popcount.hpp` remain
+  as pure compatibility forwarding headers that only `#include` their `.h`.
+  Per-slice `architecture.h` selection preserves per-target NEON/SWAR/PMULL and
+  Linux x86 `target_clones`/`target` multiversioning in cross-compiled and
+  universal (`CMAKE_OSX_ARCHITECTURES`) builds alike. `style.audit` runs planted
+  positive and negative self-tests on every invocation with exact `(file, line)`
+  matching (`python3 tests/audit_style.py --self-test` runs just those).
+
+  Remaining static-audit boundaries: the audit is token/regex-based over
+  `strip_cpp`/`strip_comments` output, not a full C++ preprocessor and parser.
+  Object-like `GCTA_*` macro expansion inside arbitrary runtime C++ expressions
+  (versus preprocessor directives) is not distinguished from a same-named local
+  variable; macro token pasting and backslash-spliced `#include`/macro names are
+  not reconstructed; a brand-new vendor intrinsic outside the header/type/call/
+  attribute families above with no target macro or intrinsic header could evade
+  name matching; and target-gated branches for other architectures are audited
+  textually, not compiled, unless cross-built (see
+  [Known issues](known_issues.md)).
 - `gcta_axis_sources` fails at configure time when a selected implementation is
   missing. `include/infra/numeric_backend.h` reaches the selected backend via the
   generated `infra/backend_selection.h`, never include-directory ordering; the
@@ -177,8 +251,10 @@ with `GCTA_LINALG_MATH_BACKEND=eigen` in `src/infra/backends/eigen/` and
 `macos+accelerate` and `HostFoldedEigen.cpp` on MKL pairs; K23 in
 [Known issues](known_issues.md#k23) records why.
 
-New implementations belong in the axis directory, selected by CMake or the
-combination table, not in CLI/workflow/analysis/data or the operator layer.
+New OS/backend implementations belong in the axis directory, selected by CMake
+or the combination table, and new CPU ISA kernels in `src/infra/arch/*.cpp`
+behind macro-free `include/infra/` interfaces — never in CLI/workflow/analysis/data,
+public headers or the operator layer.
 Legacy direct BLAS/LAPACK/OpenMP calls in analysis and data remain the documented
 exception until ported (ADR 0001); new direct calls belong in a Backend and new
 OpenMP in an Operator/Backend. Splitting a legacy loop into mutually exclusive

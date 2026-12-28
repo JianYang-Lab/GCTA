@@ -24,12 +24,12 @@
 #include "data/individual/formats/BgenVariant.h"
 
 #include "infra/AsyncBuffer.hpp"
-#include "infra/bit_ops.hpp"
+#include "infra/bit_ops.h"
 #include "infra/file_utils.h"
+#include "infra/geno_word_counts.h"
 #include "infra/Logger.h"
 #include "infra/aligned_memory.h"
 #include "infra/numeric_backend.h"
-#include "infra/popcount.hpp"
 
 #include <boost/algorithm/string.hpp>
 #include "omp.h"
@@ -67,138 +67,10 @@
 constexpr double MAF_EPSILON = 0.00000000000005684341886080801486968994140625; // 2^-44
 constexpr int MAX_MOVE_MARKERS = 4;
 
-#ifdef _WIN64
-  #include <intrin.h>
-uint32_t __inline ctz64u(uint64_t value) {
-    unsigned long tz = 0;
-    _BitScanForward64(&tz, value);
-    return tz;
-}
-#else
-  #if defined(__linux__) && GCTA_CPU_x86
-__attribute__((target("default")))
-  #endif
-uint32_t ctz64u(uint64_t value) {
-    return __builtin_ctzll(value);
-}
-  #if defined(__linux__) && GCTA_CPU_x86
-__attribute__((target("bmi")))
-uint32_t ctz64u(uint64_t value) {
-    return __builtin_ctzll(value);
-}
-  #endif
-
-#endif
-
-#if defined(__linux__) && GCTA_CPU_x86
-__attribute__((target("default")))
-#endif
-uint64_t fill_inter_zero(uint64_t value) {
-    return infra::interleave_zeros32(static_cast<uint32_t>(value));
-}
-#if defined(__linux__) && GCTA_CPU_x86
-#include <x86intrin.h>
-
-__attribute__((target("bmi2")))
-uint64_t fill_inter_zero(uint64_t value) {
-    return _pdep_u64(value, 0x5555555555555555U);
-}
-#endif
-
 using Halfword = uint32_t;
 const uintptr_t k1_lu = (uintptr_t)1;
 
 namespace {
-
-#if defined(__linux__) && GCTA_CPU_x86
-  #if defined(__has_attribute)
-    #if __has_attribute(target_clones)
-      #define GCTA_GENO_POPCNT_CLONES __attribute__((target_clones("default", "popcnt")))
-    #endif
-  #endif
-#endif
-#ifndef GCTA_GENO_POPCNT_CLONES
-  #define GCTA_GENO_POPCNT_CLONES
-#endif
-
-constexpr uint64_t GENO_LOW_BIT_MASK = 6148914691236517205UL;
-
-struct SexGenoCounts {
-    uint32_t even_ct_ = 0;
-    uint32_t odd_ct_ = 0;
-    uint32_t both_ct_ = 0;
-    uint32_t even_ct_m_ = 0;
-    uint32_t odd_ct_m_ = 0;
-    uint32_t both_ct_m_ = 0;
-};
-
-struct XFreqCounts {
-    uint32_t even_ct_ = 0;
-    uint32_t odd_ct_ = 0;
-    uint32_t both_ct_ = 0;
-    uint32_t odd_ct_m_ = 0;
-    uint32_t both_ct_m_ = 0;
-};
-
-struct AutosomeFreqCounts {
-    uint32_t even_ct_ = 0;
-    uint32_t odd_ct_ = 0;
-    uint32_t both_ct_ = 0;
-};
-
-GCTA_GENO_POPCNT_CLONES
-SexGenoCounts count_sex_geno_words(const uint64_t* geno_words, const uint64_t* expanded_gender_mask,
-                                   std::size_t word_count) {
-    SexGenoCounts counts;
-    for (std::size_t i = 0; i < word_count; i++) {
-        const uint64_t mask_gender = expanded_gender_mask[i];
-        const uint64_t geno_word = geno_words[i];
-        const uint64_t geno_high = GENO_LOW_BIT_MASK & (geno_word >> 1);
-        const uint64_t geno_low = geno_word & GENO_LOW_BIT_MASK;
-        const uint64_t geno_both = geno_word & geno_high;
-        counts.odd_ct_ += static_cast<uint32_t>(infra::popcount64(geno_low));
-        counts.even_ct_ += static_cast<uint32_t>(infra::popcount64(geno_high));
-        counts.both_ct_ += static_cast<uint32_t>(infra::popcount64(geno_both));
-        counts.even_ct_m_ += static_cast<uint32_t>(infra::popcount64(geno_high & mask_gender));
-        counts.odd_ct_m_ += static_cast<uint32_t>(infra::popcount64(geno_low & mask_gender));
-        counts.both_ct_m_ += static_cast<uint32_t>(infra::popcount64(geno_both & mask_gender));
-    }
-    return counts;
-}
-
-GCTA_GENO_POPCNT_CLONES
-XFreqCounts count_x_freq_words(const uint64_t* geno_words, const uint64_t* expanded_gender_mask,
-                               std::size_t word_count) {
-    XFreqCounts counts;
-    for (std::size_t i = 0; i < word_count; i++) {
-        const uint64_t mask_gender = expanded_gender_mask[i];
-        const uint64_t geno_word = geno_words[i];
-        const uint64_t geno_high = GENO_LOW_BIT_MASK & (geno_word >> 1);
-        const uint64_t geno_low = geno_word & GENO_LOW_BIT_MASK;
-        const uint64_t geno_both = geno_word & geno_high;
-        counts.odd_ct_ += static_cast<uint32_t>(infra::popcount64(geno_low));
-        counts.even_ct_ += static_cast<uint32_t>(infra::popcount64(geno_high));
-        counts.both_ct_ += static_cast<uint32_t>(infra::popcount64(geno_both));
-        counts.odd_ct_m_ += static_cast<uint32_t>(infra::popcount64(geno_low & mask_gender));
-        counts.both_ct_m_ += static_cast<uint32_t>(infra::popcount64(geno_both & mask_gender));
-    }
-    return counts;
-}
-
-GCTA_GENO_POPCNT_CLONES
-AutosomeFreqCounts count_autosome_freq_words(const uint64_t* geno_words, std::size_t word_count) {
-    AutosomeFreqCounts counts;
-    for (std::size_t i = 0; i < word_count; i++) {
-        const uint64_t geno_word = geno_words[i];
-        const uint64_t geno_high = GENO_LOW_BIT_MASK & (geno_word >> 1);
-        counts.odd_ct_ += static_cast<uint32_t>(infra::popcount64(geno_word & GENO_LOW_BIT_MASK));
-        counts.even_ct_ += static_cast<uint32_t>(infra::popcount64(geno_high));
-        counts.both_ct_ += static_cast<uint32_t>(infra::popcount64(geno_word & geno_high));
-    }
-    return counts;
-}
-
-#undef GCTA_GENO_POPCNT_CLONES
 
 // Pgenlib's VecW accesses require vector-width alignment: 32 bytes in AVX2
 // builds. new uintptr_t[] only guarantees 16, so allocate the sample masks on
@@ -1496,7 +1368,7 @@ void Geno::sum_geno_x(uint64_t* genobuf, int num_marker) {
     // Expand the male mask once per block instead of per marker and word.
     std::vector<uint64_t> expanded_gender_mask(num_item_1geno_);
     for (std::size_t i = 0; i < num_item_1geno_; i++) {
-        const uint64_t interleaved = fill_inter_zero(gender_mask[i]);
+        const uint64_t interleaved = infra::interleave_zeros32(static_cast<uint32_t>(gender_mask[i]));
         expanded_gender_mask[i] = interleaved + (interleaved << 1);
     }
 
@@ -1506,7 +1378,8 @@ void Geno::sum_geno_x(uint64_t* genobuf, int num_marker) {
     #pragma omp parallel for schedule(static)
     for (int cur_marker_index = 0; cur_marker_index < cur_num_marker_read; ++cur_marker_index) {
         const uint64_t* p_buf = genobuf + cur_marker_index * num_item_1geno_;
-        const SexGenoCounts counts = count_sex_geno_words(p_buf, expanded_gender_mask.data(), num_item_1geno_);
+        const infra::SexGenoCounts counts =
+            infra::count_sex_geno_words(p_buf, expanded_gender_mask.data(), num_item_1geno_);
 
         int all_bb = counts.both_ct_;
         int all_ab = counts.even_ct_ - counts.both_ct_;
@@ -1541,13 +1414,14 @@ void Geno::freq64_x(uint64_t* genobuf, int num_marker) {
     // Expand the male mask once per block instead of per marker and word.
     std::vector<uint64_t> expanded_gender_mask(num_item_1geno_);
     for (std::size_t i = 0; i < num_item_1geno_; i++) {
-        expanded_gender_mask[i] = ~fill_inter_zero(gender_mask[i]);
+        expanded_gender_mask[i] = ~infra::interleave_zeros32(static_cast<uint32_t>(gender_mask[i]));
     }
 
     #pragma omp parallel for schedule(static)
     for (int cur_marker_index = 0; cur_marker_index < cur_num_marker_read; ++cur_marker_index) {
         const uint64_t* p_buf = genobuf + cur_marker_index * num_item_1geno_;
-        const XFreqCounts counts = count_x_freq_words(p_buf, expanded_gender_mask.data(), num_item_1geno_);
+        const infra::XFreqCounts counts =
+            infra::count_x_freq_words(p_buf, expanded_gender_mask.data(), num_item_1geno_);
 
         int raw_index_marker = num_marker_freq_ + cur_marker_index;
         uint32_t cur_total_markers = total_markers_ - counts.odd_ct_m_ - counts.odd_ct_ + counts.both_ct_m_ + counts.both_ct_;
@@ -1832,7 +1706,7 @@ void Geno::freq64(uint64_t* genobuf, int num_marker) {
     #pragma omp parallel for schedule(static)
     for (int cur_marker_index = 0; cur_marker_index < cur_num_marker_read; ++cur_marker_index) {
         const uint64_t* p_buf = genobuf + cur_marker_index * num_item_1geno_;
-        const AutosomeFreqCounts counts = count_autosome_freq_words(p_buf, num_item_1geno_);
+        const infra::AutosomeFreqCounts counts = infra::count_autosome_freq_words(p_buf, num_item_1geno_);
 
         int raw_index_marker = num_marker_freq_ + cur_marker_index;
 
@@ -1886,7 +1760,7 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
                             memcpy(&raw_quaterarr_word[i], raw_data, sizeof(uint64_t));
                         }
                         do {
-                            uint32_t rqa_idx_lowbits = ctz64u(cur_include_halfword);
+                            uint32_t rqa_idx_lowbits = infra::count_trailing_zeros64(cur_include_halfword);
                             uint32_t lshift = word_write_halfshift * 2;
                             uint32_t rshift = rqa_idx_lowbits * 2;
                             for (int i = 0; i != num_marker; i++) {
@@ -1939,14 +1813,14 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
                     raw_quaterarr_iter[i] += sizeof(uint64_t);
                 }
                 while (cur_include_halfword) {
-                    uint32_t rqa_idx_lowbits = ctz64u(cur_include_halfword); // tailing zero
+                    uint32_t rqa_idx_lowbits = infra::count_trailing_zeros64(cur_include_halfword); // tailing zero
                     uint64_t halfword_invshifted = (~cur_include_halfword) >> rqa_idx_lowbits;
                     std::array<uint64_t, MAX_MOVE_MARKERS> raw_quaterarr_curblock_unmasked;
                     int bit_shift = rqa_idx_lowbits * 2;
                     for (int i = 0; i != num_marker; i++) {
                         raw_quaterarr_curblock_unmasked[i] = raw_quaterarr_word[i] >> bit_shift;
                     }
-                    uint32_t rqa_block_len = ctz64u(halfword_invshifted); // find another keep
+                    uint32_t rqa_block_len = infra::count_trailing_zeros64(halfword_invshifted); // find another keep
                     uint32_t block_len_limit = k_bits_per_word_d2 - word_write_halfshift;
                     bit_shift = 2 * word_write_halfshift;
                     for (int i = 0; i != num_marker; i++) {

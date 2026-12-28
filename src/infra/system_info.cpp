@@ -22,24 +22,6 @@
 #include <sstream>
 #include <string>
 
-std::string get_ss_evar() {
-    #ifdef __AVX512F__
-    return "avx512";
-    #elif __AVX2__
-    return "avx2";
-    #elif __AVX__
-    return "avx";
-    #elif __SSE4_1
-    return "sse4";
-    #elif __SSE2__
-    return "sse2";
-    #elif defined(__ARM_NEON) || defined(__ARM_NEON__)
-    return "neon";
-    #else
-    return "unknown";
-    #endif
-}
-
 std::string get_local_time() {
     auto now = std::chrono::system_clock::now();
     auto now_c = std::chrono::system_clock::to_time_t(now);

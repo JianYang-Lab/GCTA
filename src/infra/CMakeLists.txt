@@ -10,7 +10,10 @@
 # cmake/GCTAPlatform.cmake): the operating system picks the files under
 # os/<os>/ and the math library the numeric backend binding and the symmetric
 # eigendecomposition. The OpenBLAS runtime override needs both axes and is the
-# one entry the combination table decides for them together.
+# one entry the combination table decides for them together. The arch/ files
+# hold CPU ISA-specific kernels behind macro-free infra interfaces: CMake
+# compiles them into gcta_infra and each target slice selects its ISA variant
+# through infra/architecture.h, so cross and universal builds need no host test.
 gcta_axis_sources(gcta_os_sources "${CMAKE_CURRENT_SOURCE_DIR}"
     os/${GCTA_OS}/aligned_memory.cpp
     os/${GCTA_OS}/environment.cpp
@@ -26,7 +29,16 @@ gcta_axis_sources(gcta_backend_sources "${CMAKE_CURRENT_SOURCE_DIR}"
     ${GCTA_SPARSE_SOLVER_SOURCE}
     ${GCTA_RUNTIME_OVERRIDE_SOURCE})
 
+gcta_axis_sources(gcta_arch_sources "${CMAKE_CURRENT_SOURCE_DIR}"
+    arch/bed_decode.cpp
+    arch/bit_ops.cpp
+    arch/geno_word_counts.cpp
+    arch/mask_counts.cpp
+    arch/popcount.cpp
+    arch/simd_label.cpp)
+
 gcta_add_module(gcta_infra SOURCES
+    ${gcta_arch_sources}
     file_utils.cpp
     GzipInputStream.cpp
     GzipOutputStream.cpp

@@ -1,8 +1,11 @@
 #include "data/individual/BitRow.hpp"
 #include "data/individual/formats/BedFile.h"
 
+#include "infra/bed_decode.h"
+
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <iostream>
 #include <random>
@@ -260,7 +263,8 @@ bool subset_planes_match_codes(const BitRow& first, const BitRow& second,
 bool test_whole_rows_match_codes() {
     std::mt19937 generator(12345);
     const int snp_count = 3;
-    for (const int individual_count : {1, 2, 3, 4, 5, 7, 8, 63, 64, 65, 100, 129, 257, 1000}) {
+    for (const int individual_count :
+         {1, 2, 3, 4, 5, 7, 8, 15, 16, 17, 31, 32, 33, 61, 62, 63, 64, 65, 66, 100, 127, 128, 129, 191, 255, 256, 257, 511, 513, 1000}) {
         const std::size_t row_bytes = (static_cast<std::size_t>(individual_count) + 3) / 4;
         std::string bytes;
         std::vector<std::uint8_t> raw;
@@ -749,6 +753,123 @@ bool test_empty_kept_samples() {
                  "empty kept samples accepted a truncated retained row");
 }
 
+bool little_endian_host() {
+    const std::uint32_t one = 1;
+    std::uint8_t first_byte = 0;
+    std::memcpy(&first_byte, &one, sizeof(first_byte));
+    return first_byte == 1;
+}
+
+// Calls infra::expand_bed_row directly with sentinel words after the output
+// allocation and garbage in the tail-padding bytes. On NEON targets this
+// exercises the vector kernel; on other targets the scalar SWAR kernel. Both
+// must match a bit-at-a-time oracle regardless of tail garbage, leave bits past
+// individual_count clear and never write past word_count words.
+bool test_expand_bed_row_contract() {
+    constexpr std::uint64_t SENTINEL = 0xDEADBEEFCAFEF00DULL;
+    std::mt19937 generator(778899);
+    const bool little_endian = little_endian_host();
+    for (const int individual_count :
+         {0, 1, 2, 3, 4, 5, 7, 15, 16, 17, 31, 32, 33, 63, 64, 65, 66, 127, 128, 129, 257}) {
+        const std::size_t row_bytes = static_cast<std::size_t>((individual_count + 3) / 4);
+        const int word_count = (individual_count + 63) / 64;
+        std::vector<std::uint8_t> row(row_bytes, 0);
+        for (std::uint8_t& byte : row) byte = static_cast<std::uint8_t>(generator());
+        if (individual_count > 0 && individual_count % 4 != 0) {
+            const int unused_shift = 2 * (individual_count % 4);
+            row[row_bytes - 1] |= static_cast<std::uint8_t>(0xFFU << unused_shift);
+        }
+
+        std::vector<std::uint64_t> expected_first(static_cast<std::size_t>(word_count), 0);
+        std::vector<std::uint64_t> expected_second(static_cast<std::size_t>(word_count), 0);
+        for (int word_index = 0; word_index < word_count; word_index++) {
+            const int samples_left = std::min(64, individual_count - word_index * 64);
+            for (int offset = 0; offset < samples_left; offset++) {
+                const int sample = word_index * 64 + offset;
+                const std::pair<bool, bool> expected = code_planes(row[static_cast<std::size_t>(sample / 4)], sample);
+                if (expected.first) expected_first[static_cast<std::size_t>(word_index)] |= 1ULL << offset;
+                if (expected.second) expected_second[static_cast<std::size_t>(word_index)] |= 1ULL << offset;
+            }
+        }
+
+        for (int tail_variant = 0; tail_variant < 3; tail_variant++) {
+            std::vector<std::uint8_t> padded(row_bytes + infra::BED_ROW_TAIL_PADDING, 0);
+            for (std::size_t i = 0; i < row_bytes; i++) padded[i] = row[i];
+            for (std::size_t i = row_bytes; i < padded.size(); i++) {
+                padded[i] = tail_variant == 0 ? 0x00U : (tail_variant == 1 ? 0xFFU : static_cast<std::uint8_t>(generator()));
+            }
+
+            std::vector<std::uint64_t> first_words(static_cast<std::size_t>(word_count) + 2, SENTINEL);
+            std::vector<std::uint64_t> second_words(static_cast<std::size_t>(word_count) + 2, SENTINEL);
+            infra::expand_bed_row(padded.data(), individual_count, little_endian, first_words.data(),
+                                  second_words.data());
+
+            const std::string label = "expand_bed_row " + std::to_string(individual_count) +
+                                      " samples, tail " + std::to_string(tail_variant);
+            if (!check(first_words[static_cast<std::size_t>(word_count)] == SENTINEL &&
+                           second_words[static_cast<std::size_t>(word_count)] == SENTINEL &&
+                           first_words[static_cast<std::size_t>(word_count) + 1] == SENTINEL &&
+                           second_words[static_cast<std::size_t>(word_count) + 1] == SENTINEL,
+                       label + ": wrote past word_count")) {
+                return false;
+            }
+            for (int word_index = 0; word_index < word_count; word_index++) {
+                const auto index = static_cast<std::size_t>(word_index);
+                if (!check(first_words[index] == expected_first[index] &&
+                               second_words[index] == expected_second[index],
+                           label + ": word differs from oracle")) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+// A short read one byte short of a full 8192-row chunk still expands the
+// complete retained rows before the short read and leaves later rows untouched.
+bool test_partial_chunk_complete_rows() {
+    constexpr int snp_count = 9000;
+    constexpr int individual_count = 73;
+    constexpr int chunk_rows = 8192;
+    const std::size_t row_bytes = static_cast<std::size_t>((individual_count + 3) / 4);
+    std::mt19937 generator(99117);
+    std::vector<std::uint8_t> raw(row_bytes * snp_count);
+    for (std::uint8_t& value : raw) value = static_cast<std::uint8_t>(generator());
+
+    const std::vector<int> retained = {0, 4096, 8190, 8191, 8192, 8999};
+    std::vector<int> snp_mask(snp_count, 0);
+    for (int snp : retained) snp_mask[snp] = 1;
+
+    const std::size_t available_bytes = static_cast<std::size_t>(chunk_rows) * row_bytes - 1;
+    std::istringstream input(std::string(reinterpret_cast<const char*>(raw.data()), available_bytes));
+    bed_file::Planes planes;
+    if (!check(!bed_file::read_snp_major(input, snp_count, individual_count, snp_mask,
+                                         std::vector<int>(individual_count, 1),
+                                         static_cast<int>(retained.size()), individual_count, planes),
+               "partial row in chunk did not report a short read")) {
+        return false;
+    }
+
+    for (std::size_t k = 0; k < 3; k++) {
+        const int snp = retained[k];
+        if (!planes_match_codes(planes.first_[k], planes.second_[k],
+                                raw.data() + static_cast<std::size_t>(snp) * row_bytes,
+                                individual_count, "complete row before partial chunk end")) {
+            return false;
+        }
+    }
+    for (std::size_t k = 3; k < retained.size(); k++) {
+        for (std::size_t word_index = 0; word_index < planes.first_[k].word_count(); word_index++) {
+            if (!check(planes.first_[k].data()[word_index] == 0 && planes.second_[k].data()[word_index] == 0,
+                       "row past short chunk was modified")) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -775,6 +896,8 @@ int main() {
     ok = test_subset_truncation() && ok;
     ok = test_zero_samples() && ok;
     ok = test_empty_kept_samples() && ok;
+    ok = test_expand_bed_row_contract() && ok;
+    ok = test_partial_chunk_complete_rows() && ok;
     if (!ok) return 1;
     std::cout << "bed_file tests passed" << std::endl;
     return 0;
