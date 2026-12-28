@@ -1366,9 +1366,13 @@ void Geno::sum_geno_x(uint64_t* genobuf, int num_marker) {
     int cur_num_marker_read = num_marker;
     const uint64_t* gender_mask = keep_male_mask_;
     // Expand the male mask once per block instead of per marker and word.
+    // gender_mask packs 64 samples per word while genobuf packs 32 two-bit
+    // genotypes per word, so genotype word i needs 32-bit half i % 2 of mask
+    // word i / 2 (bits above num_keep_sample_ are already zero).
     std::vector<uint64_t> expanded_gender_mask(num_item_1geno_);
     for (std::size_t i = 0; i < num_item_1geno_; i++) {
-        const uint64_t interleaved = infra::interleave_zeros32(static_cast<uint32_t>(gender_mask[i]));
+        const uint32_t male_bits = static_cast<uint32_t>(gender_mask[i / 2] >> (32 * (i % 2)));
+        const uint64_t interleaved = infra::interleave_zeros32(male_bits);
         expanded_gender_mask[i] = interleaved + (interleaved << 1);
     }
 
