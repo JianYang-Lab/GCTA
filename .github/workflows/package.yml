@@ -36,6 +36,7 @@ jobs:
     outputs:
       source_sha: ${{ steps.source.outputs.source_sha }}
       artifact_suffix: ${{ steps.source.outputs.artifact_suffix }}
+      should_build: ${{ steps.source.outputs.should_build }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,15 +44,38 @@ jobs:
       - id: source
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
+          ROLLING: ${{ inputs.rolling }}
+          SOURCE_REF: ${{ inputs.source_ref }}
         run: |
           set -euo pipefail
-          echo "source_sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+          source_sha=$(git rev-parse HEAD)
+          echo "source_sha=${source_sha}" >> "${GITHUB_OUTPUT}"
           suffix=$(printf '%s' "${RELEASE_TAG}" | sha256sum | cut -c1-16)
           echo "artifact_suffix=${suffix}" >> "${GITHUB_OUTPUT}"
+
+          should_build=true
+          if [[ "${ROLLING}" == "true" ]]; then
+            # Peel annotated tags so the comparison is always commit to commit.
+            tag_refs=$(git ls-remote origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}")
+            tag_sha=$(printf '%s\n' "${tag_refs}" | awk -v ref="refs/tags/${RELEASE_TAG}" '$2 == ref "^{}" { print $1; exit }')
+            if [[ -z "${tag_sha}" ]]; then
+              tag_sha=$(printf '%s\n' "${tag_refs}" | awk -v ref="refs/tags/${RELEASE_TAG}" '$2 == ref { print $1; exit }')
+            fi
+            if [[ -z "${tag_sha}" ]]; then
+              echo "Rolling tag ${RELEASE_TAG} does not exist yet; building ${SOURCE_REF} at ${source_sha}."
+            elif [[ "${tag_sha}" == "${source_sha}" ]]; then
+              should_build=false
+              echo "::notice::Skipping ${RELEASE_TAG}: ${SOURCE_REF} HEAD (${source_sha}) matches the rolling tag; no new commit to package."
+            else
+              echo "Rolling tag ${RELEASE_TAG} is at ${tag_sha}; ${SOURCE_REF} HEAD is ${source_sha}; building."
+            fi
+          fi
+          echo "should_build=${should_build}" >> "${GITHUB_OUTPUT}"
 
   linux:
     name: Linux portable and AppImage
     needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     permissions:
@@ -165,6 +189,7 @@ jobs:
   macos:
     name: macOS arm64 portable
     needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
     runs-on: macos-15
     timeout-minutes: 120
     permissions:
@@ -225,6 +250,7 @@ jobs:
   publish:
     name: Publish ${{ inputs.release_tag }}
     needs: [prepare, linux, macos]
+    if: needs.prepare.outputs.should_build == 'true'
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -274,18 +300,48 @@ jobs:
           EOF
           assets=("${PWD}/dist/release/"*)
           if [[ "${ROLLING}" == "true" ]]; then
+            # Upload and publish every asset before moving the tag so a failed
+            # publish leaves the tag off SOURCE_SHA and the next run retries.
             if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
-              gh release delete "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --yes --cleanup-tag
-            elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" > /dev/null 2>&1; then
-              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}"
+              created_draft=false
+            else
+              gh release create "${RELEASE_TAG}" \
+                --repo "${GITHUB_REPOSITORY}" \
+                --target "${SOURCE_SHA}" \
+                --title "Nightly ${RELEASE_TAG#nightly-} (${built_at})" \
+                --notes-file "${notes}" \
+                --prerelease \
+                --latest=false \
+                --draft
+              created_draft=true
             fi
-            gh release create "${RELEASE_TAG}" "${assets[@]}" \
-              --repo "${GITHUB_REPOSITORY}" \
-              --target "${SOURCE_SHA}" \
-              --title "Nightly ${RELEASE_TAG#nightly-} (${built_at})" \
-              --notes-file "${notes}" \
-              --prerelease \
-              --latest=false
+            stage_release() {
+              gh release upload "${RELEASE_TAG}" "${assets[@]}" \
+                --repo "${GITHUB_REPOSITORY}" \
+                --clobber &&
+              gh release edit "${RELEASE_TAG}" \
+                --repo "${GITHUB_REPOSITORY}" \
+                --title "Nightly ${RELEASE_TAG#nightly-} (${built_at})" \
+                --notes-file "${notes}" \
+                --prerelease \
+                --latest=false \
+                --draft=false
+            }
+            if ! stage_release; then
+              # A new draft auto-creates the tag at SOURCE_SHA before staging;
+              # roll back only that new draft/tag so same-commit skip never
+              # hides an unpublished commit.
+              if [[ "${created_draft}" == "true" ]]; then
+                gh release delete "${RELEASE_TAG}" \
+                  --repo "${GITHUB_REPOSITORY}" \
+                  --yes \
+                  --cleanup-tag || true
+              fi
+              exit 1
+            fi
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" \
+              -f sha="${SOURCE_SHA}" \
+              -F force=true > /dev/null
           elif gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
             gh release upload "${RELEASE_TAG}" "${assets[@]}" \
               --repo "${GITHUB_REPOSITORY}" \

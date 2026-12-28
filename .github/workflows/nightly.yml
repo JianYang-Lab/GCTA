@@ -11,10 +11,14 @@ permissions:
 
 concurrency:
   group: nightly-portable
-  cancel-in-progress: true
+  # Never interrupt an active publish; queued runs re-check HEAD against the tag.
+  cancel-in-progress: false
 
 jobs:
   package:
+    # Schedules only fire on the default branch; apply the same restriction to
+    # manual dispatches so feature branches cannot overwrite rolling releases.
+    if: github.ref_name == github.event.repository.default_branch
     name: Nightly ${{ matrix.branch }}
     strategy:
       fail-fast: false

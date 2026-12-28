@@ -103,7 +103,7 @@ A project consumes a tree with `find_package(gcta_linalg)` after pointing `gcta_
 
 The Linux and macOS release workflows also run `scripts/package_linalg.sh` and publish `gcta_linalg-<os>-<arch>.tar.gz`, the CMake package of the `gcta::linalg` library ([The `gcta_linalg` package](#the-gcta_linalg-package)), with the other assets.
 
-The nightly workflow builds `main` and `dev` every day and updates the rolling `nightly-main` and `nightly-dev` prereleases. Every other pushed tag, regardless of its source branch, builds the same three packages and creates or updates a permanent release for that tag. Each release includes SHA-256 checksums; only the publish job receives `contents: write`.
+The nightly workflow runs every day and on manual dispatch from the repository's default branch, building `main` and `dev` into the rolling `nightly-main` and `nightly-dev` prereleases. Each branch is built only when its rolling tag does not exist or points to a different commit than that branch's HEAD; whenever the tag points to HEAD's commit, that branch always skips building and publishing and the run still succeeds, regardless of the release's state. Release assets are uploaded and published before the rolling tag is moved to the built commit, and a failed first-time draft is removed together with its tag, so a failed build or publish leaves the tag off that commit and is retried by a later run. Every other pushed tag, regardless of its source branch, builds the same three packages and creates or updates a permanent release for that tag. Each release includes SHA-256 checksums; only the publish job receives `contents: write`.
 
 ## macOS
 
