@@ -55,19 +55,51 @@ jobs:
 
           should_build=true
           if [[ "${ROLLING}" == "true" ]]; then
-            # Peel annotated tags so the comparison is always commit to commit.
-            tag_refs=$(git ls-remote origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}")
-            tag_sha=$(printf '%s\n' "${tag_refs}" | awk -v ref="refs/tags/${RELEASE_TAG}" '$2 == ref "^{}" { print $1; exit }')
-            if [[ -z "${tag_sha}" ]]; then
-              tag_sha=$(printf '%s\n' "${tag_refs}" | awk -v ref="refs/tags/${RELEASE_TAG}" '$2 == ref { print $1; exit }')
-            fi
-            if [[ -z "${tag_sha}" ]]; then
-              echo "Rolling tag ${RELEASE_TAG} does not exist yet; building ${SOURCE_REF} at ${source_sha}."
-            elif [[ "${tag_sha}" == "${source_sha}" ]]; then
+            # Query remote tags directly so results do not depend on which tags
+            # checkout fetched. Peel annotated tags via ^{} so tag object SHAs
+            # are never compared with the commit SHA. Formal release tags match
+            # tagged.yml ("**" minus nightly-main and nightly-dev).
+            all_tags=$(git ls-remote --tags origin)
+            decision=$(printf '%s\n' "${all_tags}" | awk -v rolling="${RELEASE_TAG}" -v head="${source_sha}" '
+              {
+                if (index($2, "refs/tags/") != 1) next
+                name = substr($2, 11)
+                if (name == "") next
+                if (substr(name, length(name) - 2) == "^{}") {
+                  name = substr(name, 1, length(name) - 3)
+                  peeled[name] = $1
+                } else {
+                  direct[name] = $1
+                }
+              }
+              END {
+                rolling_sha = ""
+                if (rolling in peeled) rolling_sha = peeled[rolling]
+                else if (rolling in direct) rolling_sha = direct[rolling]
+                if (rolling_sha != "" && rolling_sha == head) {
+                  printf "rolling %s\n", rolling
+                } else {
+                  found = ""
+                  for (name in direct) {
+                    if (name == "nightly-main" || name == "nightly-dev") continue
+                    sha = (name in peeled) ? peeled[name] : direct[name]
+                    if (sha == head) { found = name; break }
+                  }
+                  if (found != "") printf "tagged %s\n", found
+                  else print "build -"
+                }
+              }
+            ')
+            kind=${decision%% *}
+            matched=${decision#* }
+            if [[ "${kind}" == "rolling" ]]; then
               should_build=false
-              echo "::notice::Skipping ${RELEASE_TAG}: ${SOURCE_REF} HEAD (${source_sha}) matches the rolling tag; no new commit to package."
+              echo "::notice::Skipping ${RELEASE_TAG}: ${SOURCE_REF} HEAD (${source_sha}) already matches rolling tag ${matched}; no new commit to package."
+            elif [[ "${kind}" == "tagged" ]]; then
+              should_build=false
+              echo "::notice::Skipping ${RELEASE_TAG}: ${SOURCE_REF} HEAD (${source_sha}) is tagged as ${matched}, which builds a formal tag release via tagged.yml."
             else
-              echo "Rolling tag ${RELEASE_TAG} is at ${tag_sha}; ${SOURCE_REF} HEAD is ${source_sha}; building."
+              echo "Neither rolling tag ${RELEASE_TAG} nor a formal release tag points to ${SOURCE_REF} HEAD (${source_sha}); building."
             fi
           fi
           echo "should_build=${should_build}" >> "${GITHUB_OUTPUT}"
