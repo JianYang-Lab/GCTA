@@ -70,7 +70,7 @@ validate_build_directory() {
         echo "Refusing to remove an empty build path" >&2
         exit 1
     fi
-    local resolved resolved_root resolved_home
+    local resolved resolved_root resolved_home configured_home
     resolved="$(resolve_path "${build}")"
     resolved_root="$(resolve_path "${ROOT}")"
     resolved_home="$(resolve_path "${HOME}")"
@@ -79,17 +79,27 @@ validate_build_directory() {
             echo "Refusing to remove protected path: ${resolved}" >&2
             exit 1
             ;;
-        "${resolved_root}/.git" | "${resolved_root}/.git/"* | \
-        "${resolved_root}/cmake" | "${resolved_root}/cmake/"* | \
-        "${resolved_root}/docs" | "${resolved_root}/docs/"* | \
-        "${resolved_root}/include" | "${resolved_root}/include/"* | \
-        "${resolved_root}/src" | "${resolved_root}/src/"* | \
-        "${resolved_root}/tests" | "${resolved_root}/tests/"* | \
-        "${resolved_root}/third_party" | "${resolved_root}/third_party/"*)
+        "${resolved_root}/.git" | "${resolved_root}/.git/"*)
             echo "Refusing to remove source path: ${resolved}" >&2
             exit 1
             ;;
     esac
+    # Inside the checkout, only the documented build root and a directory that
+    # CMake configured from this checkout are build trees. Every other existing
+    # directory is source, so a directory added later is protected without
+    # being listed here (linalg/, scripts/ and resources/ once were not).
+    case "${resolved}" in
+        "${resolved_root}/build" | "${resolved_root}/build/"*) return ;;
+        "${resolved_root}/"*) ;;
+        *) return ;;
+    esac
+    if [[ -d "${resolved}" && -n "$(ls -A "${resolved}")" ]]; then
+        configured_home="$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "${resolved}/CMakeCache.txt" 2>/dev/null || true)"
+        if [[ -z "${configured_home}" || "$(resolve_path "${configured_home}")" != "${resolved_root}" ]]; then
+            echo "Refusing to remove source path: ${resolved}" >&2
+            exit 1
+        fi
+    fi
 }
 validate_build_directory "${BUILD}"
 
