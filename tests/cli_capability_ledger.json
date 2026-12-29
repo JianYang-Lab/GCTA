@@ -3709,7 +3709,7 @@
                 1
               ],
               "default": null,
-              "config": "xchr_dosage_compensation_ (unset = -1); construction X dosage compensation, distinct from grm write --dc; v2-only and requires --xchr"
+              "config": "xchr_dosage_compensation_ (unset = -1); construction X dosage compensation, distinct from grm write --dc; v2-only and requires --xchr. Raw-compatible --dc is honored when --xchr-dc is unset; matching values compose and conflicting values are usage errors"
             }
           },
           "mutually_exclusive": [

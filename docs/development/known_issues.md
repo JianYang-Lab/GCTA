@@ -144,6 +144,13 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- v2 X-chromosome GRM `--dc`: the runner overwrote the raw-compatible
+  construction value with the unset `--xchr-dc` default, silently ignoring an
+  explicit `--dc`. V2 now uses the typed alias when present and otherwise
+  honors `--dc`; matching values compose and conflicting values are usage
+  errors. The equal-variance default is unchanged. `cli.grm_cli` and
+  `cli.typed_grm.v2_artifacts`/`v2_errors` pin typed/raw BGEN and PGEN
+  behavior and the conflict.
 - Coverage gate configuration and reporting: the default preset invocation
   dropped `CMAKE_ARGS`, but `cmake --preset coverage` already mapped
   `MKL_DIR`, `GCTA_LIBOMP_ROOT`, `GCTA_LEGACY_REFERENCE` and

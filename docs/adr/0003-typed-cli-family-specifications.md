@@ -184,6 +184,7 @@ Input is exactly one genotype source: `--bfile`, `--mbfile`, a MACH/BEAGLE dosag
 | `--xchr-dc <0\|1>` | `0` none, `1` full | unset (−1) | `dosage_compensation_`; requires `--xchr` | v2 |
 
 - `--xchr` and `--dominance` are mutually exclusive; legacy hard-errored at runtime after the log opened.
+- On v2 X construction, `--dc` is the raw-compatible alias of `--xchr-dc`: an explicit typed alias takes precedence, otherwise `--dc` supplies the value. Matching values may be repeated; conflicting values are a usage error. With neither option, dosage compensation stays at the equal-variance default (−1).
 - `--f3-diagonal` keeps the binary writer and `--f3-diagonal --output-format gz` selects the gzip writer; legacy resolved the pair by trigger order.
 - `--subpopulation-file` standardizes within subpopulations for algorithm 0 only; algorithm 1 silently keeps the whole-sample standardization, as in legacy.
 - v2 mode (`--part` or `--sparse-cutoff`) rejects `--inbred`, `--f3-diagonal`, `--subpopulation-file`, `--rm-high-ld` and `--output-format gz`; `--geno`, `--autosome-num` and `--xchr-dc` are usage errors without v2 mode; `--gpu-id` requires `--device cuda` or `--device metal`. Invalid partition geometry is rejected at parse time. `--part` and `--sparse-cutoff` are usage errors with a dosage source, whose workflow builds one complete GRM.

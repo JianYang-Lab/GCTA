@@ -339,6 +339,11 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
             if (error.empty() && build->get_option("--xchr-dc")->count() > 0 && !command.xchr_) {
                 error = "--xchr-dc requires --xchr";
             }
+            if (error.empty() && build->get_option("--dc")->count() > 0 &&
+                build->get_option("--xchr-dc")->count() > 0 &&
+                command.dos_dc_ != command.xchr_dosage_compensation_) {
+                error = "--dc and --xchr-dc cannot be combined with different values";
+            }
             if (error.empty() && !command.xchr_ && command.input_.chr_ > command.input_.autosome_num_) {
                 error = "the chromosome for an additive partitioned/BGEN/PGEN GRM must be within the autosomes";
             }

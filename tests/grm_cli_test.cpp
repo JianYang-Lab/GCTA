@@ -292,6 +292,19 @@ void check_v2_construction(const TempFiles& files) {
     check(xchr.should_run_ && xchr.command_.xchr_ && xchr.command_.xchr_dosage_compensation_ == 0 &&
               xchr.command_.sparse_cutoff_ == 0.1 && xchr.command_.runtime_.out_ == "out.part_2_1",
           "X partition, dosage compensation and sparse output compose: " + xchr.error_message_);
+
+    const cli::GrmParseResult xchr_raw_dc = parse(extend(
+        base_arguments(), {"--part", "1", "1", "--xchr", "--update-sex", path_text(files.sex_), "--dc", "1"}));
+    check(xchr_raw_dc.should_run_ && xchr_raw_dc.command_.dos_dc_ == 1,
+          "raw X dosage spelling remains available in v2: " + xchr_raw_dc.error_message_);
+    const cli::GrmParseResult matching_xchr_dc = parse(extend(
+        base_arguments(),
+        {"--part", "1", "1", "--xchr", "--update-sex", path_text(files.sex_), "--dc", "1", "--xchr-dc", "1"}));
+    check(matching_xchr_dc.should_run_, "matching X dosage spellings compose: " + matching_xchr_dc.error_message_);
+    expect_usage_error("conflicting X dosage spellings",
+                       extend(base_arguments(),
+                              {"--part", "1", "1", "--xchr", "--update-sex", path_text(files.sex_), "--dc", "0",
+                               "--xchr-dc", "1"}));
 }
 
 void check_v2_option_boundaries() {

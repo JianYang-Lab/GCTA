@@ -236,7 +236,11 @@ void run_grm_command(const cli::GrmCommand& command) {
         options.max_maf_ = command.input_.max_maf_ > 0.0 ? command.input_.max_maf_ : 0.5;
         options.geno_rate_ = command.geno_rate_;
         options.info_score_ = command.info_score_;
-        options.dosage_compensation_ = command.dos_dc_;
+        // --xchr-dc defaults to -1 (unset); the raw-compatible --dc spelling
+        // supplies the X dosage mode when the typed alias is absent.
+        options.dosage_compensation_ = command.xchr_dosage_compensation_ > -1
+                                           ? command.xchr_dosage_compensation_
+                                           : command.dos_dc_;
         options.hard_call_thresh_ = command.hard_call_thresh_;
         options.dosage_call_ = command.dosage_call_;
         options.algorithm_ = command.algorithm_;
@@ -246,7 +250,6 @@ void run_grm_command(const cli::GrmCommand& command) {
         options.xchr_ = command.xchr_;
         options.sparse_ = command.sparse_output_;
         options.sparse_cutoff_ = command.sparse_cutoff_;
-        options.dosage_compensation_ = command.xchr_dosage_compensation_;
         options.execution_context_ = grm_execution_context(command);
         try {
             GRM::process_construction(options);

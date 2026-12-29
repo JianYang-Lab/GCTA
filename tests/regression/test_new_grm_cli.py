@@ -1125,6 +1125,83 @@ def check_v2_artifacts(gcta, work, reference=None):
         threads=4,
     )
 
+    # Raw --dc and typed --xchr-dc select the same X dosage compensation.
+    # Check current Raw as well as the reference so a dropped option cannot
+    # hide behind matching reference/typed default outputs.
+    for dc in (0, 1):
+        bgen_input = [
+            "--bgen",
+            x_bgen_prefix.with_suffix(".bgen"),
+            "--sample",
+            x_bgen_prefix.with_suffix(".sample"),
+        ]
+        typed = run_gcta(
+            gcta,
+            work,
+            f"bgen_x_dc{dc}_typed",
+            ["grm", "build", *bgen_input, "--xchr", "--dc", dc],
+            threads=4,
+            thread_flag="--threads",
+        )
+        alias = run_gcta(
+            gcta,
+            work,
+            f"bgen_x_dc{dc}_alias",
+            ["grm", "build", *bgen_input, "--xchr", "--xchr-dc", dc],
+            threads=4,
+            thread_flag="--threads",
+        )
+        raw = run_gcta(
+            gcta,
+            work,
+            f"bgen_x_dc{dc}_raw",
+            [*bgen_input, "--make-grm-xchr", "--dc", dc],
+            threads=4,
+        )
+        reference_output = None
+        if reference:
+            reference_output = run_gcta(
+                reference, work, f"bgen_x_dc{dc}_reference", [*bgen_input, "--make-grm-xchr", "--dc", dc], threads=4
+            )
+        for suffix in standard:
+            expected = Path(f"{alias}{suffix}").read_bytes()
+            assert Path(f"{typed}{suffix}").read_bytes() == expected, f"typed BGEN X --dc {dc} differs on {suffix}"
+            assert Path(f"{raw}{suffix}").read_bytes() == expected, f"raw BGEN X --dc {dc} differs on {suffix}"
+            if reference_output:
+                assert Path(f"{reference_output}{suffix}").read_bytes() == expected, (
+                    f"reference BGEN X --dc {dc} differs on {suffix}"
+                )
+        mode = "no" if dc == 0 else "full"
+        assert f"Switch to the {mode} dosage compensation mode." in Path(f"{typed}.log").read_text(encoding="utf-8")
+
+        pgen_typed = run_gcta(
+            gcta,
+            work,
+            f"pgen_x_dc{dc}_typed",
+            ["grm", "build", "--pfile", x_pgen_prefix, "--xchr", "--dc", dc],
+            threads=4,
+            thread_flag="--threads",
+        )
+        pgen_alias = run_gcta(
+            gcta,
+            work,
+            f"pgen_x_dc{dc}_alias",
+            ["grm", "build", "--pfile", x_pgen_prefix, "--xchr", "--xchr-dc", dc],
+            threads=4,
+            thread_flag="--threads",
+        )
+        pgen_raw = run_gcta(
+            gcta,
+            work,
+            f"pgen_x_dc{dc}_raw",
+            ["--pfile", x_pgen_prefix, "--make-grm-xchr", "--dc", dc],
+            threads=4,
+        )
+        for suffix in standard:
+            expected = Path(f"{pgen_alias}{suffix}").read_bytes()
+            assert Path(f"{pgen_typed}{suffix}").read_bytes() == expected, f"typed PGEN X --dc {dc} differs on {suffix}"
+            assert Path(f"{pgen_raw}{suffix}").read_bytes() == expected, f"raw PGEN X --dc {dc} differs on {suffix}"
+
     # The update-frequency representative keeps the MAF band of the BGEN
     # coverage fixture so the supplied frequencies visibly filter markers.
     update_prefix = bgen_dir / "update_freq"
@@ -1450,6 +1527,10 @@ def check_v2_errors(gcta, work):
     expect_usage("autosome_num_without_v2", [*build, "autosome_num_without_v2", "--autosome-num", 22])
     expect_usage("xchr_dc_without_v2", [*build, "xchr_dc_without_v2", "--xchr", "--xchr-dc", 0])
     expect_usage("xchr_dc_without_xchr", [*build, "xchr_dc_without_xchr", "--part", 2, 1, "--xchr-dc", 0])
+    expect_usage(
+        "xchr_dc_conflict",
+        [*build, "xchr_dc_conflict", "--part", 1, 1, "--xchr", "--dc", 0, "--xchr-dc", 1],
+    )
     expect_usage(
         "xchr_autosome_outside",
         [*build, "xchr_autosome_outside", "--part", 2, 1, "--xchr", "--autosome", "--chr", 23],
