@@ -42,6 +42,18 @@ std::vector<std::string> grm_merge::read_file_list(const std::string& grm_list_f
     return grm_files;
 }
 
+grm_merge::Samples grm_merge::make_sample_table(IdFile ids) {
+    Samples samples;
+    samples.family_ids_ = std::move(ids.family_ids_);
+    samples.individual_ids_ = std::move(ids.individual_ids_);
+    samples.keep_.resize(ids.ids_.size());
+    for (std::size_t i = 0; i < ids.ids_.size(); i++) {
+        samples.keep_[i] = static_cast<int>(i);
+        samples.id_map_.emplace(ids.ids_[i], static_cast<int>(i));
+    }
+    return samples;
+}
+
 grm_merge::IdFile grm_merge::read_ids(const std::string& grm_file, bool out_id_log, Samples& samples) {
     const std::string grm_id_file = grm_file + ".grm.id";
     if (out_id_log) LOGGER << "Reading IDs of the GRM from [" + grm_id_file + "]." << std::endl;
@@ -78,16 +90,7 @@ grm_merge::IdFile grm_merge::read_ids(const std::string& grm_file, bool out_id_l
     // the signal to fill it: it is also what an intersection with nothing in
     // common leaves behind, and filling it from a later list would bring back
     // the IDs the earlier lists had excluded.
-    if (samples.family_ids_.empty()) {
-        samples.family_ids_ = ids.family_ids_;
-        samples.individual_ids_ = ids.individual_ids_;
-        samples.keep_.resize(samples.family_ids_.size());
-        samples.id_map_.clear();
-        for (std::size_t i = 0; i < ids.ids_.size(); i++) {
-            samples.keep_[i] = static_cast<int>(i);
-            samples.id_map_.emplace(ids.ids_[i], static_cast<int>(i));
-        }
-    }
+    if (samples.family_ids_.empty()) samples = make_sample_table(ids);
 
     return ids;
 }

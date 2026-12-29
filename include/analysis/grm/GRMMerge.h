@@ -26,6 +26,11 @@ struct Samples {
     std::map<std::string, int> id_map_;
 };
 
+// The sample table numbers each IdFile key ids.ids_[i] at row i: keep_[i] == i and
+// id_map_[ids.ids_[i]] == i, with family_ids_[i] and individual_ids_[i] naming it and
+// the first index kept on a repeated key.
+Samples make_sample_table(IdFile ids);
+
 std::vector<std::string> read_file_names(std::istream& input);
 std::vector<std::string> read_file_list(const std::string& grm_list_file, bool out_log);
 IdFile read_ids(const std::string& grm_file, bool out_id_log, Samples& samples);

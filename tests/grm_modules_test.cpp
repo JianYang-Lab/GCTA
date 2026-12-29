@@ -98,6 +98,25 @@ bool test_file_names() {
     return check(grm_merge::read_file_names(empty).empty(), "GRM file name empty input differs");
 }
 
+bool test_sample_table() {
+    grm_merge::IdFile ids;
+    ids.family_ids_ = {"F1", "F2", "F1"};
+    ids.individual_ids_ = {"I1", "I1", "I3"};
+    ids.ids_ = {"F1:I1", "F2:I1", "F1:I3"};
+    const grm_merge::Samples samples = grm_merge::make_sample_table(ids);
+    if (!check(samples.family_ids_ == ids.family_ids_ && samples.individual_ids_ == ids.individual_ids_ &&
+                   samples.keep_ == std::vector<int>({0, 1, 2}),
+               "sample table IDs or keep order differs") ||
+        !check(samples.id_map_.size() == 3 && samples.id_map_.at("F1:I1") == 0 &&
+                   samples.id_map_.at("F2:I1") == 1 && samples.id_map_.at("F1:I3") == 2,
+               "sample table ID map differs")) return false;
+
+    ids.ids_ = {"F1:I1", "F1:I1"};
+    const grm_merge::Samples repeated = grm_merge::make_sample_table(ids);
+    return check(repeated.keep_ == std::vector<int>({0, 1}) && repeated.id_map_.at("F1:I1") == 0,
+                 "sample table repeated key differs");
+}
+
 bool test_pruning() {
     Eigen::MatrixXd matrix = Eigen::MatrixXd::Constant(4, 4, 2.0);
     matrix(1, 3) = 0.25;
@@ -657,6 +676,7 @@ bool test_mask_count_kernels() {
 
 int main() {
     if (!test_file_names()) return 1;
+    if (!test_sample_table()) return 1;
     if (!test_pruning()) return 1;
     if (!test_subset()) return 1;
     if (!test_adjust_and_dosage_compensate()) return 1;
