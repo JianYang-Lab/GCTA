@@ -604,6 +604,9 @@ void check_bivariate_usage_errors(const TempFiles& files) {
                        extend(bivariate_base_arguments(), {"--priors-var", "0.5", "0.5", "--fixed-var", "1", "1"}));
     expect_usage_error("bivariate pred-rand with cvblup",
                        extend(bivariate_base_arguments(), {"--pred-rand", "--cvblup"}));
+    // The bivariate workflow has no cross-validation step; legacy disabled
+    // the option with a warning and the pinned reference segfaulted on it.
+    expect_usage_error("bivariate cvblup", extend(bivariate_base_arguments(), {"--cvblup"}));
     expect_usage_error("bivariate prevalence empty", extend(bivariate_base_arguments(), {"--prevalence"}));
     expect_usage_error("bivariate fixed-correlation empty",
                        extend(bivariate_base_arguments(), {"--fixed-correlation"}));

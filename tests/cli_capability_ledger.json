@@ -5035,14 +5035,6 @@
               "default": null,
               "config": "covariate_file_ (shared PhenoCovarOptions slice option)"
             },
-            "--cvblup": {
-              "values": [
-                false,
-                true
-              ],
-              "default": false,
-              "config": "cross_validation_ (the legacy bivariate run with it segfaults; see notes)"
-            },
             "--dc": {
               "values": [
                 0,
@@ -5219,14 +5211,10 @@
                 "--fixed-var"
               ],
               "reason": "the legacy path appended both value lists into one; a fixed-component run is expressed by --fixed-var alone"
-            },
-            {
-              "options": [
-                "--pred-rand",
-                "--cvblup"
-              ],
-              "reason": "the legacy path silently dropped --reml-pred-rand behind --cvblup"
             }
+          ],
+          "rejected_options": [
+            "--cvblup"
           ],
           "config": "the likelihood-ratio test is always off (the legacy entry point ran without it); every other bivariate_reml_workflow::Options field without a new-CLI option keeps its scientific default",
           "artifacts": [
@@ -5237,10 +5225,6 @@
             {
               "suffix": ".indi.blp",
               "condition": "--pred-rand"
-            },
-            {
-              "suffix": ".indi.cvblup",
-              "condition": "--cvblup (the legacy run with it segfaults; see notes)"
             }
           ],
           "oracle_tests": [
@@ -5308,11 +5292,6 @@
         "--covar": {
           "new_cli": "--covar",
           "role": "discrete covariate slice shared with the univariate, HE and MLMA families; claimed by none yet"
-        },
-        "--cvblup": {
-          "new_cli": "--cvblup",
-          "owner": "reml_univariate",
-          "role": "cross-validation BLUP output claimed by the univariate family; the bivariate command consumes the same spelling for the same shared solver slice field"
         },
         "--dc": {
           "new_cli": "--dc",

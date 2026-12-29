@@ -196,6 +196,12 @@ RemlParseResult parse_reml_command(int argc, char* argv[]) {
         error = "--pred-rand and --cvblup are mutually exclusive: "
                 "--cvblup also writes the individual random-effect estimates";
     }
+    if (error.empty() && used == bivariate && command.solver_.cross_validation_) {
+        // The legacy bivariate handler disabled --cvblup with a warning and
+        // the bivariate workflow has no cross-validation step: its dense
+        // component list is empty, which the step indexed.
+        error = "--cvblup is a univariate option: the bivariate action has no cross-validation";
+    }
     if (error.empty() && prevalence->count() > 0) {
         if (used == bivariate) {
             // The bivariate prevalence covers both traits: one value fills

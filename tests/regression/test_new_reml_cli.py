@@ -1581,6 +1581,12 @@ def check_errors(gcta, work):
             "--cvblup",
         ],
     )
+    # The bivariate workflow has no cross-validation step; legacy disabled
+    # the option with a warning and the pinned reference segfaulted on it.
+    expect_bivariate_error(
+        "bivariate_cvblup",
+        [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_cvblup", "--cvblup"],
+    )
     expect_bivariate_error(
         "bivariate_unknown_option",
         [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_unknown_option", "--nope"],

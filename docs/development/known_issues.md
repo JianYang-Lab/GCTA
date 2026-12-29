@@ -144,6 +144,15 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- `reml bivariate --cvblup` segfaulted: the bivariate workflow fits and
+  predicts from the sparse stacked components and passes an empty dense
+  component list, which the cross-validation step indexed in
+  `reml_inversion::invert_v`. Cross-validated BLUPs were never available for
+  the bivariate model (legacy disabled the option with a warning and the
+  pinned reference segfaults), so the option is a usage error on the bivariate
+  action now, exit 2 before the log opens, and `.indi.cvblp` stays a
+  univariate artifact. `cli.reml_cli` and `cli.typed_reml.errors` cover the
+  rejection; the univariate `--cvblup` differential is unchanged.
 - `grm write`/`grm pca` with `--mgrm` and a keep, remove, cutoff, sex or
   adjustment step: `GRMWorkflow::merge_grms` kept the sample table in the
   coordinates of the first GRM while `grm_merge::merge` compacts the merged
