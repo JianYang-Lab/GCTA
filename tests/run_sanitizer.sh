@@ -64,7 +64,11 @@ fi
 # ASan cannot see already-erased vector slots that remain inside capacity.
 # Enable libstdc++ container assertions so the fixed-correlation reduction is
 # checked at its real bounds.
-CMAKE_ARGS+=("-DCMAKE_CXX_FLAGS=-D_GLIBCXX_ASSERTIONS")
+# Compose the caller's CXXFLAGS instead of replacing it: a command-line
+# -DCMAKE_CXX_FLAGS discards CMake's initialisation from the environment.
+# Appending the define last keeps it effective if the caller set it too.
+CXXFLAGS_CMAKE="${CXXFLAGS:-}"
+CMAKE_ARGS+=("-DCMAKE_CXX_FLAGS=${CXXFLAGS_CMAKE:+${CXXFLAGS_CMAKE} }-D_GLIBCXX_ASSERTIONS")
 
 # Sanitizer builds emit large temporary assembly files that can exhaust a small
 # or quota-limited /tmp tmpfs; keep them beside the build tree unless the

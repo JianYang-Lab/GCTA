@@ -44,7 +44,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "GCTA_SANITIZE": "address,undefined",
-        "CMAKE_CXX_FLAGS": "-D_GLIBCXX_ASSERTIONS"
+        "CMAKE_CXX_FLAGS": "$env{CXXFLAGS} -D_GLIBCXX_ASSERTIONS"
       }
     }
   ]
