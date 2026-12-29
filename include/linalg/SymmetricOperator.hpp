@@ -30,6 +30,7 @@ class SymmetricOperator {
     /// @param[in] rhs Matrix $X$, or any Eigen expression evaluating to one. An
     ///        expression is evaluated once; a matrix is passed to the backend as is.
     /// @return The product $AX$ with the same column count as $X$.
+    /// @throws std::invalid_argument If `rhs.rows()` differs from `size()`.
     template <typename Derived>
     Matrix apply(const Eigen::DenseBase<Derived>& rhs) const {
         if (rhs.rows() != size()) {
@@ -51,6 +52,8 @@ class SymmetricOperator {
     /// @param[in] context Execution parameters for this call.
     /// @param[in] rhs Matrix $X$, or any Eigen expression evaluating to one.
     /// @return The product $AX$ with the same column count as $X$.
+    /// @throws std::invalid_argument If `context.num_threads` is negative or
+    ///         `rhs.rows()` differs from `size()`.
     template <typename Derived>
     Matrix apply(const ExecutionContext& context, const Eigen::DenseBase<Derived>& rhs) const {
         if (context.num_threads < 0) {
