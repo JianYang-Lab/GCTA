@@ -2,7 +2,7 @@
 
 """Differential tests for the typed `reml` command tree.
 
-Every univariate and bivariate scenario runs the legacy raw-flag invocation
+Every univariate and bivariate scenario runs the Raw flag invocation
 and the `gcta reml <action> ...` invocation of the same analysis,
 comparing the primary artifacts byte for byte (.hsq, plus .indi.blp/
 .indi.cvblp when the scenario requests them). Logs and console output are not

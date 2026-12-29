@@ -2,7 +2,7 @@
 
 """Differential tests for the typed `fastbat|mbat|acat` trees.
 
-Every artifacts scenario runs the legacy raw-flag invocation and the
+Every artifacts scenario runs the Raw flag invocation and the
 `gcta ...` invocation of the same BAT/ACAT analysis and compares the
 primary artifacts byte for byte, with representative 1 and 4 thread pairs.
 Logs and console output are not compared: the new entry point does not

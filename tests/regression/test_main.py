@@ -20,7 +20,7 @@ from gcta_runner import run_gcta
 
 SCENARIOS = ("contract",)
 
-EXPECTED_LEGACY_RAW_FLAGS = tuple(
+EXPECTED_RAW_FLAGS = tuple(
     """
 --HEreg --HEreg-bivar --acat --autosome --autosome-num --bfile --bgen --bim --blup-snp --bpfile
 --burden --c-inf --c-inf-no-filter --cg --chr --clump-kb --clump-r2 --cojo-backward
@@ -165,7 +165,7 @@ def check_root_help(gcta, work):
                     f"{flag} malformed legacy flag help line: {line!r}"
                 )
         raw_tokens = raw_body.split()
-        assert tuple(raw_tokens) == EXPECTED_LEGACY_RAW_FLAGS, f"{flag} raw legacy flag tokens differ"
+        assert tuple(raw_tokens) == EXPECTED_RAW_FLAGS, f"{flag} raw legacy flag tokens differ"
         assert len(raw_tokens) == 277
         assert raw_tokens == sorted(set(raw_tokens)), f"{flag} raw flags not sorted and unique: {raw_tokens}"
         assert set(raw_tokens).isdisjoint(COMPATIBILITY_NOOP_FLAGS), (

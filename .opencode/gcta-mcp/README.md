@@ -6,7 +6,7 @@ Analysis tools run the GCTA command line (`gcta <command> [options]`). Typed
 commands are the recommended path and the form every analysis tool emits.
 Traditional raw flags (`gcta --bfile ... --make-grm ...`) are still accepted
 by the binary through its compatibility translator
-(`src/cli/LegacyTranslator.cpp`), which maps them onto typed commands.
+(`src/cli/RawTranslator.cpp`), which maps them onto typed commands.
 `gcta_help`, `gcta_list_files` and `gcta_read_file` are local helpers, and
 `gcta_check` only runs `gcta --help`.
 

@@ -3458,7 +3458,7 @@
           "legacy": "with no --make-grm trigger, cutoff plus write modifiers exited 0 without artifacts; current Raw incorrectly selected streaming cutoff and rejected --grm-adj/--dc/--grm-gz/--mgrm",
           "resolution": "pure Raw cutoff keeps streaming v2; cutoff with --grm-adj, --dc, --update-sex, --grm-gz or --mgrm* selects the full write workflow. Producing typed write artifacts instead of the reference's no-op is an intentional deviation, checked against the reference-pinned typed write baseline",
           "oracle_tests": [
-            "cli.legacy_translator",
+            "cli.raw_translator",
             "cli.typed_grm.operations",
             "cli.typed_grm.operation_errors"
           ]
@@ -4874,9 +4874,9 @@
           "oracle_tests": [
             "cli.typed_reml.univariate",
             "cli.reml_cli",
-            "cli.legacy_compat"
+            "cli.raw_compat"
           ],
-          "coverage_note": "cli.legacy_compat pins that legacy bendV behaves like its absence; cli.reml_cli pins that the spelling is rejected"
+          "coverage_note": "cli.raw_compat pins that legacy bendV behaves like its absence; cli.reml_cli pins that the spelling is rejected"
         },
         {
           "id": "dc+update-sex",
@@ -6745,7 +6745,7 @@
             "cli.mlma_cli",
             "cli.typed_mlma.artifacts"
           ],
-          "coverage_note": "analysis.mlma_oracle.mlma pins the numerical oracle, cli.mlma_cli pins the typed mapping, and the model_solver/model_solver_flags/model_diagonal scenarios of cli.typed_mlma.artifacts run the legacy raw modifier spellings on the pinned reference and pin the renamed spellings byte for byte"
+          "coverage_note": "analysis.mlma_oracle.mlma pins the numerical oracle, cli.mlma_cli pins the typed mapping, and the model_solver/model_solver_flags/model_diagonal scenarios of cli.typed_mlma.artifacts run the Raw modifier spellings on the pinned reference and pin the renamed spellings byte for byte"
         },
         {
           "id": "loco-single-chromosome",
@@ -8498,7 +8498,7 @@
         "Only gcta ld uses this typed CLI11 surface; the raw flag interface has been removed from the binary (the pinned legacy reference binary retains the retired spellings only as the historical oracle of the typed differential tests) and v2 dispatch is unchanged.",
         "The six existing actions map directly to LDWorkflow::Options and the shared PLINK/dosage loaders; matrix calls the parameterized v2 LD::process_main directly after v2 PLINK/filter registration, with no canonical legacy argv.",
         "The --ld-step K15 dead flag is omitted. Dosage is limited to prune, score, score-multi and max-rsq; score-region --score-file is the independent legacy --ld-file branch. Matrix preserves the v2 r2-is-unconsumed quirk, so --r2 and --r write identical values.",
-        "The --ld-matrix/--r/--r2 aliases are v2-only capability mappings listed through legacy_flag_extras; they are not additions to the legacy raw-flag parser inventory.",
+        "The --ld-matrix/--r/--r2 aliases are v2-only capability mappings listed through legacy_flag_extras; they are not additions to the Raw flag parser inventory.",
         "The six LDWorkflow actions (blocks, prune, score, score-multi, score-region, max-rsq) accept the shared single-SNP and region filters; matrix and the --score-file input do not, and the four region windows are usage errors with a dosage source."
       ],
       "input_rule": {

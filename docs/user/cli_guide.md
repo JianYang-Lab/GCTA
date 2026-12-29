@@ -175,7 +175,7 @@ Each command accepts only the options its help lists. The shared slices are:
 ## Raw flag mapping
 
 Traditional raw `--flag` invocations remain accepted by `gcta` through the
-compatibility translator (`src/cli/LegacyTranslator.cpp`) and map onto the typed
+compatibility translator (`src/cli/RawTranslator.cpp`) and map onto the typed
 commands below. The table covers common flags only; it is not exhaustive. The
 [CLI family specifications](../adr/0003-typed-cli-family-specifications.md) and
 the [capability ledger](../../tests/cli_capability_ledger.json) hold the

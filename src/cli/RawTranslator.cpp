@@ -1,8 +1,8 @@
-// Translates raw legacy GCTA `--flag` invocations into the typed subcommand
+// Translates Raw GCTA `--flag` invocations into the typed subcommand
 // grammar accepted by `cli::run_next`. Pure transformation: no logger, no
 // thread state, no filesystem access.
 
-#include "cli/LegacyTranslator.h"
+#include "cli/RawTranslator.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -16,7 +16,7 @@
 namespace cli {
 namespace {
 
-enum class LegacyFamily {
+enum class RawFamily {
     None,
     Acat,
     FastGwa,
@@ -44,7 +44,7 @@ struct ParsedFlag {
 
 // Map of parsed flags (preserving first-occurrence order via `order_`) plus
 // quick lookup.
-struct LegacyTokenMap {
+struct RawTokenMap {
     std::vector<ParsedFlag> entries_;
     std::map<std::string, std::size_t> index_;
 
@@ -66,11 +66,11 @@ struct LegacyTokenMap {
     }
 };
 
-// Complete inventory of accepted legacy flags (matching the 293 flags of
+// Complete inventory of accepted Raw flags (matching the 293 flags of
 // tests/cli_ledger.json plus typed runtime pass-through flags such as
-// `--device` and `--gpu-id` so legacy invocations can also select GPU
+// `--device` and `--gpu-id` so Raw invocations can also select GPU
 // backends).
-const std::set<std::string_view>& known_legacy_flags() {
+const std::set<std::string_view>& known_raw_flags() {
     static const std::set<std::string_view> FLAGS = {
         "--HEreg",
         "--HEreg-bivar",
@@ -372,7 +372,7 @@ const std::set<std::string_view>& known_legacy_flags() {
 }
 
 // Historical no-op flags that never changed scientific output in GCTA 1.94/1.95
-// and are safely ignored in legacy compatibility mode.
+// and are safely ignored in Raw compatibility mode.
 bool is_noop_flag(std::string_view flag) {
     static const std::set<std::string_view> NOOPS = {
         "--bfile2",
@@ -421,15 +421,15 @@ bool starts_with_double_dash(std::string_view token) {
     return token.size() >= 2 && token[0] == '-' && token[1] == '-';
 }
 
-LegacyTranslateResult fail(std::string message) {
-    LegacyTranslateResult result;
+RawTranslateResult fail(std::string message) {
+    RawTranslateResult result;
     result.ok_ = false;
     result.error_message_ = std::move(message);
     return result;
 }
 
-bool parse_tokens(int argc, char* argv[], LegacyTokenMap& tokens, std::string& error) {
-    const std::set<std::string_view>& known = known_legacy_flags();
+bool parse_tokens(int argc, char* argv[], RawTokenMap& tokens, std::string& error) {
+    const std::set<std::string_view>& known = known_raw_flags();
     for (int idx = 1; idx < argc; ++idx) {
         const std::string token = argv[idx];
         if (!starts_with_double_dash(token)) {
@@ -459,20 +459,20 @@ bool parse_tokens(int argc, char* argv[], LegacyTokenMap& tokens, std::string& e
     return true;
 }
 
-bool has_genotype_source(const LegacyTokenMap& tokens) {
+bool has_genotype_source(const RawTokenMap& tokens) {
     return tokens.any_of({"--bfile", "--mbfile", "--dosage-mach", "--dosage-mach-gz", "--dosage-beagle",
                           "--bgen", "--mbgen", "--pfile", "--bpfile", "--mpfile", "--mbpfile"});
 }
 
-bool has_dosage_source(const LegacyTokenMap& tokens) {
+bool has_dosage_source(const RawTokenMap& tokens) {
     return tokens.any_of({"--dosage-mach", "--dosage-mach-gz", "--dosage-beagle"});
 }
 
-bool has_grm_input(const LegacyTokenMap& tokens) {
+bool has_grm_input(const RawTokenMap& tokens) {
     return tokens.any_of({"--grm", "--grm-bin", "--grm-gz", "--mgrm", "--mgrm-bin", "--mgrm-gz"});
 }
 
-bool has_grm_build_trigger(const LegacyTokenMap& tokens) {
+bool has_grm_build_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--make-grm", "--make-grm-v1", "--make-grm-bin", "--make-grm-gz", "--make-grm-alg",
                           "--make-grm-f3", "--make-grm-d", "--make-grm-d-v1", "--make-grm-d-bin",
                           "--make-grm-d-gz", "--make-grm-xchr", "--make-grm-xchr-bin", "--make-grm-xchr-gz",
@@ -481,7 +481,7 @@ bool has_grm_build_trigger(const LegacyTokenMap& tokens) {
                           "--sparse-cutoff"});
 }
 
-bool has_grm_input_trigger(const LegacyTokenMap& tokens) {
+bool has_grm_input_trigger(const RawTokenMap& tokens) {
     if (tokens.any_of({"--pca", "--grm-align", "--unify-grm", "--subtract-grm", "--grm-singleton",
                        "--make-bK", "--make-bK-sparse"})) {
         return true;
@@ -495,39 +495,39 @@ bool has_grm_input_trigger(const LegacyTokenMap& tokens) {
     return false;
 }
 
-bool has_reml_trigger(const LegacyTokenMap& tokens) {
+bool has_reml_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--reml", "--reml-bivar", "--reml-no-constrain", "--reml-wfam"});
 }
 
-bool has_mlma_trigger(const LegacyTokenMap& tokens) {
+bool has_mlma_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--mlma", "--mlma-loco"});
 }
 
-bool has_fastgwa_trigger(const LegacyTokenMap& tokens) {
+bool has_fastgwa_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--fastGWA-lr", "--fastGWA-mlm", "--fastGWA-mlm-exact",
                           "--fastGWA-mlm-binary", "--load-model"});
 }
 
-bool has_cojo_trigger(const LegacyTokenMap& tokens) {
+bool has_cojo_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--cojo-slct", "--cojo-stepwise", "--cojo-forward", "--cojo-backward",
                           "--cojo-joint", "--cojo-cond", "--cojo-sblup", "--cojo-top-SNPs"});
 }
 
-bool has_bat_trigger(const LegacyTokenMap& tokens) {
+bool has_bat_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--fastBAT", "--mBAT-combo"});
 }
 
-bool has_ld_trigger(const LegacyTokenMap& tokens) {
+bool has_ld_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--ld", "--ld-pruning", "--ld-score", "--ld-score-multi", "--ld-score-region",
                           "--ld-max-rsq", "--ld-matrix"});
 }
 
-bool has_population_trigger(const LegacyTokenMap& tokens) {
+bool has_population_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--paa", "--ibc", "--ibc-all", "--fst", "--pc-loading", "--project-loading",
                           "--gwas-adj-pc"});
 }
 
-bool has_data_trigger(const LegacyTokenMap& tokens) {
+bool has_data_trigger(const RawTokenMap& tokens) {
     if (tokens.any_of({"--make-bed", "--freq", "--freq-v1", "--freqx", "--recode", "--recode-nomiss",
                        "--recode-std", "--recodet", "--sum-geno-x", "--raw-files"})) {
         return true;
@@ -537,49 +537,49 @@ bool has_data_trigger(const LegacyTokenMap& tokens) {
     return tokens.has("--test-covar") && !has_fastgwa_trigger(tokens);
 }
 
-bool has_erm_trigger(const LegacyTokenMap& tokens) {
+bool has_erm_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--make-erm", "--make-erm-gz", "--make-erm-alg"});
 }
 
-bool has_ecojo_trigger(const LegacyTokenMap& tokens) {
+bool has_ecojo_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--ecojo-slct", "--ecojo-blup"});
 }
 
-bool has_mr_trigger(const LegacyTokenMap& tokens) {
+bool has_mr_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--gsmr-file", "--mtcojo-file"});
 }
 
-bool has_simu_trigger(const LegacyTokenMap& tokens) {
+bool has_simu_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--simu-qt", "--simu-cc"});
 }
 
-bool has_he_trigger(const LegacyTokenMap& tokens) {
+bool has_he_trigger(const RawTokenMap& tokens) {
     return tokens.any_of({"--HEreg", "--HEreg-bivar"});
 }
 
-LegacyFamily detect_family(const LegacyTokenMap& tokens, std::string& error) {
-    std::vector<LegacyFamily> matched;
-    if (tokens.has("--acat")) matched.push_back(LegacyFamily::Acat);
-    if (has_fastgwa_trigger(tokens)) matched.push_back(LegacyFamily::FastGwa);
-    if (has_mr_trigger(tokens)) matched.push_back(LegacyFamily::Mr);
-    if (has_erm_trigger(tokens)) matched.push_back(LegacyFamily::Erm);
-    if (has_ecojo_trigger(tokens)) matched.push_back(LegacyFamily::Ecojo);
-    if (has_cojo_trigger(tokens)) matched.push_back(LegacyFamily::Cojo);
-    if (has_bat_trigger(tokens)) matched.push_back(LegacyFamily::Bat);
-    if (has_mlma_trigger(tokens)) matched.push_back(LegacyFamily::Mlma);
+RawFamily detect_family(const RawTokenMap& tokens, std::string& error) {
+    std::vector<RawFamily> matched;
+    if (tokens.has("--acat")) matched.push_back(RawFamily::Acat);
+    if (has_fastgwa_trigger(tokens)) matched.push_back(RawFamily::FastGwa);
+    if (has_mr_trigger(tokens)) matched.push_back(RawFamily::Mr);
+    if (has_erm_trigger(tokens)) matched.push_back(RawFamily::Erm);
+    if (has_ecojo_trigger(tokens)) matched.push_back(RawFamily::Ecojo);
+    if (has_cojo_trigger(tokens)) matched.push_back(RawFamily::Cojo);
+    if (has_bat_trigger(tokens)) matched.push_back(RawFamily::Bat);
+    if (has_mlma_trigger(tokens)) matched.push_back(RawFamily::Mlma);
     // --reml-no-constrain and --reml-wfam are also valid solver modifiers on
     // MLMA; only treat them as REML triggers when MLMA is not requested.
     const bool reml_explicit = tokens.any_of({"--reml", "--reml-bivar"});
     if (reml_explicit || (has_reml_trigger(tokens) && !has_mlma_trigger(tokens))) {
-        matched.push_back(LegacyFamily::Reml);
+        matched.push_back(RawFamily::Reml);
     }
-    if (has_he_trigger(tokens)) matched.push_back(LegacyFamily::He);
-    if (has_simu_trigger(tokens)) matched.push_back(LegacyFamily::Simulation);
-    if (tokens.has("--blup-snp")) matched.push_back(LegacyFamily::BlupSnp);
-    if (tokens.has("--hapmap-genet-dst")) matched.push_back(LegacyFamily::HapmapDistance);
-    if (has_population_trigger(tokens)) matched.push_back(LegacyFamily::PopulationPc);
-    if (has_ld_trigger(tokens)) matched.push_back(LegacyFamily::Ld);
-    if (has_data_trigger(tokens)) matched.push_back(LegacyFamily::Data);
+    if (has_he_trigger(tokens)) matched.push_back(RawFamily::He);
+    if (has_simu_trigger(tokens)) matched.push_back(RawFamily::Simulation);
+    if (tokens.has("--blup-snp")) matched.push_back(RawFamily::BlupSnp);
+    if (tokens.has("--hapmap-genet-dst")) matched.push_back(RawFamily::HapmapDistance);
+    if (has_population_trigger(tokens)) matched.push_back(RawFamily::PopulationPc);
+    if (has_ld_trigger(tokens)) matched.push_back(RawFamily::Ld);
+    if (has_data_trigger(tokens)) matched.push_back(RawFamily::Data);
 
     // GRM triggers: --make-grm-inbred is also a valid modifier on MLMA when no
     // GRM is supplied, and --grm-cutoff is a valid modifier on REML.
@@ -607,16 +607,16 @@ LegacyFamily detect_family(const LegacyTokenMap& tokens, std::string& error) {
         !grm_only_inbred_for_mlma;
 
     if (grm_build || grm_input || grm_missing_source) {
-        matched.push_back(LegacyFamily::Grm);
+        matched.push_back(RawFamily::Grm);
     }
 
     if (matched.empty()) {
         error = "no analysis has been launched by the option(s); run 'gcta --help' for available commands";
-        return LegacyFamily::None;
+        return RawFamily::None;
     }
     if (matched.size() > 1) {
         error = "multiple main analysis options cannot be combined in a single invocation";
-        return LegacyFamily::None;
+        return RawFamily::None;
     }
     return matched.front();
 }
@@ -728,7 +728,7 @@ bool append_genomic_control(const ParsedFlag& entry, std::vector<std::string>& o
     return false;
 }
 
-void append_default_out(const LegacyTokenMap& tokens, std::vector<std::string>& out,
+void append_default_out(const RawTokenMap& tokens, std::vector<std::string>& out,
                         const char* default_out) {
     if (!tokens.has("--out")) {
         out.push_back("--out");
@@ -736,8 +736,8 @@ void append_default_out(const LegacyTokenMap& tokens, std::vector<std::string>& 
     }
 }
 
-LegacyTranslateResult translate_acat(const std::string& program, const LegacyTokenMap& tokens) {
-    LegacyTranslateResult result;
+RawTranslateResult translate_acat(const std::string& program, const RawTokenMap& tokens) {
+    RawTranslateResult result;
     result.argv_ = {program, "acat"};
     for (const ParsedFlag& entry : tokens.entries_) {
         if (entry.name_ == "--acat") {
@@ -752,7 +752,7 @@ LegacyTranslateResult translate_acat(const std::string& program, const LegacyTok
     return result;
 }
 
-LegacyTranslateResult translate_fastgwa(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_fastgwa(const std::string& program, const RawTokenMap& tokens) {
     std::string action;
     std::string model_prefix;
     int trigger_count = 0;
@@ -778,7 +778,7 @@ LegacyTranslateResult translate_fastgwa(const std::string& program, const Legacy
                     "--fastGWA-mlm-exact, --fastGWA-mlm-binary or --load-model");
     }
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "fastgwa", action};
     if (!model_prefix.empty()) result.argv_.push_back(model_prefix);
 
@@ -827,12 +827,12 @@ LegacyTranslateResult translate_fastgwa(const std::string& program, const Legacy
     return result;
 }
 
-LegacyTranslateResult translate_mr(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_mr(const std::string& program, const RawTokenMap& tokens) {
     const bool is_gsmr = tokens.has("--gsmr-file");
     const bool is_mtcojo = tokens.has("--mtcojo-file");
     if (is_gsmr && is_mtcojo) return fail("--gsmr-file and --mtcojo-file cannot be combined");
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     if (is_gsmr) {
         const auto& vals = tokens.values("--gsmr-file");
         if (vals.size() != 2) {
@@ -866,8 +866,8 @@ LegacyTranslateResult translate_mr(const std::string& program, const LegacyToken
     return result;
 }
 
-LegacyTranslateResult translate_erm(const std::string& program, const LegacyTokenMap& tokens) {
-    LegacyTranslateResult result;
+RawTranslateResult translate_erm(const std::string& program, const RawTokenMap& tokens) {
+    RawTranslateResult result;
     result.argv_ = {program, "erm"};
     bool gz_emitted = false;
     std::string error;
@@ -897,7 +897,7 @@ LegacyTranslateResult translate_erm(const std::string& program, const LegacyToke
     return result;
 }
 
-LegacyTranslateResult translate_ecojo(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_ecojo(const std::string& program, const RawTokenMap& tokens) {
     const bool is_slct = tokens.has("--ecojo-slct");
     const bool is_blup = tokens.has("--ecojo-blup");
     if (is_slct && is_blup) return fail("--ecojo-slct and --ecojo-blup cannot be combined");
@@ -905,7 +905,7 @@ LegacyTranslateResult translate_ecojo(const std::string& program, const LegacyTo
         return fail("--ecojo requires one summary file");
     }
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "ecojo", is_slct ? "select" : "blup", tokens.values("--ecojo").front()};
     if (is_blup) {
         const auto& vals = tokens.values("--ecojo-blup");
@@ -935,7 +935,7 @@ LegacyTranslateResult translate_ecojo(const std::string& program, const LegacyTo
     return result;
 }
 
-LegacyTranslateResult translate_cojo(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_cojo(const std::string& program, const RawTokenMap& tokens) {
     const bool has_slct = tokens.any_of({"--cojo-slct", "--cojo-stepwise", "--cojo-forward",
                                          "--cojo-backward", "--cojo-top-SNPs"});
     const bool has_joint = tokens.has("--cojo-joint");
@@ -950,7 +950,7 @@ LegacyTranslateResult translate_cojo(const std::string& program, const LegacyTok
         return fail("COJO accepts exactly one mode: select/stepwise/forward/backward, joint, cond or sblup");
     }
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "cojo"};
     std::string select_method;
     if (has_slct) {
@@ -1025,12 +1025,12 @@ LegacyTranslateResult translate_cojo(const std::string& program, const LegacyTok
     return result;
 }
 
-LegacyTranslateResult translate_bat(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_bat(const std::string& program, const RawTokenMap& tokens) {
     const bool is_fastbat = tokens.has("--fastBAT");
     const bool is_mbat = tokens.has("--mBAT-combo");
     if (is_fastbat && is_mbat) return fail("--fastBAT and --mBAT-combo cannot be combined");
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     if (is_fastbat) {
         const auto& ma_vals = tokens.values("--fastBAT");
         if (ma_vals.size() != 1) return fail("--fastBAT requires one summary statistics file");
@@ -1116,12 +1116,12 @@ LegacyTranslateResult translate_bat(const std::string& program, const LegacyToke
     return result;
 }
 
-LegacyTranslateResult translate_mlma(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_mlma(const std::string& program, const RawTokenMap& tokens) {
     const bool is_model = tokens.has("--mlma");
     const bool is_loco = tokens.has("--mlma-loco");
     if (is_model && is_loco) return fail("--mlma and --mlma-loco cannot be combined");
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "mlma", is_loco ? "loco" : "model"};
     bool gz_emitted = false;
     bool no_adj_emitted = false;
@@ -1153,11 +1153,11 @@ LegacyTranslateResult translate_mlma(const std::string& program, const LegacyTok
     return result;
 }
 
-LegacyTranslateResult translate_reml(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_reml(const std::string& program, const RawTokenMap& tokens) {
     const bool is_bivar = tokens.has("--reml-bivar");
     if (is_bivar && tokens.has("--reml")) return fail("--reml and --reml-bivar cannot be combined");
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "reml", is_bivar ? "bivariate" : "univariate"};
     if (is_bivar) {
         const auto& traits = tokens.values("--reml-bivar");
@@ -1193,12 +1193,12 @@ LegacyTranslateResult translate_reml(const std::string& program, const LegacyTok
     return result;
 }
 
-LegacyTranslateResult translate_he(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_he(const std::string& program, const RawTokenMap& tokens) {
     const bool is_uni = tokens.has("--HEreg");
     const bool is_bivar = tokens.has("--HEreg-bivar");
     if (is_uni && is_bivar) return fail("--HEreg and --HEreg-bivar cannot be combined");
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "he", is_bivar ? "bivariate" : "univariate"};
     if (is_bivar) {
         for (const std::string& trait : tokens.values("--HEreg-bivar")) {
@@ -1227,12 +1227,12 @@ LegacyTranslateResult translate_he(const std::string& program, const LegacyToken
     return result;
 }
 
-LegacyTranslateResult translate_simulation(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_simulation(const std::string& program, const RawTokenMap& tokens) {
     const bool is_qt = tokens.has("--simu-qt");
     const bool is_cc = tokens.has("--simu-cc");
     if (is_qt && is_cc) return fail("--simu-qt and --simu-cc cannot be combined");
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "simu", is_cc ? "cc" : "qt"};
     if (is_cc) {
         const auto& vals = tokens.values("--simu-cc");
@@ -1275,11 +1275,11 @@ LegacyTranslateResult translate_simulation(const std::string& program, const Leg
     return result;
 }
 
-LegacyTranslateResult translate_blup_snp(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_blup_snp(const std::string& program, const RawTokenMap& tokens) {
     const auto& vals = tokens.values("--blup-snp");
     if (vals.size() != 1) return fail("--blup-snp requires one individual BLUP file");
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "blup-snp", vals.front()};
     std::string error;
     for (const ParsedFlag& entry : tokens.entries_) {
@@ -1292,11 +1292,11 @@ LegacyTranslateResult translate_blup_snp(const std::string& program, const Legac
     return result;
 }
 
-LegacyTranslateResult translate_hapmap_distance(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_hapmap_distance(const std::string& program, const RawTokenMap& tokens) {
     const auto& vals = tokens.values("--hapmap-genet-dst");
     if (vals.size() != 1) return fail("--hapmap-genet-dst requires one HapMap map prefix");
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "hapmap-distance", vals.front()};
     std::string error;
     for (const ParsedFlag& entry : tokens.entries_) {
@@ -1309,7 +1309,7 @@ LegacyTranslateResult translate_hapmap_distance(const std::string& program, cons
     return result;
 }
 
-LegacyTranslateResult translate_population(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_population(const std::string& program, const RawTokenMap& tokens) {
     const bool has_paa = tokens.has("--paa");
     const bool has_ibc = tokens.any_of({"--ibc", "--ibc-all"});
     const bool has_fst = tokens.has("--fst");
@@ -1326,7 +1326,7 @@ LegacyTranslateResult translate_population(const std::string& program, const Leg
                     "--fst, --pc-loading, --project-loading or --gwas-adj-pc");
     }
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     if (has_paa) {
         const auto& vals = tokens.values("--paa");
         if (vals.size() != 1) return fail("--paa requires one ancestral allele file");
@@ -1377,7 +1377,7 @@ LegacyTranslateResult translate_population(const std::string& program, const Leg
     return result;
 }
 
-LegacyTranslateResult translate_ld(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_ld(const std::string& program, const RawTokenMap& tokens) {
     const bool is_blocks = tokens.has("--ld");
     const bool is_prune = tokens.has("--ld-pruning");
     const bool is_score = tokens.has("--ld-score");
@@ -1386,7 +1386,7 @@ LegacyTranslateResult translate_ld(const std::string& program, const LegacyToken
     const bool is_max = tokens.has("--ld-max-rsq");
     const bool is_matrix = tokens.has("--ld-matrix");
 
-    // Legacy allowed `--ld-score --ld-score-multi <file>` where multi-set wins.
+    // The reference allowed `--ld-score --ld-score-multi <file>` where multi-set wins.
     const bool score_with_multi = is_score && is_multi;
     const int mode_count = (is_blocks ? 1 : 0) + (is_prune ? 1 : 0) +
                            ((is_score && !score_with_multi) ? 1 : 0) + (is_multi ? 1 : 0) +
@@ -1396,7 +1396,7 @@ LegacyTranslateResult translate_ld(const std::string& program, const LegacyToken
                     "--ld-score-multi, --ld-score-region, --ld-max-rsq or --ld-matrix");
     }
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "ld"};
     if (is_blocks) {
         const auto& vals = tokens.values("--ld");
@@ -1464,7 +1464,7 @@ LegacyTranslateResult translate_ld(const std::string& program, const LegacyToken
     return result;
 }
 
-LegacyTranslateResult translate_data(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_data(const std::string& program, const RawTokenMap& tokens) {
     const bool is_make_bed = tokens.has("--make-bed");
     const bool is_freq = tokens.has("--freq");
     const bool is_freq_v1 = tokens.has("--freq-v1");
@@ -1483,13 +1483,13 @@ LegacyTranslateResult translate_data(const std::string& program, const LegacyTok
                     "--recode*, --recodet, --sum-geno-x, --raw-files or --test-covar");
     }
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "data"};
     std::string recode_method;
     if (is_make_bed) {
         result.argv_.push_back("make-bed");
     } else if (is_freq) {
-        // Legacy --freq with a dosage source ran GenotypeData::save_freq (freq-v1).
+        // Raw --freq with a dosage source ran GenotypeData::save_freq (freq-v1).
         result.argv_.push_back(has_dosage_source(tokens) ? "freq-v1" : "freq");
     } else if (is_freq_v1) {
         result.argv_.push_back("freq-v1");
@@ -1553,8 +1553,8 @@ LegacyTranslateResult translate_data(const std::string& program, const LegacyTok
     return result;
 }
 
-LegacyTranslateResult translate_grm_build(const std::string& program, const LegacyTokenMap& tokens) {
-    LegacyTranslateResult result;
+RawTranslateResult translate_grm_build(const std::string& program, const RawTokenMap& tokens) {
+    RawTranslateResult result;
     result.argv_ = {program, "grm", "build"};
 
     bool dominance = false;
@@ -1683,7 +1683,7 @@ LegacyTranslateResult translate_grm_build(const std::string& program, const Lega
     return result;
 }
 
-LegacyTranslateResult translate_grm_input(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_grm_input(const std::string& program, const RawTokenMap& tokens) {
     const bool is_pca = tokens.has("--pca");
     const bool is_align = tokens.has("--grm-align");
     const bool is_unify = tokens.has("--unify-grm");
@@ -1707,7 +1707,7 @@ LegacyTranslateResult translate_grm_input(const std::string& program, const Lega
     // `--dc`, `--grm-gz`, `--mgrm*`, `--pca`) selects the streaming v2 `grm cutoff`.
     // When `--make-grm` is paired with `--grm` + `--grm-cutoff` (without gz/adj/dc/
     // mgrm/grm-cutoff-v1), check if `--cutoff-detail` is given -> `grm cutoff`,
-    // otherwise `grm write` handles all legacy `--grm --grm-cutoff --make-grm` runs.
+    // otherwise `grm write` handles all Raw `--grm --grm-cutoff --make-grm` runs.
     const bool has_v2_cutoff_only =
         tokens.has("--grm-cutoff") && !is_pca && !is_align && !is_unify && !is_subtract &&
         !is_singleton && !is_big_k && !is_big_k_sparse && !is_write_only;
@@ -1729,7 +1729,7 @@ LegacyTranslateResult translate_grm_input(const std::string& program, const Lega
         return fail("--make-bK and --make-bK-sparse cannot be combined");
     }
 
-    LegacyTranslateResult result;
+    RawTranslateResult result;
     result.argv_ = {program, "grm"};
     bool allow_input_format = true;
     bool output_gz = false;
@@ -1813,7 +1813,7 @@ LegacyTranslateResult translate_grm_input(const std::string& program, const Lega
     return result;
 }
 
-LegacyTranslateResult translate_grm(const std::string& program, const LegacyTokenMap& tokens) {
+RawTranslateResult translate_grm(const std::string& program, const RawTokenMap& tokens) {
     if (has_genotype_source(tokens)) return translate_grm_build(program, tokens);
     if (has_grm_input(tokens)) return translate_grm_input(program, tokens);
     if (tokens.any_of({"--pca", "--grm-align", "--unify-grm", "--subtract-grm", "--grm-singleton",
@@ -1825,7 +1825,7 @@ LegacyTranslateResult translate_grm(const std::string& program, const LegacyToke
 
 } // namespace
 
-bool is_legacy_flag_invocation(int argc, char* argv[]) {
+bool is_raw_flag_invocation(int argc, char* argv[]) {
     if (argc < 2 || argv == nullptr || argv[1] == nullptr) return false;
     const std::string_view first(argv[1]);
     if (!starts_with_double_dash(first)) return false;
@@ -1836,10 +1836,10 @@ bool is_legacy_flag_invocation(int argc, char* argv[]) {
     return true;
 }
 
-const std::vector<std::string_view>& legacy_raw_flags() {
+const std::vector<std::string_view>& raw_flags() {
     static const std::vector<std::string_view> FLAGS = [] {
         std::vector<std::string_view> flags;
-        for (const std::string_view flag : known_legacy_flags()) {
+        for (const std::string_view flag : known_raw_flags()) {
             if (is_noop_flag(flag) || flag == "--save-ram" ||
                 !unsupported_flag_error(flag).empty()) {
                 continue;
@@ -1851,54 +1851,54 @@ const std::vector<std::string_view>& legacy_raw_flags() {
     return FLAGS;
 }
 
-LegacyTranslateResult translate_legacy_argv(int argc, char* argv[]) {
+RawTranslateResult translate_raw_argv(int argc, char* argv[]) {
     if (argc < 2 || argv == nullptr || argv[0] == nullptr) {
         return fail("no analysis has been launched by the option(s)");
     }
-    LegacyTokenMap tokens;
+    RawTokenMap tokens;
     std::string error;
     if (!parse_tokens(argc, argv, tokens, error)) return fail(error);
 
-    const LegacyFamily family = detect_family(tokens, error);
-    if (family == LegacyFamily::None) return fail(error);
+    const RawFamily family = detect_family(tokens, error);
+    if (family == RawFamily::None) return fail(error);
 
     const std::string program(argv[0]);
     switch (family) {
-    case LegacyFamily::Acat:
+    case RawFamily::Acat:
         return translate_acat(program, tokens);
-    case LegacyFamily::FastGwa:
+    case RawFamily::FastGwa:
         return translate_fastgwa(program, tokens);
-    case LegacyFamily::Mr:
+    case RawFamily::Mr:
         return translate_mr(program, tokens);
-    case LegacyFamily::Erm:
+    case RawFamily::Erm:
         return translate_erm(program, tokens);
-    case LegacyFamily::Ecojo:
+    case RawFamily::Ecojo:
         return translate_ecojo(program, tokens);
-    case LegacyFamily::Cojo:
+    case RawFamily::Cojo:
         return translate_cojo(program, tokens);
-    case LegacyFamily::Bat:
+    case RawFamily::Bat:
         return translate_bat(program, tokens);
-    case LegacyFamily::Mlma:
+    case RawFamily::Mlma:
         return translate_mlma(program, tokens);
-    case LegacyFamily::Reml:
+    case RawFamily::Reml:
         return translate_reml(program, tokens);
-    case LegacyFamily::He:
+    case RawFamily::He:
         return translate_he(program, tokens);
-    case LegacyFamily::Simulation:
+    case RawFamily::Simulation:
         return translate_simulation(program, tokens);
-    case LegacyFamily::BlupSnp:
+    case RawFamily::BlupSnp:
         return translate_blup_snp(program, tokens);
-    case LegacyFamily::HapmapDistance:
+    case RawFamily::HapmapDistance:
         return translate_hapmap_distance(program, tokens);
-    case LegacyFamily::PopulationPc:
+    case RawFamily::PopulationPc:
         return translate_population(program, tokens);
-    case LegacyFamily::Ld:
+    case RawFamily::Ld:
         return translate_ld(program, tokens);
-    case LegacyFamily::Data:
+    case RawFamily::Data:
         return translate_data(program, tokens);
-    case LegacyFamily::Grm:
+    case RawFamily::Grm:
         return translate_grm(program, tokens);
-    case LegacyFamily::None:
+    case RawFamily::None:
         break;
     }
     return fail("no analysis has been launched by the option(s)");

@@ -3,7 +3,7 @@
 """Differential tests for the typed `grm` command tree.
 
 The typed command tree is the only in-tree entry. Every differential row runs
-its legacy raw spelling on the pinned legacy reference binary (configured via
+its Raw spelling on the pinned legacy reference binary (configured via
 --reference or GCTA_LEGACY_REFERENCE) and the typed command on the current
 gcta; without a reference the old side is skipped with an explicit notice
 and only the typed side runs. Build rows compare the legacy construction
@@ -366,7 +366,7 @@ def check_artifacts(gcta, work, reference=None):
 
     # The shared region and single-SNP filters: the spaced fixture makes the
     # windows select a real marker subset, and every primary GRM artifact is
-    # compared byte for byte with the legacy raw invocation.
+    # compared byte for byte with the Raw invocation.
     region_prefix = Path(work) / "input" / "region_positions"
     write_plink(region_prefix, synthetic_markers())
     spread_marker_positions(region_prefix)

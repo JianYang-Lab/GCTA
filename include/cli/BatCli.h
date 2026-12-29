@@ -22,7 +22,7 @@ enum class BatAction {
 // Typed configuration of one `fastbat|mbat|acat` action. The parser fills
 // it directly; the runner maps it onto SBATWorkflow::Options,
 // MBATWorkflow::Options or acat_func without a legacy argv detour. Defaults
-// match the scientific defaults of the legacy raw flags; runtime_ and input_
+// match the scientific defaults of the Raw flags; runtime_ and input_
 // are the slices shared with the other typed families. The ACAT slice takes
 // no genotype input, no threads, and its --out is the exact output file name
 // rather than a prefix.

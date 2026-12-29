@@ -2,7 +2,7 @@
 
 """Differential tests for the typed `mlma` command tree.
 
-Every artifacts scenario runs the legacy raw-flag invocation and the
+Every artifacts scenario runs the Raw flag invocation and the
 `gcta mlma <action> ...` invocation of the same analysis, comparing
 the association artifact byte for byte (.mlma, or .loco.mlma for the loco
 action). Logs and console output are not compared: the new entry point does

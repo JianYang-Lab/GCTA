@@ -1,7 +1,7 @@
 // Unit tests for the root entry: grouped help, version line, retired-spelling
 // hints and top-level command typo suggestions.
 
-#include "cli/LegacyTranslator.h"
+#include "cli/RawTranslator.h"
 #include "cli/NextCli.h"
 
 #include "infra/version.h"
@@ -126,10 +126,10 @@ void check_root_help_flag_sections() {
     expect_wrapped_lines(raw_body);
 
     const std::vector<std::string> raw_tokens = split_words(raw_body);
-    const std::vector<std::string_view>& raw_view = cli::legacy_raw_flags();
+    const std::vector<std::string_view>& raw_view = cli::raw_flags();
     const std::vector<std::string> expected_raw(raw_view.begin(), raw_view.end());
     check(raw_tokens == expected_raw, "root help raw flag tokens differ from exported view");
-    check(raw_tokens.size() == 277, "root help legacy raw flag count differs");
+    check(raw_tokens.size() == 277, "root help Raw flag count differs");
     const char* const excluded_flags[] = {
         "--bed",
         "--bfile2",

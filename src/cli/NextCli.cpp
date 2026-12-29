@@ -14,7 +14,7 @@
 #include "cli/HapmapDistanceCli.h"
 #include "cli/HeCli.h"
 #include "cli/LdCli.h"
-#include "cli/LegacyTranslator.h"
+#include "cli/RawTranslator.h"
 #include "cli/MlmaCli.h"
 #include "cli/MrCli.h"
 #include "cli/PopulationCli.h"
@@ -271,7 +271,7 @@ void print_root_help() {
               << "\n"
                  "\n"
                  "Raw flags:\n";
-    print_wrapped_flag_list(legacy_raw_flags());
+    print_wrapped_flag_list(raw_flags());
     std::cout << "\nSee https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
 }
 
@@ -299,8 +299,8 @@ int run_next(int argc, char* argv[]) {
                     "'gcta grm build --config cfg.toml'");
         return 2;
     }
-    if (is_legacy_flag_invocation(argc, argv)) {
-        LegacyTranslateResult translated = translate_legacy_argv(argc, argv);
+    if (is_raw_flag_invocation(argc, argv)) {
+        RawTranslateResult translated = translate_raw_argv(argc, argv);
         if (!translated.ok_) {
             LOGGER.m(0, "Error: " + translated.error_message_);
             return 2;

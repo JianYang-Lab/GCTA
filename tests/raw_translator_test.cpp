@@ -2,7 +2,7 @@
 // Exercises every command family, flag rename, composed flag, default `--out`,
 // no-op omission, unsupported flag rejection, and conflict diagnostics.
 
-#include "cli/LegacyTranslator.h"
+#include "cli/RawTranslator.h"
 
 #include <algorithm>
 #include <iostream>
@@ -30,27 +30,27 @@ std::string join_argv(const std::vector<std::string>& argv) {
     return out;
 }
 
-cli::LegacyTranslateResult translate(const std::vector<std::string>& args) {
+cli::RawTranslateResult translate(const std::vector<std::string>& args) {
     std::vector<std::string> tokens = {"gcta"};
     tokens.insert(tokens.end(), args.begin(), args.end());
     std::vector<char*> argv;
     argv.reserve(tokens.size());
     for (std::string& token : tokens) argv.push_back(token.data());
-    return cli::translate_legacy_argv(static_cast<int>(argv.size()), argv.data());
+    return cli::translate_raw_argv(static_cast<int>(argv.size()), argv.data());
 }
 
-bool invoke_is_legacy(const std::vector<std::string>& args) {
+bool invoke_is_raw(const std::vector<std::string>& args) {
     std::vector<std::string> tokens = {"gcta"};
     tokens.insert(tokens.end(), args.begin(), args.end());
     std::vector<char*> argv;
     argv.reserve(tokens.size());
     for (std::string& token : tokens) argv.push_back(token.data());
-    return cli::is_legacy_flag_invocation(static_cast<int>(argv.size()), argv.data());
+    return cli::is_raw_flag_invocation(static_cast<int>(argv.size()), argv.data());
 }
 
 void expect_ok(const std::string& label, const std::vector<std::string>& input,
                const std::vector<std::string>& expected_tail) {
-    const cli::LegacyTranslateResult res = translate(input);
+    const cli::RawTranslateResult res = translate(input);
     std::vector<std::string> expected = {"gcta"};
     expected.insert(expected.end(), expected_tail.begin(), expected_tail.end());
     if (!check(res.ok_, label + ": expected ok, got error: " + res.error_message_)) return;
@@ -60,7 +60,7 @@ void expect_ok(const std::string& label, const std::vector<std::string>& input,
 
 void expect_error(const std::string& label, const std::vector<std::string>& input,
                   const std::string& needle = "") {
-    const cli::LegacyTranslateResult res = translate(input);
+    const cli::RawTranslateResult res = translate(input);
     if (!check(!res.ok_, label + ": expected failure, got [" + join_argv(res.argv_) + "]")) return;
     if (!needle.empty()) {
         check(res.error_message_.find(needle) != std::string::npos,
@@ -69,16 +69,16 @@ void expect_error(const std::string& label, const std::vector<std::string>& inpu
 }
 
 void check_detection() {
-    check(!invoke_is_legacy({}), "empty args is not legacy");
-    check(!invoke_is_legacy({"grm", "build"}), "typed command is not legacy");
-    check(!invoke_is_legacy({"--help"}), "--help is not legacy");
-    check(!invoke_is_legacy({"--version"}), "--version is not legacy");
-    check(!invoke_is_legacy({"--config", "a.toml"}), "--config is not legacy");
-    check(!invoke_is_legacy({"--config=a.toml"}), "--config= is not legacy");
-    check(invoke_is_legacy({"--bfile", "toy", "--make-grm"}), "--bfile starts legacy");
-    check(invoke_is_legacy({"--reml"}), "--reml starts legacy");
-    check(!cli::is_legacy_flag_invocation(1, nullptr), "null argv is not legacy");
-    check(!cli::translate_legacy_argv(1, nullptr).ok_, "null argv fails translation");
+    check(!invoke_is_raw({}), "empty args is not Raw");
+    check(!invoke_is_raw({"grm", "build"}), "typed command is not Raw");
+    check(!invoke_is_raw({"--help"}), "--help is not Raw");
+    check(!invoke_is_raw({"--version"}), "--version is not Raw");
+    check(!invoke_is_raw({"--config", "a.toml"}), "--config is not Raw");
+    check(!invoke_is_raw({"--config=a.toml"}), "--config= is not Raw");
+    check(invoke_is_raw({"--bfile", "toy", "--make-grm"}), "--bfile starts Raw");
+    check(invoke_is_raw({"--reml"}), "--reml starts Raw");
+    check(!cli::is_raw_flag_invocation(1, nullptr), "null argv is not Raw");
+    check(!cli::translate_raw_argv(1, nullptr).ok_, "null argv fails translation");
 }
 
 void check_grm_build() {
@@ -477,7 +477,7 @@ void check_noops_and_errors() {
 }
 
 void check_help_flag_views() {
-    const std::vector<std::string_view>& raw_flags = cli::legacy_raw_flags();
+    const std::vector<std::string_view>& raw_flags = cli::raw_flags();
     check(raw_flags.size() == 277, "raw help flag count must be 277");
     check(std::is_sorted(raw_flags.begin(), raw_flags.end()), "raw help flags must be sorted");
     check(std::adjacent_find(raw_flags.begin(), raw_flags.end()) == raw_flags.end(),

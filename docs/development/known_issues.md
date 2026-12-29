@@ -164,7 +164,7 @@ These are intentional for compatibility with the pinned reference binary.
   The reference exits 0 without artifacts for these no-`--make-grm`
   combinations, so producing the independently reference-pinned typed write
   artifacts is recorded as an intentional deviation in ADR 0003.
-  `cli.legacy_translator`, `cli.typed_grm.operations` and
+  `cli.raw_translator`, `cli.typed_grm.operations` and
   `cli.typed_grm.operation_errors` pin the routes and the multi-GRM rejection.
 - Bare Raw `--make-grm`, `--make-grm-d` and `--make-grm-xchr`: translation to
   plain `grm build` selected the older construction workflow instead of the
@@ -173,7 +173,7 @@ These are intentional for compatibility with the pinned reference binary.
   suffix. Gzip, inbred, F3, subpopulation, high-LD removal, dosage input and
   the six region filters keep their older-workflow route. The
   `bare_*_current` rows of `cli.typed_grm.v2_artifacts` compare current Raw
-  with typed v2 and with the reference, and `cli.legacy_translator`/`cli.grm_cli`
+  with typed v2 and with the reference, and `cli.raw_translator`/`cli.grm_cli`
   pin routing and help visibility.
 - v2 X-chromosome GRM `--dc`: the runner overwrote the raw-compatible
   construction value with the unset `--xchr-dc` default, silently ignoring an
@@ -481,7 +481,7 @@ These are intentional for compatibility with the pinned reference binary.
   dispatch read. The file that defined it (`src/cli/LegacyLdOptions.cpp`) was
   deleted with the old raw-flag parser, and typed `gcta ld ...` rejects
   `--ld-step` as a usage error (`tests/ld_cli_test.cpp`,
-  `tests/regression/test_new_ld_cli.py`). Raw mode differs: `LegacyTranslator`
+  `tests/regression/test_new_ld_cli.py`). Raw mode differs: `RawTranslator`
   treats `--ld-step` as a global compatibility no-op, so a raw invocation
   accepts and ignores it (though it cannot launch an analysis by itself).
   Nothing is left to fix in typed `ld`.

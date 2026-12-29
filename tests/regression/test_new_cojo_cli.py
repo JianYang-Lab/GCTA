@@ -2,7 +2,7 @@
 
 """Differential tests for the typed `gcta cojo` command tree.
 
-Every artifacts scenario runs the legacy raw-flag invocation and the
+Every artifacts scenario runs the Raw flag invocation and the
 `gcta cojo ...` invocation of the same analysis and compares the
 primary artifacts byte for byte. Logs and console output are not compared:
 the new entry point does not reproduce the legacy banner or footer. The

@@ -3,7 +3,7 @@
 """Differential tests for the typed `hapmap-distance` command.
 
 The command is a direct bypass that reads only the PLINK .bim file and writes
-the .genetdst artifact. Every artifacts scenario runs the legacy raw-flag
+the .genetdst artifact. Every artifacts scenario runs the Raw flag
 --hapmap-genet-dst invocation and the `gcta hapmap-distance ...`
 invocation of the same analysis against the current implementation, comparing
 the .genetdst artifact byte for byte at representative 1 and 4 thread
