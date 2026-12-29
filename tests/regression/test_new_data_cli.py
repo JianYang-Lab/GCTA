@@ -664,15 +664,15 @@ def check_artifacts(gcta, work, reference=None):
     )
     # The pinned reference segfaults on the raw --sum-geno-x --maf/--max-maf
     # combinations, so these rows pin the typed side alone. The filters keep
-    # the markers whose X-chromosome MAF passes the threshold, with the freq-x
-    # frequency as the oracle: a male counts one allele and a heterozygous
-    # male half. The table these rows used to pin as empty was the frequency
-    # cursor left at the kept count, not a property of the filter.
+    # the markers whose X-chromosome MAF falls in the inclusive threshold band,
+    # with the freq-x frequency as the oracle: a male counts one allele and a
+    # heterozygous male half. The table these rows used to pin as empty was the
+    # frequency cursor left at the kept count, not a property of the filter.
     x_maf = {index: min(frequency, 1.0 - frequency) for index, frequency, _ in x_frequency_rows()}
     for name, filter_arguments, keeps in (
-        ("sum_geno_x_maf", ["--maf", 0.4], lambda maf: maf > 0.4),
-        ("sum_geno_x_max_maf", ["--max-maf", 0.4], lambda maf: maf < 0.4),
-        ("sum_geno_x_max_maf_ceiling", ["--max-maf", 0.5], lambda maf: maf < 0.5),
+        ("sum_geno_x_maf", ["--maf", 0.4], lambda maf: maf >= 0.4),
+        ("sum_geno_x_max_maf", ["--max-maf", 0.4], lambda maf: maf <= 0.4),
+        ("sum_geno_x_max_maf_ceiling", ["--max-maf", 0.5], lambda maf: maf <= 0.5),
     ):
         output = run_gcta(
             gcta,

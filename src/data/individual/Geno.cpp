@@ -287,7 +287,7 @@ void Geno::init_keep() {
 
 //
 // true:  filtered; flase: not neccesory to filter
-bool Geno::filter_maf() {
+bool Geno::filter_maf(bool inclusive_bounds) {
     if ((opts_.min_maf_ != 0.0) || (opts_.max_maf_ != 0.5)) {
         LOGGER.i(0, "Computing allele frequencies...");
         std::vector<std::function<void(uint64_t*, int)>> call_backs;
@@ -303,7 +303,15 @@ bool Geno::filter_maf() {
         for (int index = 0; index != num_allele_frequencies; index++) {
             current_allele_frequency = a1_freq_[index];
             if (current_allele_frequency > 0.5) current_allele_frequency = 1.0 - current_allele_frequency;
-            if ((current_allele_frequency > maf_min_threshold) && (current_allele_frequency < maf_max_threshold)) {
+            // sum-geno-x keeps the same markers as freq-x, whose MAF band is
+            // inclusive; the other callers retain the legacy strict operators.
+            bool keep = false;
+            if (inclusive_bounds) {
+                keep = (current_allele_frequency >= maf_min_threshold) && (current_allele_frequency <= maf_max_threshold);
+            } else {
+                keep = (current_allele_frequency > maf_min_threshold) && (current_allele_frequency < maf_max_threshold);
+            }
+            if (keep) {
                 extract_index.push_back(index);
             }
         }
@@ -2365,7 +2373,7 @@ void Geno::process_main() {
             Pheno pheno;
             Marker marker;
             Geno geno(&pheno, &marker);
-            geno.filter_maf();
+            geno.filter_maf(true);
             // filter_maf leaves num_marker_freq_ at the number of SNPs kept,
             // which sum_geno_x reads as "every marker already summed".
             geno.num_marker_freq_ = 0;

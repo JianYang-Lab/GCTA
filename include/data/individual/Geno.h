@@ -153,7 +153,7 @@ class Geno {
     // Typed direct-call entry for the data operations; fills the neutral
     // loader state and dispatches through the shared process_main.
     static void process_data(const DataOperationOptions& options);
-    bool filter_maf();
+    bool filter_maf(bool inclusive_bounds = false);
 
     // CLI-neutral genotype input for the v2 loaders; configure_input()
     // replaces the static loader state with typed fields. BGEN/PGEN sources

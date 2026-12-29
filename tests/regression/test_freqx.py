@@ -8,6 +8,8 @@ and 4 threads. `sum-geno-x` stays PLINK-only, so the BGEN spelling is a typed
 usage rejection, and the autosome-only `no_x` row keeps its runtime failure.
 The MAF filter of `data sum-geno-x` sizes its table through the same male mask,
 so its kept SNPs are checked against the formulas over a 100-sample layout.
+Inclusive MAF boundaries are also checked against `data freq-x` on a fixture
+with monomorphic markers and exact positive threshold frequencies.
 """
 
 import argparse
@@ -349,6 +351,68 @@ def check_sum_geno_x_maf_filter(gcta, work_dir, threads):
     return output.with_suffix(".sum").read_bytes()
 
 
+# MAF 0 markers in both allele directions exercise the inclusive lower bound,
+# where filter_maf previously used strict > and dropped monomorphic markers.
+# Exact 0.3 and 0.4 MAFs pin both inclusive bounds against the freq-x oracle.
+MAF_BOUNDARY_MARKERS = [
+    make_maf_filter_marker((), 0),
+    [2] * len(MAF_FILTER_SEXES),
+    make_maf_filter_marker(set(range(10)), 20),
+    make_maf_filter_marker(set(range(25)), 20),
+    make_maf_filter_marker(set(range(25)), 25),
+    make_maf_filter_marker(set(range(30)), 30),
+    make_maf_filter_marker(set(range(35)), 35),
+]
+MAF_BOUNDARY_CASES = (
+    ("maf_zero", ("--maf", 0), 0.0, 0.5),
+    ("maf_zero_max", ("--maf", 0, "--max-maf", 0.4), 0.0, 0.4),
+    ("maf_exact", ("--maf", 0.3), 0.3, 0.5),
+    ("max_maf_exact", ("--max-maf", 0.3), 0.0, 0.3),
+)
+
+
+def check_sum_geno_x_maf_boundaries(gcta, work_dir, threads):
+    frequencies = [x_frequency(marker) for marker in MAF_BOUNDARY_MARKERS]
+    mafs = [min(frequency, 1.0 - frequency) for frequency in frequencies]
+    assert mafs == [0.0, 0.0, 0.2, 0.3, 1.0 / 3.0, 0.4, 7.0 / 15.0], mafs
+    prefix = write_x_plink(work_dir, "x", MAF_BOUNDARY_MARKERS, MAF_FILTER_SEXES)
+    outputs = []
+    for name, filter_arguments, minimum_maf, maximum_maf in MAF_BOUNDARY_CASES:
+        kept = [index for index, maf in enumerate(mafs) if minimum_maf <= maf <= maximum_maf]
+        freq_output = run_gcta(
+            gcta,
+            work_dir / "runs",
+            f"freq_{name}_t{threads}",
+            ["data", "freq-x", "--bfile", prefix, *filter_arguments],
+            threads=threads,
+        )
+        sum_output = run_gcta(
+            gcta,
+            work_dir / "runs",
+            f"sum_{name}_t{threads}",
+            ["data", "sum-geno-x", "--bfile", prefix, *filter_arguments],
+            threads=threads,
+        )
+        freq_rows = read_table(freq_output.with_suffix(".frq"))
+        assert freq_rows[0] == FREQ_X_HEADER
+        sum_path = sum_output.with_suffix(".sum")
+        sum_rows = read_table(sum_path)
+        expected_snps = [f"rs{index}" for index in kept]
+        freq_snps = [fields[1] for fields in freq_rows[1:]]
+        sum_snps = [fields[1] for fields in sum_rows[1:]]
+        assert freq_snps == expected_snps, f"{name} threads={threads}: freq-x kept {freq_snps}"
+        assert sum_snps == expected_snps, f"{name} threads={threads}: sum-geno-x kept {sum_snps}"
+        assert_sum_rows(
+            sum_rows,
+            [MAF_BOUNDARY_MARKERS[index] for index in kept],
+            MAF_FILTER_SEXES,
+            f"maf boundary {name} threads={threads}",
+            indices=kept,
+        )
+        outputs.append(sum_path.read_bytes())
+    return tuple(outputs)
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA X-chromosome frequency regression tests")
     parser.add_argument("--gcta", required=True)
@@ -405,6 +469,9 @@ def main():
         single = check_sum_geno_x_maf_filter(args.gcta, work / "single", 1)
         multi = check_sum_geno_x_maf_filter(args.gcta, work / "multi", 4)
         assert single == multi, "sum-geno-x --maf changed the kept SNPs with the thread count"
+        boundary_single = check_sum_geno_x_maf_boundaries(args.gcta, work / "boundary_single", 1)
+        boundary_multi = check_sum_geno_x_maf_boundaries(args.gcta, work / "boundary_multi", 4)
+        assert boundary_single == boundary_multi, "sum-geno-x boundary MAF output changed with the thread count"
     elif args.scenario != "no_x":
         single = check_output(args.gcta, work / "single", 1, **configurations[args.scenario])
         multi = check_output(args.gcta, work / "multi", 4, **configurations[args.scenario])
