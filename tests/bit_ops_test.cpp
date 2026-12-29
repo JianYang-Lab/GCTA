@@ -112,6 +112,12 @@ bool test_interleave_and_reverse() {
             std::cerr << "interleave_zeros32 boundary mismatch" << std::endl;
             return false;
         }
+        // The SWAR fallback is exposed as infra::detail so it is verified on
+        // this host too, where the runtime dispatch would pick pdep.
+        if (infra::detail::interleave_zeros32_swar(sample) != reference_interleave(sample)) {
+            std::cerr << "swar fallback boundary mismatch" << std::endl;
+            return false;
+        }
     }
     for (std::uint64_t i = 0; i < 16384; i++) {
         const std::uint64_t word = i * 6364136223846793005ULL + 1442695040888963407ULL;

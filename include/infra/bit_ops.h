@@ -40,4 +40,12 @@ std::uint64_t interleave_zeros32(std::uint32_t value);
 // src/infra/arch/bit_ops.cpp with the target's instruction or multiversioning.
 std::uint32_t count_trailing_zeros64(std::uint64_t value);
 
+namespace detail {
+
+// The software fallback of interleave_zeros32. Declared here so a test can
+// exercise it on a host whose runtime dispatch would choose another kernel.
+std::uint64_t interleave_zeros32_swar(std::uint32_t value);
+
+} // namespace detail
+
 } // namespace infra

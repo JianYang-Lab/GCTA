@@ -15,9 +15,10 @@
 
 namespace infra {
 
-#if GCTA_X86_BMI2_DISPATCH || !GCTA_SIMD_NEON_CRYPTO
-namespace {
+namespace detail {
 
+// Kept unconditionally compilable: the fallback is a plain scalar loop, so a
+// test can call it on a host whose dispatch selects a different kernel.
 std::uint64_t interleave_zeros32_swar(std::uint32_t value) {
     std::uint64_t expanded = value;
     expanded = (expanded | (expanded << 16)) & 0x0000FFFF0000FFFFULL;
@@ -28,8 +29,7 @@ std::uint64_t interleave_zeros32_swar(std::uint32_t value) {
     return expanded;
 }
 
-} // namespace
-#endif
+} // namespace detail
 
 #if GCTA_X86_BMI2_DISPATCH
 namespace {
@@ -49,7 +49,7 @@ std::uint64_t interleave_zeros32(std::uint32_t value) {
     // every clone so _pdep_u64 fails the default clone's target check. The
     // function-local static initialises once, safely across threads.
     static std::uint64_t (*const kernel)(std::uint32_t) =
-        __builtin_cpu_supports("bmi2") ? &interleave_zeros32_bmi2 : &interleave_zeros32_swar;
+        __builtin_cpu_supports("bmi2") ? &interleave_zeros32_bmi2 : &detail::interleave_zeros32_swar;
     return kernel(value);
 }
 #elif GCTA_SIMD_NEON_CRYPTO
@@ -61,7 +61,7 @@ std::uint64_t interleave_zeros32(std::uint32_t value) {
 }
 #else
 std::uint64_t interleave_zeros32(std::uint32_t value) {
-    return interleave_zeros32_swar(value);
+    return detail::interleave_zeros32_swar(value);
 }
 #endif
 
