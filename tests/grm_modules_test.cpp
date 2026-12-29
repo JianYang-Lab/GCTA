@@ -392,8 +392,8 @@ bool test_grm_builder_metal_subpopulation_edges() {
     metal_context.backend = gcta_linalg::BackendKind::Metal;
     metal_context.num_threads = 1;
     const metal_test::MetalInitOutcome init = metal_test::check_metal_test_subcheck(metal_context);
-    if (metal_test::metal_subcheck_skipped(init)) return true;
-    if (init != metal_test::MetalInitOutcome::Ready) return false;
+    if (!metal_test::metal_subcheck_skipped(init) && init != metal_test::MetalInitOutcome::Ready) return false;
+    const bool run_metal = init == metal_test::MetalInitOutcome::Ready;
     gcta_linalg::ExecutionContext cpu_context;
     cpu_context.num_threads = 1;
 
@@ -411,28 +411,39 @@ bool test_grm_builder_metal_subpopulation_edges() {
     for (std::size_t scenario = 0; scenario < scenarios.size(); scenario++) {
         const std::vector<int>& keep = scenarios[scenario];
         const std::string& name = names[scenario];
-        const BuilderProductRun metal = run_builder_product(metal_context, (directory / (name + "_metal")).string(), keep);
         const BuilderProductRun cpu = run_builder_product(cpu_context, (directory / (name + "_cpu")).string(), keep);
         const int num_indi = static_cast<int>(keep.size());
-        const auto expected_artifact = metal.expected_matrix_.topLeftCorner(num_indi, num_indi);
+        const auto expected_artifact = cpu.expected_matrix_.topLeftCorner(num_indi, num_indi);
         std::string expected_ids;
         for (int sample : keep) expected_ids += "F1\tI" + std::to_string(sample) + "\n";
 
-        const bool passed =
-            check(matrices_close(metal.full_matrix_, metal.expected_matrix_, 2e-6),
-                  "Metal subpopulation full product contains an invalid triangle") &&
+        // CPU oracle checks run on every host, including without Metal.
+        bool passed =
             check(matrices_close(cpu.full_matrix_, cpu.expected_matrix_, 2e-6),
                   "CPU subpopulation full product differs from its oracle") &&
-            check(matrices_close(metal.artifact_.matrix_, expected_artifact, 2e-6),
-                  "Metal subpopulation GRM artifact differs from its oracle") &&
-            check(matrices_close(cpu.artifact_.matrix_, metal.artifact_.matrix_, 2e-6) &&
-                      matrices_close(cpu.artifact_.counts_, metal.artifact_.counts_, 0.0),
-                  "CPU and Metal subpopulation GRM artifacts differ") &&
-            check(cpu.ids_ == metal.ids_ && metal.ids_ == expected_ids, "CPU and Metal subpopulation GRM IDs differ") &&
+            check(matrices_close(cpu.artifact_.matrix_, expected_artifact, 2e-6),
+                  "CPU subpopulation GRM artifact differs from its oracle") &&
+            check(cpu.ids_ == expected_ids, "CPU subpopulation GRM IDs differ") &&
             check(keep.size() != 0 ||
-                      (std::filesystem::file_size(metal.output_prefix_ + ".grm.bin") == 0 &&
-                       std::filesystem::file_size(metal.output_prefix_ + ".grm.N.bin") == 0),
-                  "Zero-match Metal GRM artifacts are not empty");
+                      (std::filesystem::file_size(cpu.output_prefix_ + ".grm.bin") == 0 &&
+                       std::filesystem::file_size(cpu.output_prefix_ + ".grm.N.bin") == 0),
+                  "Zero-match CPU GRM artifacts are not empty");
+        if (run_metal) {
+            const BuilderProductRun metal = run_builder_product(metal_context, (directory / (name + "_metal")).string(), keep);
+            passed =
+                check(matrices_close(metal.full_matrix_, metal.expected_matrix_, 2e-6),
+                      "Metal subpopulation full product contains an invalid triangle") &&
+                check(matrices_close(cpu.artifact_.matrix_, metal.artifact_.matrix_, 2e-6) &&
+                          matrices_close(cpu.artifact_.counts_, metal.artifact_.counts_, 0.0),
+                      "CPU and Metal subpopulation GRM artifacts differ") &&
+                check(cpu.ids_ == metal.ids_ && metal.ids_ == expected_ids,
+                      "CPU and Metal subpopulation GRM IDs differ") &&
+                check(keep.size() != 0 ||
+                          (std::filesystem::file_size(metal.output_prefix_ + ".grm.bin") == 0 &&
+                           std::filesystem::file_size(metal.output_prefix_ + ".grm.N.bin") == 0),
+                      "Zero-match Metal GRM artifacts are not empty") &&
+                passed;
+        }
         if (!passed) {
             std::filesystem::remove_all(directory);
             return false;
