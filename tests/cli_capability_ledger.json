@@ -759,7 +759,7 @@
             "cli.cojo_cli",
             "cli.typed_cojo.errors"
           ],
-          "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.next_cojo.errors pins unknown-option rejection"
+          "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.typed_cojo.errors pins unknown-option rejection"
         },
         {
           "id": "cond+sblup",
@@ -769,7 +769,7 @@
             "cli.cojo_cli",
             "cli.typed_cojo.errors"
           ],
-          "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.next_cojo.errors pins unknown-option rejection"
+          "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.typed_cojo.errors pins unknown-option rejection"
         },
         {
           "id": "top+p",
@@ -790,7 +790,7 @@
             "analysis.cojo_matrix.top_snps",
             "cli.typed_cojo.artifacts"
           ],
-          "coverage_note": "the two oracles pin backward elimination and the forced p=0.5 diagnostic separately; the direct equivalence case is the backward_top_snps scenario of cli.next_cojo.artifacts"
+          "coverage_note": "the two oracles pin backward elimination and the forced p=0.5 diagnostic separately; the direct equivalence case is the backward_top_snps scenario of cli.typed_cojo.artifacts"
         },
         {
           "id": "joint+backward",
@@ -802,7 +802,7 @@
             "cli.typed_entry.contract",
             "cli.typed_cojo.artifacts"
           ],
-          "coverage_note": "backward pins the selection-plus-joint artifact path, joint_only pins the joint-only artifact set; the direct differential check is the joint_backward scenario of cli.next_cojo.artifacts"
+          "coverage_note": "backward pins the selection-plus-joint artifact path, joint_only pins the joint-only artifact set; the direct differential check is the joint_backward scenario of cli.typed_cojo.artifacts"
         },
         {
           "id": "restrict+sblup",
@@ -1792,7 +1792,7 @@
             "recode-transposed",
             "sum-geno-x"
           ],
-          "notes": "same spelling on the five v2-backed actions: overrides the .bim component of a single --bfile and is rejected beside --mbfile (pinned by cli.v2_flags.components and cli.next_data.artifacts)"
+          "notes": "same spelling on the five v2-backed actions: overrides the .bim component of a single --bfile and is rejected beside --mbfile (pinned by cli.v2_flags.components, cli.typed_data.artifacts and cli.typed_data.errors)"
         },
         "--fam": {
           "kind": "rename",
@@ -1804,7 +1804,7 @@
             "recode-transposed",
             "sum-geno-x"
           ],
-          "notes": "same spelling on the five v2-backed actions: overrides the .fam component of a single --bfile and is rejected beside --mbfile (pinned by cli.v2_flags.components and cli.next_data.artifacts)"
+          "notes": "same spelling on the five v2-backed actions: overrides the .fam component of a single --bfile and is rejected beside --mbfile (pinned by cli.v2_flags.components, cli.typed_data.artifacts and cli.typed_data.errors)"
         },
         "--ssq": {
           "kind": "noop",
@@ -2581,9 +2581,10 @@
           "resolution": "the byte oracle pins the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the new build command runs GRMConstructionWorkflow unless --part/--sparse-cutoff selects the v2 builder, which is the separate grm_v2 family",
           "oracle_tests": [
             "cli.typed_grm.artifacts",
-            "cli.typed_entry.contract"
+            "cli.typed_entry.contract",
+            "cli.typed_grm.v2_artifacts"
           ],
-          "coverage_note": "cli.next_grm.artifacts compares against the non-v2 legacy triggers only; cli.dispatch pins that the bare trigger still takes the v2 path with different (close but not byte-compared) output, and the grm_v2 family pins the typed v2 dispatch"
+          "coverage_note": "cli.typed_grm.artifacts compares against the non-v2 legacy triggers only; cli.typed_grm.v2_artifacts bare_additive pins that the raw bare --make-grm trigger takes the v2 builder path and matches the typed --part 1 1 builder byte for byte, the grm_v2 family pins the typed v2 dispatch, and no registered test compares the bare-trigger v2 output against the legacy-only trigger output"
         },
         {
           "id": "f3+gz",
@@ -2594,7 +2595,7 @@
             "cli.typed_grm.artifacts",
             "cli.grm_cli"
           ],
-          "coverage_note": "make-grm-formats pins the f3 binary values; the f3_gz_direct and f3_gz_gzip scenarios of cli.next_grm.artifacts pin both order equivalences byte for byte and cli.grm_cli pins that both spellings parse with diagonal_f3_ set"
+          "coverage_note": "the f3 scenario of cli.typed_grm.artifacts pins the f3 binary values; the f3_gz_direct and f3_gz_gzip scenarios of cli.typed_grm.artifacts pin both order equivalences byte for byte and cli.grm_cli pins that both spellings parse with diagonal_f3_ set"
         },
         {
           "id": "rm-high-ld+construction",
@@ -2605,7 +2606,7 @@
             "cli.typed_grm.artifacts",
             "cli.grm_cli"
           ],
-          "coverage_note": "cli.flag_error.grm pins the legacy range diagnostic, the rm_high_ld scenario of cli.next_grm.artifacts pins artifact identity, cli.grm_cli pins the new range and NaN/Inf rejection"
+          "coverage_note": "no registered test pins the legacy range diagnostic; the rm_high_ld scenario of cli.typed_grm.artifacts pins artifact identity, and cli.grm_cli pins the new range and NaN/Inf rejection"
         },
         {
           "id": "subpopu+algorithm1",
@@ -2615,7 +2616,7 @@
             "grm.subpopulation",
             "cli.typed_grm.artifacts"
           ],
-          "coverage_note": "grm.subpopulation pins the algorithm-0 subpopulation oracle; cli.next_grm.artifacts pins byte-identical subpopulation artifacts on both paths"
+          "coverage_note": "grm.subpopulation pins the algorithm-0 subpopulation oracle; cli.typed_grm.artifacts pins byte-identical subpopulation artifacts on both paths"
         },
         {
           "id": "xchr+dominance",
@@ -2626,7 +2627,7 @@
             "cli.grm_cli",
             "cli.typed_grm.errors"
           ],
-          "coverage_note": "grm.xchr pins the X-chromosome values themselves; cli.grm_cli pins the parser conflict and cli.next_grm.errors pins the exit-2-without-log contract"
+          "coverage_note": "grm.xchr pins the X-chromosome values themselves; cli.grm_cli pins the parser conflict and cli.typed_grm.errors pins the exit-2-without-log contract"
         },
         {
           "id": "dosage-part-sparse",
@@ -3111,6 +3112,7 @@
           ],
           "oracle_tests": [
             "cli.typed_grm.operations",
+            "analysis.grm_matrix.operations",
             "grm.cutoff_without_counts"
           ]
         },
@@ -3152,7 +3154,8 @@
             }
           ],
           "oracle_tests": [
-            "cli.typed_grm.operations"
+            "cli.typed_grm.operations",
+            "analysis.grm_matrix.operations"
           ]
         },
         "unify": {
@@ -3185,7 +3188,8 @@
             }
           ],
           "oracle_tests": [
-            "cli.typed_grm.operations"
+            "cli.typed_grm.operations",
+            "analysis.grm_matrix.operations"
           ]
         },
         "subtract": {
@@ -3377,7 +3381,7 @@
           "commands": [
             "cutoff"
           ],
-          "notes": "same spelling; additionally writes <out>.family.txt and <out>.singleton.txt (pinned by cli.v2_flags.pruning and cli.next_grm.operations cutoff_detail)"
+          "notes": "same spelling; additionally writes <out>.family.txt and <out>.singleton.txt (pinned by analysis.grm_matrix.operations and cli.typed_grm.operations cutoff_detail)"
         },
         "--grm-singleton": {
           "kind": "command_alias",
@@ -3385,7 +3389,7 @@
           "commands": [
             "singleton"
           ],
-          "notes": "the flag value becomes the required positional cutoff and the detail output is inherent there (pinned by cli.v2_flags.pruning and cli.next_grm.operations singleton)"
+          "notes": "the flag value becomes the required positional cutoff and the detail output is inherent there (pinned by analysis.grm_matrix.operations and cli.typed_grm.operations singleton)"
         },
         "--unify-grm": {
           "kind": "command_alias",
@@ -3393,7 +3397,7 @@
           "commands": [
             "unify"
           ],
-          "notes": "the --mgrm list carries the inputs; per-input <name>_<out-basename> artifacts without count files (pinned by cli.v2_flags.grm_merge and cli.next_grm.operations unify)"
+          "notes": "the --mgrm list carries the inputs; per-input <name>_<out-basename> artifacts without count files (pinned by analysis.grm_matrix.operations and cli.typed_grm.operations)"
         },
         "--subtract-grm": {
           "kind": "command_alias",
@@ -3401,7 +3405,7 @@
           "commands": [
             "subtract"
           ],
-          "notes": "the --mgrm list must hold exactly two binary GRMs with identical ordered IDs (pinned by cli.v2_flags.grm_merge and cli.next_grm.operations subtract)"
+          "notes": "the --mgrm list must hold exactly two binary GRMs with identical ordered IDs (pinned by analysis.grm_matrix.operations and cli.typed_grm.operations subtract)"
         },
         "--save-ram": {
           "kind": "rename",
@@ -3409,7 +3413,7 @@
           "commands": [
             "prune-big-k"
           ],
-          "notes": "the dense big-K pruning role: the legacy dense prune path behind --save-ram is exactly prune-big-k --threshold, pinned with the flag present by cli.next_grm.operations prune_big_k/prune_big_k_filtered; the LD mapping keeps its workflow default and does not expose it"
+          "notes": "the dense big-K pruning role: the legacy dense prune path behind --save-ram is exactly prune-big-k --threshold, pinned with the flag present by cli.typed_grm.operations prune_big_k/prune_big_k_filtered; the LD mapping keeps its workflow default and does not expose it"
         }
       },
       "legacy_flag_prefixes": [],
@@ -3952,7 +3956,7 @@
           "commands": [
             "build"
           ],
-          "reason": "the bare dominance v2 trigger writes the dense .d.grm set over the full sample without a partition; the typed builder expresses it as the dominance flag with the full-sample partition --part 1 1 (pinned by grm.dominance and cli.next_grm.v2_artifacts bare_dominance)"
+          "reason": "the bare dominance v2 trigger writes the dense .d.grm set over the full sample without a partition; the typed builder expresses it as the dominance flag with the full-sample partition --part 1 1 (pinned by grm.dominance and cli.typed_grm.v2_artifacts bare_dominance)"
         },
         "--noblas": {
           "kind": "noop",
@@ -4029,7 +4033,7 @@
         "--make-grm": {
           "new_cli": "--part 1 1",
           "owner": "grm_build",
-          "role": "the v2 bare additive dense role of the grm_build-owned construction trigger: no partition and no sparsity is the full-sample --part 1 1 run of the typed builder (pinned by cli.next_grm.v2_artifacts bare_additive)"
+          "role": "the v2 bare additive dense role of the grm_build-owned construction trigger: no partition and no sparsity is the full-sample --part 1 1 run of the typed builder (pinned by cli.typed_grm.v2_artifacts bare_additive)"
         },
         "--make-grm-alg": {
           "new_cli": "--algorithm",
@@ -4039,7 +4043,7 @@
         "--make-grm-xchr": {
           "new_cli": "--xchr --part 1 1",
           "owner": "grm_build",
-          "role": "the v2 bare X-chromosome dense role of the grm_build-owned construction trigger: the typed builder expresses it as the X flag with the full-sample partition, sex input riding on --update-sex (pinned by cli.next_grm.v2_artifacts bare_xchr)"
+          "role": "the v2 bare X-chromosome dense role of the grm_build-owned construction trigger: the typed builder expresses it as the X flag with the full-sample partition, sex input riding on --update-sex (pinned by cli.typed_grm.v2_artifacts bare_xchr)"
         },
         "--max-maf": {
           "new_cli": "--max-maf",
@@ -5728,7 +5732,7 @@
             "cli.typed_entry.contract",
             "cli.typed_he.artifacts"
           ],
-          "coverage_note": "bivar_missing and hereg-bivar pin the legacy correction on both entry points' shared oracle, and the swapped/multigrm scenarios of cli.next_he.artifacts pin byte identity including the correction"
+          "coverage_note": "bivar_missing pins the shared bivariate oracle, and the bivariate_swapped_traits and bivariate_mgrm scenarios of cli.typed_he.artifacts pin byte identity including the correction"
         },
         {
           "id": "mgrm-sample-count",
@@ -5738,7 +5742,7 @@
             "analysis.he_matrix.grm_errors",
             "cli.typed_he.errors"
           ],
-          "coverage_note": "grm_errors pins the legacy diagnostic on the shared path and cli.next_he.errors pins the exit-1-with-log contract of runtime failures"
+          "coverage_note": "grm_errors pins the legacy diagnostic on the shared path and cli.typed_he.errors pins the exit-1-with-log contract of runtime failures"
         },
         {
           "id": "trait-positions",
@@ -5747,9 +5751,10 @@
           "oracle_tests": [
             "cli.typed_reml.errors",
             "cli.typed_he.artifacts",
+            "cli.typed_he.errors",
             "cli.he_cli"
           ],
-          "coverage_note": "cli.flag_error.reml pins the legacy diagnostics, cli.he_cli pins the typed defaults and every rejection, and the default/explicit_traits/swapped_traits scenarios of cli.next_he.artifacts pin all three spellings byte for byte"
+          "coverage_note": "no registered test pins the legacy diagnostics for one, equal or non-positive trait positions; cli.he_cli pins the typed defaults and every rejection, cli.typed_he.errors pins the exit-2-without-log contract, and the bivariate_default, bivariate_explicit_traits and bivariate_swapped_traits scenarios of cli.typed_he.artifacts pin all three spellings byte for byte"
         },
         {
           "id": "univariate-trait-column",
@@ -5760,7 +5765,7 @@
             "cli.he_cli",
             "cli.typed_he.artifacts"
           ],
-          "coverage_note": "the multigrm oracle pins the trait-1 default path, cli.he_cli pins the typed mapping, the trait-1 default and the 0/negative/non-numeric rejections, and the univariate_mpheno scenario of cli.next_he.artifacts pins `--HEreg --mpheno 2` vs `he univariate --mpheno 2` byte for byte"
+          "coverage_note": "the multigrm oracle pins the trait-1 default path, cli.he_cli pins the typed mapping, the trait-1 default and the 0/negative/non-numeric rejections, and the univariate_mpheno scenario of cli.typed_he.artifacts pins `--HEreg --mpheno 2` vs `he univariate --mpheno 2` byte for byte"
         },
         {
           "id": "unknown-option-rejection",
@@ -5770,7 +5775,7 @@
             "cli.typed_he.errors",
             "cli.he_cli"
           ],
-          "coverage_note": "cli.he_cli pins the parser-level rejections and cli.next_he.errors pins the exit-2-without-log contract on the real binary"
+          "coverage_note": "cli.he_cli pins the parser-level rejections and cli.typed_he.errors pins the exit-2-without-log contract on the real binary"
         }
       ],
       "required_interactions": [
@@ -6650,7 +6655,7 @@
             "cli.mlma_cli",
             "cli.typed_mlma.artifacts"
           ],
-          "coverage_note": "analysis.mlma_internal_grm pins the constructed-GRM numerics on the shared oracle, workflow.mlma pins the legacy trigger, cli.mlma_cli pins the optional input rule and the --input-format rejection without a GRM, and the model_constructed scenario of cli.next_mlma.artifacts pins byte identity"
+          "coverage_note": "analysis.mlma_internal_grm pins the constructed-GRM numerics on the shared oracle, workflow.mlma pins the legacy trigger, cli.mlma_cli pins the optional input rule and the --input-format rejection without a GRM, and the model_constructed scenario of cli.typed_mlma.artifacts pins byte identity"
         },
         {
           "id": "inbred-construction-mode",
@@ -6660,7 +6665,7 @@
             "cli.mlma_cli",
             "cli.typed_mlma.artifacts"
           ],
-          "coverage_note": "cli.mlma_cli pins the typed mapping, the default and the grm/mgrm rejections, cli.next_mlma.errors pins the exit-2-without-log contract of the inbred_with_grm combination, and the model_constructed_inbred_next smoke run of cli.next_mlma.artifacts pins that the option reaches the workflow and writes the full association table"
+          "coverage_note": "cli.mlma_cli pins the typed mapping, the default and the grm/mgrm rejections, cli.typed_mlma.errors pins the exit-2-without-log contract of the inbred_with_grm combination, and the model_constructed_inbred_next smoke run of cli.typed_mlma.artifacts pins that the option reaches the workflow and writes the full association table"
         },
         {
           "id": "subtract-grm-pairing",
@@ -6674,7 +6679,7 @@
             "cli.typed_mlma.errors",
             "cli.typed_mlma.artifacts"
           ],
-          "coverage_note": "the subtract_with_mgrm oracle pins the legacy diagnostic on the legacy path, cli.mlma_cli and cli.next_mlma.errors pin the parse-time rejections, and the model_subtract scenario of cli.next_mlma.artifacts pins the subtraction byte for byte"
+          "coverage_note": "the subtract_with_mgrm scenario of analysis.mlma_matrix.errors pins the typed parse-time diagnostic (no registered test pins the legacy runtime diagnostic); cli.mlma_cli and cli.typed_mlma.errors pin the parse-time rejections, and the model_subtract scenario of cli.typed_mlma.artifacts pins the subtraction byte for byte"
         },
         {
           "id": "grm-format-spellings",
@@ -6684,7 +6689,7 @@
             "cli.mlma_cli",
             "cli.typed_mlma.artifacts"
           ],
-          "coverage_note": "cli.mlma_cli pins the typed values and the default, and the model_grm_gz scenario of cli.next_mlma.artifacts pins `--grm-gz` vs `--grm --input-format gz` byte for byte"
+          "coverage_note": "cli.mlma_cli pins the typed values and the default, and the model_grm_gz scenario of cli.typed_mlma.artifacts pins `--grm-gz` vs `--grm --input-format gz` byte for byte"
         },
         {
           "id": "no-adjust-aliases",
@@ -6696,7 +6701,7 @@
             "analysis.mlma_matrix.no_adjust",
             "cli.typed_mlma.artifacts"
           ],
-          "coverage_note": "the two legacy oracles pin both spellings against the numerical oracle, and the no_adjust scenario of cli.next_mlma.artifacts pins both legacy runs against the new one"
+          "coverage_note": "the two legacy oracles pin both spellings against the numerical oracle, and the no_adjust scenario of cli.typed_mlma.artifacts pins both legacy runs against the new one"
         },
         {
           "id": "disabled-option-suppression",
@@ -6706,7 +6711,7 @@
             "cli.mlma_cli",
             "cli.typed_mlma.errors"
           ],
-          "coverage_note": "cli.mlma_cli pins the parser-level rejections of the full surface and cli.next_mlma.errors pins the exit-2-without-log contract on the real binary"
+          "coverage_note": "cli.mlma_cli pins the parser-level rejections of the full surface and cli.typed_mlma.errors pins the exit-2-without-log contract on the real binary"
         },
         {
           "id": "reml-only-solver-fields",
@@ -6718,7 +6723,7 @@
             "cli.reml_cli",
             "cli.he_cli"
           ],
-          "coverage_note": "cli.mlma_cli pins the rejections and the help absence, cli.next_mlma.errors pins the binary contract, and cli.reml_cli/cli.he_cli keep pinning the unchanged REML/HE registration the shared helper still provides"
+          "coverage_note": "cli.mlma_cli pins the rejections and the help absence, cli.typed_mlma.errors pins the binary contract, and cli.reml_cli/cli.he_cli keep pinning the unchanged REML/HE registration the shared helper still provides"
         },
         {
           "id": "shared-solver-slice",
@@ -6730,7 +6735,7 @@
             "cli.mlma_cli",
             "cli.typed_mlma.artifacts"
           ],
-          "coverage_note": "analysis.mlma_oracle.mlma and cli.legacy.differential pin the legacy modifier semantics, cli.mlma_cli pins the typed mapping, and the model_solver/model_solver_flags/model_diagonal scenarios of cli.next_mlma.artifacts pin the renamed spellings byte for byte"
+          "coverage_note": "analysis.mlma_oracle.mlma pins the numerical oracle, cli.mlma_cli pins the typed mapping, and the model_solver/model_solver_flags/model_diagonal scenarios of cli.typed_mlma.artifacts run the legacy raw modifier spellings on the pinned reference and pin the renamed spellings byte for byte"
         },
         {
           "id": "loco-single-chromosome",
@@ -6740,7 +6745,7 @@
             "analysis.mlma_matrix.errors",
             "cli.typed_mlma.errors"
           ],
-          "coverage_note": "the loco_single_chromosome oracle pins the legacy diagnostic on the shared path and cli.next_mlma.errors pins the exit-1-with-log contract"
+          "coverage_note": "the loco_single_chromosome oracle pins the legacy diagnostic on the shared path and cli.typed_mlma.errors pins the exit-1-with-log contract"
         },
         {
           "id": "dosage-filter-validation",
