@@ -329,6 +329,16 @@ bool Geno::filter_maf(bool inclusive_bounds) {
             count_markers_[index] = count_markerso[cur_index];
         }
 
+        // sum-geno-x accepts an empty inclusive-MAF result and writes a
+        // header-only table. Other callers keep Marker's empty-input error.
+        if (extract_index.empty() && inclusive_bounds) {
+            LOGGER.i(0, "0 SNPs remain from --maf or --max-maf,  ");
+            num_marker_freq_ = 0;
+            b_freq_filtered_ = true;
+            num_finished_markers_ = 0;
+            return true;
+        }
+
         marker_->keep_extracted_index(extract_index);
 
         LOGGER.i(0, std::to_string(extract_index.size()) + " SNPs remain from --maf or --max-maf,  ");
@@ -2376,10 +2386,18 @@ void Geno::process_main() {
             geno.filter_maf(true);
             // filter_maf leaves num_marker_freq_ at the number of SNPs kept,
             // which sum_geno_x reads as "every marker already summed".
+            const bool empty_after_filter = geno.b_freq_filtered_ && geno.a1_freq_.empty();
             geno.num_marker_freq_ = 0;
-            LOGGER.i(0, "Summing up genotypes based on sex");
-            call_backs.emplace_back(std::bind(&Geno::sum_geno_x, &geno, std::placeholders::_1, std::placeholders::_2));
-            geno.loop_64block(marker.get_extract_index(), call_backs);
+            if (empty_after_filter) {
+                // sum_geno_x opens .sum and writes its header before returning
+                // for zero markers, matching freq-x's empty-table behavior.
+                geno.sum_geno_x(nullptr, 0);
+                LOGGER.i(0, "Saved 0 SNPs.");
+            } else {
+                LOGGER.i(0, "Summing up genotypes based on sex");
+                call_backs.emplace_back(std::bind(&Geno::sum_geno_x, &geno, std::placeholders::_1, std::placeholders::_2));
+                geno.loop_64block(marker.get_extract_index(), call_backs);
+            }
             LOGGER.i(0, "Summary has been saved.");
         }
     }

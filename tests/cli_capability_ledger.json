@@ -1520,7 +1520,7 @@
           "artifacts": [
             {
               "suffix": ".sum",
-              "condition": "per-SNP genotype sums by sex"
+              "condition": "per-SNP genotype sums by sex; a MAF filter that retains no SNP writes the header only and exits 0, matching freq-x"
             }
           ],
           "oracle_tests": [

@@ -118,6 +118,8 @@ Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Orac
 | `raw-illumina` | no genotype input | `raw_illumina::convert` | `.map`, `.ped` |
 | `test-covar` | no genotype or phenotype input | `Covar` design-matrix diagnostic | `.log` only |
 
+When the `sum-geno-x` MAF filter retains no marker, the action exits 0 and writes a header-only `.sum`, matching the empty-table behavior of `freq-x`; the filter does not turn the empty result into the generic `no SNP remains` error.
+
 PLINK is `--bfile`/`--mbfile`; BGEN is `--bgen` or `--mbgen` with `--sample`; PGEN is `--pfile`, `--bpfile`, `--mpfile` or `--mbpfile`; a dosage pair is `--dosage-mach`, `--dosage-mach-gz` or `--dosage-beagle` with their dosage and information files. The data actions follow the shared loader rule above: `freq-v1`, `recode` and a PLINK `make-bed` forced onto `GenotypeData` by a legacy single-SNP/region filter require numeric codes; the v2 actions through `Marker::read_bim` map `X`/`Y`/`XY`/`MT` instead. Two boundaries are deliberate rejections, pinned by `cli.typed_data.artifacts` and `cli.typed_data.errors`: `make-bed` accepts a single-file `--bgen` only (the reference's `--mbgen` make-bed output is corrupt and its raw PGEN make-bed runs produced no valid artifacts), and `sum-geno-x` stays PLINK-only (the reference's BGEN/PGEN products are wrong).
 
 | Option | Range / values | Default | Actions |

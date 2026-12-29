@@ -185,6 +185,37 @@ def check_sum_output(gcta, work_dir, threads):
     return output.with_suffix(".sum")
 
 
+def check_sum_empty(gcta, work_dir, threads):
+    prefix = make_fixture(work_dir)
+    freq = run_gcta(
+        gcta,
+        work_dir / "runs",
+        f"freq_empty_t{threads}",
+        ["data", "freq-x", "--bfile", prefix, "--max-maf", 0.1],
+        threads=threads,
+    )
+    typed = run_gcta(
+        gcta,
+        work_dir / "runs",
+        f"sum_empty_typed_t{threads}",
+        ["data", "sum-geno-x", "--bfile", prefix, "--max-maf", 0.1],
+        threads=threads,
+    )
+    raw = run_gcta(
+        gcta,
+        work_dir / "runs",
+        f"sum_empty_raw_t{threads}",
+        ["--bfile", prefix, "--max-maf", 0.1, "--sum-geno-x"],
+        threads=threads,
+    )
+    assert read_table(freq.with_suffix(".frq")) == [FREQ_X_HEADER]
+    assert read_table(typed.with_suffix(".sum")) == [SUM_HEADER]
+    assert read_table(raw.with_suffix(".sum")) == [SUM_HEADER]
+    assert typed.with_suffix(".sum").read_bytes() == raw.with_suffix(".sum").read_bytes()
+    assert "Saved 0 SNPs." in Path(f"{typed}.log").read_text(encoding="utf-8")
+    return typed.with_suffix(".sum").read_bytes()
+
+
 def build_sexes(kept_count, num_unknown):
     # Runs of three mix males and females inside 32-sample genotype words.
     sexes = [1 if (index // 3) % 2 == 0 else 2 for index in range(kept_count)]
@@ -460,6 +491,9 @@ def main():
         single = check_sum_output(args.gcta, work / "single", 1)
         multi = check_sum_output(args.gcta, work / "multi", 4)
         assert single.read_bytes() == multi.read_bytes()
+        empty_single = check_sum_empty(args.gcta, work / "empty_single", 1)
+        empty_multi = check_sum_empty(args.gcta, work / "empty_multi", 4)
+        assert empty_single == empty_multi, "empty sum-geno-x output changed with the thread count"
         # Kept sample counts of 33 and 64 exercise the two-word boundary where
         # the 64-bit male bitmap is narrower than the 32-sample genotype words;
         # 130 exercises multiple full words plus partial-word tails.

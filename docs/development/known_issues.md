@@ -144,6 +144,13 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- `data sum-geno-x` empty MAF result: `filter_maf` used Marker's generic
+  `no SNP remains` error, so an empty filter exited 1 without a table while
+  `freq-x` wrote a header-only file. The inclusive sum-geno-x filter now
+  bypasses only that empty-result rejection and writes a header-only `.sum`
+  with exit 0; other commands keep their empty-input errors and nonempty
+  outputs are unchanged. `geno.sum_x` checks typed and Raw output at 1 and 4
+  threads, while `geno.sum_x_maf` keeps the nonempty oracle checks.
 - Raw `--grm <prefix> --grm-cutoff <x>` with write modifiers: the translator
   sent the invocation to streaming `grm cutoff`, which rejects `--grm-adj`,
   `--dc`, `--update-sex`, `--grm-gz` and `--mgrm*`. Pure cutoff keeps that
