@@ -452,6 +452,30 @@ def check_errors(gcta, work):
         "rm_high_ld_nan",
         ["build", "--bfile", prefix, "--out", "rm_high_ld_nan", "--rm-high-ld", "nan", "--threads", 1],
     )
+    # The legacy --make-grm-v1 spelling shares the (0, 1) exclusive range of
+    # the legacy source, now reported as a parse-time usage error without log.
+    for tag, value in (("zero", "0"), ("one", "1"), ("negative", "-0.5"), ("above_one", "1.5")):
+        name = f"legacy_rm_high_ld_{tag}"
+        legacy_output = work / name
+        legacy_code = run_next(
+            gcta,
+            work,
+            name,
+            [
+                "--bfile",
+                str(prefix),
+                "--make-grm-v1",
+                "--rm-high-ld",
+                value,
+                "--out",
+                str(legacy_output),
+            ],
+        )
+        assert legacy_code == 2, f"{name}: expected usage error exit 2, got {legacy_code}"
+        assert not Path(f"{legacy_output}.log").exists(), f"{name}: usage error created a log file"
+        assert not Path(f"{legacy_output}.grm.bin").exists(), f"{name}: usage error wrote output"
+        legacy_console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert "--rm-high-ld must be a finite value in (0, 1)" in legacy_console, legacy_console
     expect_error(
         "output_format_unknown",
         ["build", "--bfile", prefix, "--out", "output_format_unknown", "--output-format", "text", "--threads", 1],
@@ -857,6 +881,36 @@ def check_v2_artifacts(gcta, work, reference=None):
         old_suffixes=(".grm.bin", ".grm.N.bin", ".grm.id"),
         threads=4,
     )
+
+    # The reference's bare --make-grm trigger selected the v2 builder, while
+    # the legacy-only --make-grm-v1 trigger stayed on the construction
+    # workflow. The typed --part 1 1 run is the pinned v2-builder role
+    # (bare_additive); compare it against the current legacy-only raw trigger
+    # on a polymorphic fixture. Both write the same IDs and counts, and their
+    # GRM values agree within single-precision rounding rather than byte for
+    # byte.
+    polymorphic_markers = [row for row in synthetic_markers() if len(set(row)) > 1]
+    polymorphic_prefix = Path(work) / "input" / "v2_polymorphic"
+    write_plink(polymorphic_prefix, polymorphic_markers)
+    v2_builder = run_gcta(
+        gcta,
+        work,
+        "bare_vs_legacy_only_v2",
+        ["grm", "build", "--bfile", polymorphic_prefix, "--part", "1", "1"],
+        threads=4,
+        thread_flag="--threads",
+    )
+    legacy_only = run_gcta(
+        gcta,
+        work,
+        "bare_vs_legacy_only_legacy",
+        ["--bfile", polymorphic_prefix, "--make-grm-v1"],
+        threads=4,
+    )
+    assert Path(f"{v2_builder}.part_1_1.grm.id").read_bytes() == Path(f"{legacy_only}.grm.id").read_bytes()
+    assert Path(f"{v2_builder}.part_1_1.grm.N.bin").read_bytes() == Path(f"{legacy_only}.grm.N.bin").read_bytes()
+    assert_grm_equal(f"{v2_builder}.part_1_1", legacy_only)
+    print("Passed typed grm build v2/legacy-workflow equivalence: bare_vs_legacy_only")
 
     sparse = (".grm.sp", ".grm.id")
     pair(

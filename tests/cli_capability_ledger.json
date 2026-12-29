@@ -2584,7 +2584,7 @@
             "cli.typed_entry.contract",
             "cli.typed_grm.v2_artifacts"
           ],
-          "coverage_note": "cli.typed_grm.artifacts compares against the non-v2 legacy triggers only; cli.typed_grm.v2_artifacts bare_additive pins that the raw bare --make-grm trigger takes the v2 builder path and matches the typed --part 1 1 builder byte for byte, the grm_v2 family pins the typed v2 dispatch, and no registered test compares the bare-trigger v2 output against the legacy-only trigger output"
+          "coverage_note": "cli.typed_grm.artifacts compares against the non-v2 legacy triggers only; cli.typed_grm.v2_artifacts bare_additive pins that the raw bare --make-grm trigger takes the v2 builder path and matches the typed --part 1 1 builder byte for byte, its bare_vs_legacy_only case compares that v2-builder output against the legacy-only --make-grm-v1 workflow output (identical IDs and counts, GRM values equal within single-precision rounding), and the grm_v2 family pins the typed v2 dispatch"
         },
         {
           "id": "f3+gz",
@@ -2606,7 +2606,7 @@
             "cli.typed_grm.artifacts",
             "cli.grm_cli"
           ],
-          "coverage_note": "no registered test pins the legacy range diagnostic; the rm_high_ld scenario of cli.typed_grm.artifacts pins artifact identity, and cli.grm_cli pins the new range and NaN/Inf rejection"
+          "coverage_note": "the legacy_rm_high_ld_zero/one/negative/above_one cases of cli.typed_grm.errors pin the legacy --make-grm-v1 --rm-high-ld range diagnostic (exit 2, no log, no output) outside (0, 1); the rm_high_ld scenario of cli.typed_grm.artifacts pins artifact identity, and cli.grm_cli pins the new range and NaN/Inf rejection"
         },
         {
           "id": "subpopu+algorithm1",
