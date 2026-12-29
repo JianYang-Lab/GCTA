@@ -6,7 +6,7 @@
 #if GCTA_SIMD_NEON_CRYPTO
 #include <arm_neon.h>
 #endif
-#if GCTA_ISA_X86_TARGET_FM
+#if GCTA_X86_BMI2_DISPATCH
 #include <x86intrin.h>
 #endif
 #if GCTA_ISA_WIN64_BITSCAN
@@ -15,7 +15,7 @@
 
 namespace infra {
 
-#if GCTA_ISA_X86_TARGET_FM || !GCTA_SIMD_NEON_CRYPTO
+#if GCTA_X86_BMI2_DISPATCH || !GCTA_SIMD_NEON_CRYPTO
 namespace {
 
 std::uint64_t interleave_zeros32_swar(std::uint32_t value) {
@@ -31,16 +31,26 @@ std::uint64_t interleave_zeros32_swar(std::uint32_t value) {
 } // namespace
 #endif
 
-#if GCTA_ISA_X86_TARGET_FM
-__attribute__((target("default")))
-std::uint64_t interleave_zeros32(std::uint32_t value) {
-    return interleave_zeros32_swar(value);
-}
+#if GCTA_X86_BMI2_DISPATCH
+namespace {
 
 __attribute__((target("bmi2")))
 std::uint64_t
-interleave_zeros32(std::uint32_t value) {
+interleave_zeros32_bmi2(std::uint32_t value) {
     return _pdep_u64(value, 0x5555555555555555U);
+}
+
+} // namespace
+
+std::uint64_t interleave_zeros32(std::uint32_t value) {
+    // Neither two target() definitions nor target_clones worked here: the
+    // former emitted no IFUNC resolver in a translation unit with no caller,
+    // leaving the pdep clone uncalled, and the latter compiles one body for
+    // every clone so _pdep_u64 fails the default clone's target check. The
+    // function-local static initialises once, safely across threads.
+    static std::uint64_t (*const kernel)(std::uint32_t) =
+        __builtin_cpu_supports("bmi2") ? &interleave_zeros32_bmi2 : &interleave_zeros32_swar;
+    return kernel(value);
 }
 #elif GCTA_SIMD_NEON_CRYPTO
 // Over GF(2), squaring a polynomial inserts a zero between every bit, so ARM64
@@ -55,18 +65,7 @@ std::uint64_t interleave_zeros32(std::uint32_t value) {
 }
 #endif
 
-#if GCTA_ISA_X86_TARGET_FM
-__attribute__((target("default")))
-std::uint32_t count_trailing_zeros64(std::uint64_t value) {
-    return static_cast<std::uint32_t>(__builtin_ctzll(value));
-}
-
-__attribute__((target("bmi")))
-std::uint32_t
-count_trailing_zeros64(std::uint64_t value) {
-    return static_cast<std::uint32_t>(__builtin_ctzll(value));
-}
-#elif GCTA_ISA_WIN64_BITSCAN
+#if GCTA_ISA_WIN64_BITSCAN
 std::uint32_t count_trailing_zeros64(std::uint64_t value) {
     unsigned long trailing_zeros = 0;
     _BitScanForward64(&trailing_zeros, value);

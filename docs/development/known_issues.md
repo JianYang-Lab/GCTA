@@ -144,6 +144,17 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- Bit interleave BMI2 path in `src/infra/arch/bit_ops.cpp`: two-definition
+  `target("default")`/`target("bmi2")` multiversioning stops emitting an
+  IFUNC resolver in a translation unit with no caller of the function, so
+  moving it out of `Geno.cpp` in `8523060a` left the pdep clone dead and every
+  call taking the SWAR path. `count_trailing_zeros64` carried two identical
+  bodies. The interleave now selects between a `target("bmi2")` pdep kernel
+  and SWAR through a function-local static pointer (`target_clones` compiles
+  one body for every clone, where `_pdep_u64` fails the default clone's
+  target check); the trailing-zero count is one function. On a BMI2 host
+  calls reach the pdep kernel and forcing the SWAR pointer passes
+  `bit_ops_test`; results are unchanged either way.
 - `reml bivariate --cvblup` segfaulted: the bivariate workflow fits and
   predicts from the sparse stacked components and passes an empty dense
   component list, which the cross-validation step indexed in
