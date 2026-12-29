@@ -1888,7 +1888,7 @@ def check_operations(gcta, work, reference=None):
         (".grm.gz", ".grm.id"),
         threads=4,
     )
-    op(
+    _, combined_typed = op(
         "write_combined",
         "write",
         [
@@ -1927,6 +1927,70 @@ def check_operations(gcta, work, reference=None):
         standard,
         threads=4,
     )
+
+    # Raw cutoff with write modifiers must reach the same full workflow even
+    # without --make-grm. The typed baseline above is reference-differential;
+    # the reference's no-make-grm form itself writes no artifacts (documented
+    # in ADR 0003), so compare current Raw against that typed baseline.
+    raw_combined = run_gcta(
+        gcta,
+        work,
+        "raw_cutoff_combined",
+        [
+            "--grm",
+            source,
+            "--keep",
+            keep,
+            "--remove",
+            remove,
+            "--grm-cutoff",
+            0.5,
+            "--grm-adj",
+            0.05,
+            "--update-sex",
+            sex,
+            "--dc",
+            1,
+        ],
+        threads=4,
+    )
+    for suffix in standard:
+        assert Path(f"{raw_combined}{suffix}").read_bytes() == Path(f"{combined_typed}{suffix}").read_bytes(), (
+            f"Raw cutoff/write modifiers differ on {suffix}"
+        )
+
+    # Pure cutoff keeps its streaming v2 route; a gzip input with adjustment
+    # uses write rather than failing on cutoff's unsupported --input-format.
+    raw_cutoff = run_gcta(gcta, work, "raw_cutoff_streaming", ["--grm", source, "--grm-cutoff", 0.5])
+    typed_cutoff = run_gcta(
+        gcta,
+        work,
+        "raw_cutoff_streaming_typed",
+        ["grm", "cutoff", "--grm", source, "--grm-cutoff", 0.5],
+        thread_flag="--threads",
+    )
+    for suffix in standard:
+        assert Path(f"{raw_cutoff}{suffix}").read_bytes() == Path(f"{typed_cutoff}{suffix}").read_bytes(), (
+            f"Raw streaming cutoff differs on {suffix}"
+        )
+    raw_gz = run_gcta(
+        gcta,
+        work,
+        "raw_cutoff_gz_adjustment",
+        ["--grm-gz", gzip_source, "--grm-cutoff", 0.5, "--grm-adj", 0.05],
+    )
+    typed_gz = run_gcta(
+        gcta,
+        work,
+        "raw_cutoff_gz_adjustment_typed",
+        ["grm", "write", "--grm", gzip_source, "--input-format", "gz", "--grm-cutoff", 0.5, "--grm-adj", 0.05],
+        thread_flag="--threads",
+    )
+    for suffix in standard:
+        assert Path(f"{raw_gz}{suffix}").read_bytes() == Path(f"{typed_gz}{suffix}").read_bytes(), (
+            f"Raw gzip cutoff/adjustment differs on {suffix}"
+        )
+
     # A multi-GRM write merges over the common samples, so the keep and remove
     # lists index the merged matrix. The pinned reference indexed it by the
     # position in the first GRM, so this row checks the typed output against
@@ -2093,6 +2157,14 @@ def check_operation_errors(gcta, work):
     expect_usage("missing_cutoff", ["cutoff", "--grm", "missing", "--out", "missing_cutoff"])
     expect_usage("dc_without_sex", ["write", "--grm", "missing", "--dc", 1, "--out", "dc_without_sex"])
     expect_usage("multi_cutoff", ["write", "--mgrm", "missing", "--grm-cutoff", 0.5, "--out", "multi_cutoff"])
+    raw_multi_code = run_next(
+        gcta,
+        work,
+        "raw_multi_cutoff",
+        ["--mgrm-bin", "missing", "--grm-cutoff", 0.5, "--out", "raw_multi_cutoff"],
+    )
+    assert raw_multi_code == 2, f"Raw multi-GRM cutoff: expected usage exit 2, got {raw_multi_code}"
+    assert not (work / "raw_multi_cutoff.log").exists(), "Raw multi-GRM cutoff created a log"
     expect_usage("pca_zero", ["pca", 0, "--grm", "missing", "--out", "pca_zero"])
     expect_usage("legacy_v2_flag", ["unify", "--mgrm", "missing", "--unify-grm", "--out", "legacy_v2_flag"])
     for value in ("nan", "inf"):

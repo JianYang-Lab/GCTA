@@ -3454,6 +3454,16 @@
       },
       "interactions": [
         {
+          "id": "raw-cutoff-write-modifiers",
+          "legacy": "with no --make-grm trigger, cutoff plus write modifiers exited 0 without artifacts; current Raw incorrectly selected streaming cutoff and rejected --grm-adj/--dc/--grm-gz/--mgrm",
+          "resolution": "pure Raw cutoff keeps streaming v2; cutoff with --grm-adj, --dc, --update-sex, --grm-gz or --mgrm* selects the full write workflow. Producing typed write artifacts instead of the reference's no-op is an intentional deviation, checked against the reference-pinned typed write baseline",
+          "oracle_tests": [
+            "cli.legacy_translator",
+            "cli.typed_grm.operations",
+            "cli.typed_grm.operation_errors"
+          ]
+        },
+        {
           "id": "manipulation-order",
           "legacy": "GRMWorkflow applies keep, remove, cutoff, sex, adjustment, dc, then subset after read/merge",
           "resolution": "write maps every field onto the same workflow and does not reorder operations",

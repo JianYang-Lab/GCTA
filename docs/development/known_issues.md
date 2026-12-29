@@ -144,6 +144,15 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- Raw `--grm <prefix> --grm-cutoff <x>` with write modifiers: the translator
+  sent the invocation to streaming `grm cutoff`, which rejects `--grm-adj`,
+  `--dc`, `--update-sex`, `--grm-gz` and `--mgrm*`. Pure cutoff keeps that
+  route; cutoff with any of those modifiers now falls back to `grm write`.
+  The reference exits 0 without artifacts for these no-`--make-grm`
+  combinations, so producing the independently reference-pinned typed write
+  artifacts is recorded as an intentional deviation in ADR 0003.
+  `cli.legacy_translator`, `cli.typed_grm.operations` and
+  `cli.typed_grm.operation_errors` pin the routes and the multi-GRM rejection.
 - Bare Raw `--make-grm`, `--make-grm-d` and `--make-grm-xchr`: translation to
   plain `grm build` selected the older construction workflow instead of the
   reference's full-sample v2 builder. A hidden internal full-sample marker now

@@ -160,6 +160,19 @@ void check_grm_input() {
               {"grm", "singleton", "0.05", "--grm", "g", "--out", "o"});
     expect_ok("grm cutoff v2", {"--grm", "g", "--grm-cutoff", "0.025", "--out", "o"},
               {"grm", "cutoff", "--grm", "g", "--grm-cutoff", "0.025", "--out", "o"});
+    expect_ok("grm cutoff adjustment routes write",
+              {"--grm", "g", "--grm-cutoff", "0.025", "--grm-adj", "0.5", "--out", "o"},
+              {"grm", "write", "--grm", "g", "--grm-cutoff", "0.025", "--grm-adj", "0.5", "--out", "o"});
+    expect_ok("grm cutoff dc routes write",
+              {"--grm", "g", "--grm-cutoff", "0.025", "--dc", "0", "--update-sex", "s.txt", "--out", "o"},
+              {"grm", "write", "--grm", "g", "--grm-cutoff", "0.025", "--dc", "0", "--update-sex", "s.txt",
+               "--out", "o"});
+    expect_ok("grm cutoff gz routes write",
+              {"--grm-gz", "g", "--grm-cutoff", "0.025", "--out", "o"},
+              {"grm", "write", "--grm", "g", "--input-format", "gz", "--grm-cutoff", "0.025", "--out", "o"});
+    expect_ok("grm cutoff mgrm routes write",
+              {"--mgrm-bin", "list.txt", "--grm-cutoff", "0.025", "--out", "o"},
+              {"grm", "write", "--mgrm", "list.txt", "--grm-cutoff", "0.025", "--out", "o"});
     expect_ok("grm cutoff detail",
               {"--grm", "g", "--grm-cutoff", "0.025", "--cutoff-detail", "--make-grm", "--out", "o"},
               {"grm", "cutoff", "--grm", "g", "--grm-cutoff", "0.025", "--cutoff-detail", "--out", "o"});

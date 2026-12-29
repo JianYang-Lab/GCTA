@@ -1693,11 +1693,15 @@ LegacyTranslateResult translate_grm_input(const std::string& program, const Lega
     const bool is_big_k_sparse = tokens.has("--make-bK-sparse");
     const bool has_make_grm_write =
         tokens.any_of({"--make-grm", "--make-grm-bin", "--make-grm-v1", "--make-grm-gz"});
+    const bool has_write_modifiers = tokens.any_of({"--grm-adj", "--dc", "--update-sex", "--grm-gz",
+                                                    "--mgrm", "--mgrm-bin", "--mgrm-gz"});
 
     // `--grm-singleton <x>` historically paired with `--make-grm` is still singleton.
+    // Cutoff with write-only modifiers also needs the full write workflow;
+    // without them, pure cutoff keeps the streaming v2 route.
     const bool is_write_only =
-        has_make_grm_write && !is_singleton && !is_pca && !is_align && !is_unify && !is_subtract &&
-        !is_big_k && !is_big_k_sparse;
+        (has_make_grm_write || (tokens.has("--grm-cutoff") && has_write_modifiers)) && !is_singleton &&
+        !is_pca && !is_align && !is_unify && !is_subtract && !is_big_k && !is_big_k_sparse;
 
     // Pure `--grm <prefix> --grm-cutoff <x>` (without `--make-grm*`, `--grm-adj`,
     // `--dc`, `--grm-gz`, `--mgrm*`, `--pca`) selects the streaming v2 `grm cutoff`.
