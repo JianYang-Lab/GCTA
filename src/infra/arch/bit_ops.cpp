@@ -17,6 +17,21 @@ namespace infra {
 
 namespace detail {
 
+// Kept unconditionally compilable: the fallback is plain scalar SWAR, so a
+// test can call it on a host whose compiler provides the builtin.
+std::uint64_t reverse_bits64_swar(std::uint64_t value) {
+    std::uint64_t xor_diff = 0;
+    value = (value << 32) | (value >> 32);
+    value = ((value & 0x0001FFFF0001FFFFULL) << 15) | ((value & 0xFFFE0000FFFE0000ULL) >> 17);
+    xor_diff = (value ^ (value >> 10)) & 0x003F801F003F801FULL;
+    value = (xor_diff | (xor_diff << 10)) ^ value;
+    xor_diff = (value ^ (value >> 4)) & 0x0E0384210E038421ULL;
+    value = (xor_diff | (xor_diff << 4)) ^ value;
+    xor_diff = (value ^ (value >> 2)) & 0x2248884222488842ULL;
+    value = (xor_diff | (xor_diff << 2)) ^ value;
+    return value;
+}
+
 // Kept unconditionally compilable: the fallback is a plain scalar loop, so a
 // test can call it on a host whose dispatch selects a different kernel.
 std::uint64_t interleave_zeros32_swar(std::uint32_t value) {
@@ -62,6 +77,16 @@ std::uint64_t interleave_zeros32(std::uint32_t value) {
 #else
 std::uint64_t interleave_zeros32(std::uint32_t value) {
     return detail::interleave_zeros32_swar(value);
+}
+#endif
+
+#if GCTA_ISA_BUILTIN_BITREVERSE64
+std::uint64_t reverse_bits64(std::uint64_t value) {
+    return __builtin_bitreverse64(value);
+}
+#else
+std::uint64_t reverse_bits64(std::uint64_t value) {
+    return detail::reverse_bits64_swar(value);
 }
 #endif
 

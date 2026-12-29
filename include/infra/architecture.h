@@ -132,3 +132,15 @@
 #else
   #define GCTA_ISA_MSVC_POPCNT 0
 #endif
+
+// Compiler bit-reverse builtin (RBIT on ARM64): GCC and Clang expose
+// __builtin_bitreverse64 when the target provides it.
+#if defined(__has_builtin)
+  #if __has_builtin(__builtin_bitreverse64)
+    #define GCTA_ISA_BUILTIN_BITREVERSE64 1
+  #else
+    #define GCTA_ISA_BUILTIN_BITREVERSE64 0
+  #endif
+#else
+  #define GCTA_ISA_BUILTIN_BITREVERSE64 0
+#endif

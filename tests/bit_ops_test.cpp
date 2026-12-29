@@ -98,6 +98,12 @@ bool test_interleave_and_reverse() {
             std::cerr << "reverse_bits64 mismatch for " << sample << std::endl;
             return false;
         }
+        // The SWAR fallback is exposed as infra::detail so it is verified on
+        // this host too, where the compiler may select the builtin.
+        if (infra::detail::reverse_bits64_swar(sample) != reference_reverse(sample)) {
+            std::cerr << "reverse_bits64 swar fallback mismatch for " << sample << std::endl;
+            return false;
+        }
     }
     for (int bit = 0; bit < 32; bit++) {
         const std::uint32_t single = static_cast<std::uint32_t>(1U << bit);
@@ -122,6 +128,7 @@ bool test_interleave_and_reverse() {
     for (std::uint64_t i = 0; i < 16384; i++) {
         const std::uint64_t word = i * 6364136223846793005ULL + 1442695040888963407ULL;
         if (infra::reverse_bits64(word) != reference_reverse(word)) return false;
+        if (infra::detail::reverse_bits64_swar(word) != reference_reverse(word)) return false;
         const std::uint32_t low = static_cast<std::uint32_t>(word >> 16);
         if (infra::interleave_zeros32(low) != reference_interleave(low)) return false;
     }
