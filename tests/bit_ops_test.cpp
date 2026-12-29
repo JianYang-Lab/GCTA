@@ -46,7 +46,7 @@ bool same_sex_counts(const infra::SexGenoCounts& left, const infra::SexGenoCount
 bool same_x_counts(const infra::XFreqCounts& left, const infra::XFreqCounts& right) {
     return left.even_ct_ == right.even_ct_ && left.odd_ct_ == right.odd_ct_ &&
            left.both_ct_ == right.both_ct_ && left.odd_ct_m_ == right.odd_ct_m_ &&
-           left.both_ct_m_ == right.both_ct_m_;
+           left.both_ct_m_ == right.both_ct_m_ && left.male_het_ct_ == right.male_het_ct_;
 }
 
 bool same_autosome_counts(const infra::AutosomeFreqCounts& left, const infra::AutosomeFreqCounts& right) {
@@ -82,6 +82,7 @@ void reference_word_counts(const std::vector<std::uint64_t>& words,
             x_freq.both_ct_ += both_bit;
             x_freq.odd_ct_m_ += low_bit & mask_bit;
             x_freq.both_ct_m_ += both_bit & mask_bit;
+            x_freq.male_het_ct_ += high_bit & (1 - low_bit) & (1 - mask_bit);
 
             autosome.odd_ct_ += low_bit;
             autosome.even_ct_ += high_bit;

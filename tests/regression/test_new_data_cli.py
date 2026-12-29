@@ -45,7 +45,7 @@ from plink import synthetic_markers, write_plink
 from test_bgen_coverage import ALT_HARD_CALL_THRESHOLD, RECODE_MARKERS, SOFT_MARKERS, write_probability_bgen
 from test_bgen_coverage import write_x_fixture as write_bgen_x_fixture
 from test_dosage import write_fixture as write_dosage_fixture
-from test_freqx import MARKERS as X_SUM_MARKERS
+from test_freqx import expected_rows as x_frequency_rows
 from test_freqx import make_fixture as make_x_fixture
 from test_new_cojo_cli import run_next
 from test_raw import make_fixture as make_raw_fixture
@@ -663,15 +663,16 @@ def check_artifacts(gcta, work, reference=None):
         new_writer_line=sum_line,
     )
     # The pinned reference segfaults on the raw --sum-geno-x --maf/--max-maf
-    # combinations, so these rows pin the typed side alone. The action's MAF
-    # filter is a legacy quirk kept verbatim: its basis degenerates to 0.5 per
-    # marker, so any --maf above zero drops every marker and only
-    # --max-maf 0.5 keeps them (matching the in-tree raw path byte for byte
-    # before the raw interface was retired).
-    for name, filter_arguments, keep_all in (
-        ("sum_geno_x_maf", ["--maf", 0.3], False),
-        ("sum_geno_x_max_maf", ["--max-maf", 0.4], False),
-        ("sum_geno_x_max_maf_ceiling", ["--max-maf", 0.5], True),
+    # combinations, so these rows pin the typed side alone. The filters keep
+    # the markers whose X-chromosome MAF passes the threshold, with the freq-x
+    # frequency as the oracle: a male counts one allele and a heterozygous
+    # male half. The table these rows used to pin as empty was the frequency
+    # cursor left at the kept count, not a property of the filter.
+    x_maf = {index: min(frequency, 1.0 - frequency) for index, frequency, _ in x_frequency_rows()}
+    for name, filter_arguments, keeps in (
+        ("sum_geno_x_maf", ["--maf", 0.4], lambda maf: maf > 0.4),
+        ("sum_geno_x_max_maf", ["--max-maf", 0.4], lambda maf: maf < 0.4),
+        ("sum_geno_x_max_maf_ceiling", ["--max-maf", 0.5], lambda maf: maf < 0.5),
     ):
         output = run_gcta(
             gcta,
@@ -681,7 +682,7 @@ def check_artifacts(gcta, work, reference=None):
             thread_flag="--threads",
         )
         snps = [line.split()[1] for line in output.with_suffix(".sum").read_text(encoding="utf-8").splitlines()][1:]
-        expected_snps = [f"rs{index}" for index in range(len(X_SUM_MARKERS))] if keep_all else []
+        expected_snps = [f"rs{index}" for index in sorted(x_maf) if keeps(x_maf[index])]
         assert snps == expected_snps, f"{name}: .sum SNP set {snps} != {expected_snps}"
     pair(
         "sum_geno_x_pheno",

@@ -6,6 +6,8 @@
 products; every row is checked against independent per-marker formulas at 1
 and 4 threads. `sum-geno-x` stays PLINK-only, so the BGEN spelling is a typed
 usage rejection, and the autosome-only `no_x` row keeps its runtime failure.
+The MAF filter of `data sum-geno-x` sizes its table through the same male mask,
+so its kept SNPs are checked against the formulas over a 100-sample layout.
 """
 
 import argparse
@@ -147,13 +149,15 @@ def expected_sum_counts(markers, sexes):
     return expected
 
 
-def assert_sum_rows(rows, markers, sexes, label):
+def assert_sum_rows(rows, markers, sexes, label, indices=None):
     assert rows[0] == SUM_HEADER
+    if indices is None:
+        indices = range(len(markers))
     expected = expected_sum_counts(markers, sexes)
     assert len(rows) == len(expected) + 1, f"{label}: got {len(rows) - 1} markers, expected {len(expected)}"
     male_total = sum(1 for sex in sexes if sex == 1)
     female_total = sum(1 for sex in sexes if sex == 2)
-    for fields, (index, expected_counts) in zip(rows[1:], enumerate(expected), strict=False):
+    for fields, index, expected_counts in zip(rows[1:], indices, expected, strict=False):
         assert fields[:5] == ["23", f"rs{index}", str(1000 + index), "A", "G"]
         observed = [int(value) for value in fields[5:]]
         assert all(count >= 0 for count in observed[4:]), f"{label} rs{index}: negative female counts {observed[4:]}"
@@ -255,6 +259,96 @@ def check_sum_layout(gcta, work_dir, label, kept_count, num_unknown, seed):
         assert_sum_rows(read_table(permuted_sum), permuted_markers, permuted_sexes, f"{label}/{variant} permuted")
 
 
+# The MAF filter of sum-geno-x sizes its table through Geno::freq64_x, which
+# expands the 64-sample male bitmap over 32-sample genotype words: 100 samples
+# take four genotype words from two mask words, and the males of the second
+# genotype word are the ones a mis-strided expansion mislabels. Males carry one
+# allele and females two, so 50 + 100 = 150 alleles fix every frequency.
+MAF_FILTER_SEXES = [1] * 50 + [2] * 50
+MAF_FILTER_THRESHOLD = 0.3
+
+
+def make_maf_filter_marker(male_carriers, female_alleles, male_missing=(), female_missing=(), male_hets=()):
+    """One X-chromosome marker over MAF_FILTER_SEXES.
+
+    Male carriers are homozygous A1 at the given male positions, male_hets are
+    heterozygous male calls. Female A1 alleles are spread over homozygous
+    carriers from the tenth female on, plus one heterozygous carrier for an odd
+    count, so the allele count follows from the counts alone.
+    """
+    row = []
+    for index, sex in enumerate(MAF_FILTER_SEXES):
+        if index in male_missing or index in female_missing:
+            row.append(None)
+        elif sex == 1:
+            row.append(2 if index in male_carriers else (1 if index in male_hets else 0))
+        else:
+            position = index - 60
+            if 0 <= position < female_alleles // 2:
+                row.append(2)
+            elif position == female_alleles // 2 and female_alleles % 2:
+                row.append(1)
+            else:
+                row.append(0)
+    return row
+
+
+def x_frequency(marker, sexes=MAF_FILTER_SEXES):
+    """Independent X-chromosome A1 frequency: a male counts one allele."""
+    dosage = 0.0
+    valid_n = male_valid_n = male_hom_alt_n = male_het_n = 0
+    for value, sex in zip(marker, sexes, strict=False):
+        if value is None:
+            continue
+        valid_n += 1
+        dosage += value
+        if sex == 1:
+            male_valid_n += 1
+            male_hom_alt_n += int(value == 2)
+            male_het_n += int(value == 1)
+    valid_alleles = 2 * valid_n - male_valid_n
+    return (dosage - male_hom_alt_n - 0.5 * male_het_n) / valid_alleles
+
+
+def check_sum_geno_x_maf_filter(gcta, work_dir, threads):
+    # The carriers sit in both mask words. The first two markers are below the
+    # threshold (0 and 40/150); the next four are above it (50/150, 70/150, the
+    # 100/150 of the high-frequency side and 50/135 with missing calls). The
+    # last one has 39/150 when its eighteen heterozygous males count half an
+    # allele each, as freq-x counts them, and 48/150 when they count one.
+    markers = [
+        make_maf_filter_marker((), 0),
+        make_maf_filter_marker(set(range(32, 50)) | {0, 1}, 20),
+        make_maf_filter_marker(set(range(25)), 25),
+        make_maf_filter_marker(set(range(35)), 35),
+        make_maf_filter_marker(set(range(14, 49)), 65),
+        make_maf_filter_marker(set(range(25)), 25, set(range(25, 30)), set(range(95, 100))),
+        make_maf_filter_marker(set(range(10)), 20, male_hets=set(range(32, 50))),
+    ]
+    kept = [
+        index
+        for index, marker in enumerate(markers)
+        if MAF_FILTER_THRESHOLD <= min(x_frequency(marker), 1.0 - x_frequency(marker)) <= 0.5
+    ]
+    assert kept == [2, 3, 4, 5], kept
+    prefix = write_x_plink(work_dir, "x", markers, MAF_FILTER_SEXES)
+    output = run_gcta(
+        gcta,
+        work_dir / "runs",
+        f"sum_geno_x_t{threads}",
+        ["data", "sum-geno-x", "--bfile", prefix, "--maf", MAF_FILTER_THRESHOLD],
+        threads=threads,
+    )
+    rows = read_table(output.with_suffix(".sum"))
+    assert [fields[1] for fields in rows[1:]] == [f"rs{index}" for index in kept], (
+        f"threads={threads}: kept {[fields[1] for fields in rows[1:]]}"
+    )
+    assert_sum_rows(
+        rows, [markers[index] for index in kept], MAF_FILTER_SEXES, f"maf filter threads={threads}", indices=kept
+    )
+    return output.with_suffix(".sum").read_bytes()
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA X-chromosome frequency regression tests")
     parser.add_argument("--gcta", required=True)
@@ -263,7 +357,7 @@ def main():
     parser.add_argument(
         "--scenario",
         required=True,
-        choices=("output", "maf", "max_maf", "frequency_max_maf", "sum_geno", "no_x"),
+        choices=("output", "maf", "max_maf", "frequency_max_maf", "sum_geno", "sum_geno_x_maf", "no_x"),
     )
     args = parser.parse_args()
     work = Path(args.work)
@@ -307,6 +401,10 @@ def main():
         # 130 exercises multiple full words plus partial-word tails.
         for index, (kept_count, num_unknown) in enumerate(((33, 5), (64, 4), (130, 7))):
             check_sum_layout(args.gcta, work / "layouts", f"kept{kept_count}", kept_count, num_unknown, 1009 + index)
+    elif args.scenario == "sum_geno_x_maf":
+        single = check_sum_geno_x_maf_filter(args.gcta, work / "single", 1)
+        multi = check_sum_geno_x_maf_filter(args.gcta, work / "multi", 4)
+        assert single == multi, "sum-geno-x --maf changed the kept SNPs with the thread count"
     elif args.scenario != "no_x":
         single = check_output(args.gcta, work / "single", 1, **configurations[args.scenario])
         multi = check_output(args.gcta, work / "multi", 4, **configurations[args.scenario])

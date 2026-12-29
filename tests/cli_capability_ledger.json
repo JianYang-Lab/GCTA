@@ -1526,7 +1526,8 @@
           "oracle_tests": [
             "cli.data_cli",
             "cli.typed_data.artifacts",
-            "geno.sum_x"
+            "geno.sum_x",
+            "geno.sum_x_maf"
           ]
         },
         "raw-illumina": {

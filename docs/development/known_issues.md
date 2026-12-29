@@ -144,6 +144,23 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- `data sum-geno-x --maf/--max-maf`: two defects made every threshold below
+  0.5 write an empty `.sum` with exit 0. `Geno::filter_maf` leaves
+  `num_marker_freq_` at the number of SNPs kept, which `sum_geno_x` read as
+  "every marker already summed" and returned before its first block; and
+  `Geno::freq64_x` expanded the 64-sample male bitmap one 64-bit word per
+  32-sample genotype word, so the males of the second genotype word were
+  counted as females and more than 64 kept samples read past the bitmap (the
+  mis-stride `90f7d8ab` had fixed in `sum_geno_x` only). The cursor is now
+  reset after the filter and the bitmap is expanded per half word. Because the
+  filter had never produced a table, its frequency had never been pinned: it
+  now uses the `freq-x` definition (`freq64_x` counts a heterozygous male call
+  as half an allele, where the formula ported from v1 counted one), so
+  `data sum-geno-x --maf v` and `data freq-x --maf v` keep the same SNPs.
+  `cli.typed_data.artifacts` pins its three typed filter rows against the
+  `freq-x` formula and `geno.sum_x_maf` covers a 100-sample layout at 1 and 4
+  threads. The pinned reference segfaults on the raw combinations, so no
+  reference artifact changes.
 - K47: `FastFAM::calculate_grammar` conditioned each marker with two nested MKL
   GEMV calls inside its OpenMP loop. The covariate GRAMMAR-Gamma path now
   decodes bounded batches (up to 64 columns and 8 MiB per buffer across

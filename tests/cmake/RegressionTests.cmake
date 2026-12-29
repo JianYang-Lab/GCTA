@@ -206,6 +206,7 @@ gcta_add_regression_test(geno.freqx_maf test_freqx.py maf integration)
 gcta_add_regression_test(geno.freqx_max_maf test_freqx.py max_maf integration)
 gcta_add_regression_test(geno.freq_x_filtered test_freqx.py frequency_max_maf integration)
 gcta_add_regression_test(geno.sum_x test_freqx.py sum_geno integration)
+gcta_add_regression_test(geno.sum_x_maf test_freqx.py sum_geno_x_maf integration)
 gcta_add_regression_test(error.freqx_no_x test_freqx.py no_x integration)
 
 gcta_add_regression_test(linkage.numeric_symbols ${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/test_linkage.py numeric_symbols integration PLATFORM linux LABELS backend backend-mkl)

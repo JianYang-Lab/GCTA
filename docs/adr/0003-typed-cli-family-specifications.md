@@ -114,7 +114,7 @@ Tests: `cli.cojo_cli`, `cli.typed_cojo.artifacts`, `cli.typed_cojo.errors`. Orac
 | `freq-x` | PLINK, BGEN, PGEN | `FrequencyX`: X chromosome pinned (`autosome-num + 1`), unknown-sex samples excluded | `.frq` |
 | `recode` | `--bfile`, `--mbfile`, a dosage pair | `GenotypeData::save_x_mat(nomiss, std)` | `.xmat.gz` |
 | `recode-transposed` | PLINK, BGEN, PGEN | v2 `RecodeRaw`/`RecodeNomiss`/`RecodeStd` | `.xmat` |
-| `sum-geno-x` | `--bfile`, `--mbfile` only | `SumGenoX`: X chromosome pinned, genotypes summed by sex | `.sum` |
+| `sum-geno-x` | `--bfile`, `--mbfile` only | `SumGenoX`: X chromosome pinned, genotypes summed by sex; `--maf`/`--max-maf` keep the markers whose `freq-x` frequency passes the threshold | `.sum` |
 | `raw-illumina` | no genotype input | `raw_illumina::convert` | `.map`, `.ped` |
 | `test-covar` | no genotype or phenotype input | `Covar` design-matrix diagnostic | `.log` only |
 

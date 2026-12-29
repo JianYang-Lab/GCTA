@@ -51,6 +51,9 @@ XFreqCounts count_x_freq_words(const std::uint64_t* geno_words, const std::uint6
         counts.both_ct_ += static_cast<std::uint32_t>(infra::popcount64(geno_both));
         counts.odd_ct_m_ += static_cast<std::uint32_t>(infra::popcount64(geno_low & mask_gender));
         counts.both_ct_m_ += static_cast<std::uint32_t>(infra::popcount64(geno_both & mask_gender));
+        // A heterozygous call carries the high bit only, and the mask is
+        // clear at the low bit of a male.
+        counts.male_het_ct_ += static_cast<std::uint32_t>(infra::popcount64(geno_high & ~geno_low & ~mask_gender));
     }
     return counts;
 }

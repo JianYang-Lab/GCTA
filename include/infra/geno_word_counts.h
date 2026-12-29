@@ -14,12 +14,17 @@ struct SexGenoCounts {
     std::uint32_t both_ct_m_ = 0;
 };
 
+// X-chromosome frequency counts. The gender mask is the complement of the
+// expanded male bitmap (bit 2*k clear for a male, set for a female), so the
+// *_m_ counts cover females only; male_het_ct_ counts the heterozygous male
+// calls, which the frequency treats as half an allele each like freq-x.
 struct XFreqCounts {
     std::uint32_t even_ct_ = 0;
     std::uint32_t odd_ct_ = 0;
     std::uint32_t both_ct_ = 0;
     std::uint32_t odd_ct_m_ = 0;
     std::uint32_t both_ct_m_ = 0;
+    std::uint32_t male_het_ct_ = 0;
 };
 
 struct AutosomeFreqCounts {

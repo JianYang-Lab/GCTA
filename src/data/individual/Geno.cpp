@@ -1416,9 +1416,13 @@ void Geno::freq64_x(uint64_t* genobuf, int num_marker) {
     int cur_num_marker_read = num_marker;
     const uint64_t* gender_mask = keep_male_mask_;
     // Expand the male mask once per block instead of per marker and word.
+    // gender_mask packs 64 samples per word while genobuf packs 32 two-bit
+    // genotypes per word, so genotype word i needs 32-bit half i % 2 of mask
+    // word i / 2 (bits above num_keep_sample_ are already zero).
     std::vector<uint64_t> expanded_gender_mask(num_item_1geno_);
     for (std::size_t i = 0; i < num_item_1geno_; i++) {
-        expanded_gender_mask[i] = ~infra::interleave_zeros32(static_cast<uint32_t>(gender_mask[i]));
+        const uint32_t male_bits = static_cast<uint32_t>(gender_mask[i / 2] >> (32 * (i % 2)));
+        expanded_gender_mask[i] = ~infra::interleave_zeros32(male_bits);
     }
 
     #pragma omp parallel for schedule(static)
@@ -1430,7 +1434,10 @@ void Geno::freq64_x(uint64_t* genobuf, int num_marker) {
         int raw_index_marker = num_marker_freq_ + cur_marker_index;
         uint32_t cur_total_markers = total_markers_ - counts.odd_ct_m_ - counts.odd_ct_ + counts.both_ct_m_ + counts.both_ct_;
 
-        double cur_af = 1.0 * (counts.even_ct_ + counts.both_ct_m_) / cur_total_markers;
+        // A female homozygote carries two of the high-bit allele, a male
+        // homozygote one and a male heterozygote half, as freq-x counts it.
+        const double allele_count = counts.even_ct_ + counts.both_ct_m_ - 0.5 * counts.male_het_ct_;
+        double cur_af = allele_count / cur_total_markers;
         if (!marker_->is_effec_rev(raw_index_marker)) {
             cur_af = 1.0 - cur_af;
         }
@@ -2359,6 +2366,9 @@ void Geno::process_main() {
             Marker marker;
             Geno geno(&pheno, &marker);
             geno.filter_maf();
+            // filter_maf leaves num_marker_freq_ at the number of SNPs kept,
+            // which sum_geno_x reads as "every marker already summed".
+            geno.num_marker_freq_ = 0;
             LOGGER.i(0, "Summing up genotypes based on sex");
             call_backs.emplace_back(std::bind(&Geno::sum_geno_x, &geno, std::placeholders::_1, std::placeholders::_2));
             geno.loop_64block(marker.get_extract_index(), call_backs);
