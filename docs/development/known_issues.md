@@ -145,10 +145,13 @@ These are intentional for compatibility with the pinned reference binary.
 ## Recently fixed
 
 - Coverage gate configuration and reporting: the default preset invocation
-  dropped `CMAKE_ARGS`, silently discarding `MKL_DIR` and
-  `GCTA_LEGACY_REFERENCE`; the script also never forwarded
-  `GCTA_REQUIRE_REFERENCE` or `GCTA_LIBOMP_ROOT` in either mode. Both paths
-  now receive all four.
+  dropped `CMAKE_ARGS`, but `cmake --preset coverage` already mapped
+  `MKL_DIR`, `GCTA_LIBOMP_ROOT`, `GCTA_LEGACY_REFERENCE` and
+  `GCTA_REQUIRE_REFERENCE` from the environment through `CMakePresets.json`, so
+  only the manual-argument path (an explicit build directory) was affected: it
+  forwarded just `MKL_DIR` and `GCTA_LEGACY_REFERENCE` and never
+  `GCTA_REQUIRE_REFERENCE` or `GCTA_LIBOMP_ROOT`. Both paths now receive all
+  four.
   `GCTA_ISA_POPCNT_CLONES` can be overridden by the compiler command line,
   and the GCC coverage build disables it so an unexecuted FMV default clone
   is not counted against the selected, fully covered body. gcovr also counted
