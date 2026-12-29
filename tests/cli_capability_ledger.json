@@ -4855,9 +4855,10 @@
           "resolution": "the new CLI omits the flag; passing it is a usage error, which changes no effective result",
           "oracle_tests": [
             "cli.typed_reml.univariate",
-            "cli.reml_cli"
+            "cli.reml_cli",
+            "cli.legacy_compat"
           ],
-          "coverage_note": "reml_controls pins that legacy bendV behaves like its absence; cli.reml_cli pins that the spelling is rejected"
+          "coverage_note": "cli.legacy_compat pins that legacy bendV behaves like its absence; cli.reml_cli pins that the spelling is rejected"
         },
         {
           "id": "dc+update-sex",
@@ -4868,7 +4869,7 @@
             "cli.typed_reml.errors",
             "cli.reml_cli"
           ],
-          "coverage_note": "univariate_filters pins the working dc+sex combination, cli.reml_cli pins the parser conflict and cli.next_reml.errors pins the exit-2-without-log contract"
+          "coverage_note": "univariate_filters pins the working dc+sex combination, cli.reml_cli pins the parser conflict and cli.typed_reml.errors pins the exit-2-without-log contract"
         },
         {
           "id": "est-fix-varcov-implies-est-fix",
@@ -4878,7 +4879,7 @@
             "cli.typed_reml.univariate",
             "cli.reml_cli"
           ],
-          "coverage_note": "reml_controls pins the legacy est-fix-varcov output; the est_fix_varcov scenario of cli.next_reml.univariate pins byte identity and cli.reml_cli pins the implication"
+          "coverage_note": "the est_fix_varcov scenario of cli.typed_reml.univariate pins the legacy est-fix-varcov output and byte identity, and cli.reml_cli pins the implication"
         },
         {
           "id": "grm+mgrm",
@@ -4889,7 +4890,7 @@
             "cli.typed_reml.errors",
             "cli.reml_cli"
           ],
-          "coverage_note": "the mgrm oracle pins the multi-GRM path, cli.reml_cli pins both the both-inputs rejection and the single-input rule, cli.next_reml.errors pins the exit-2 contract"
+          "coverage_note": "the mgrm oracle pins the multi-GRM path, cli.reml_cli pins both the both-inputs rejection and the single-input rule, cli.typed_reml.errors pins the exit-2 contract"
         },
         {
           "id": "grm-cutoff-range",
@@ -4926,9 +4927,10 @@
           "legacy": "both handlers appended into the same prior-variance vector, silently concatenating the two lists",
           "resolution": "mutually exclusive; a fixed-component run is expressed by --fixed-var alone",
           "oracle_tests": [
-            "cli.reml_cli"
+            "cli.reml_cli",
+            "cli.typed_reml.univariate"
           ],
-          "coverage_note": "no legacy oracle exercises the pair; cli.reml_cli pins the parse-time rejection and cli.next_reml.univariate pins both singles"
+          "coverage_note": "no legacy oracle exercises the pair; cli.reml_cli pins the parse-time rejection and cli.typed_reml.univariate pins both singles"
         },
         {
           "id": "pred-rand+cvblup",
@@ -5464,11 +5466,12 @@
           "legacy": "the 'all zero or all non-zero' check was dead code: have_zero is true exactly when the first value is zero, so neither branch of the error condition can fire and any list of values in [-1, 1] was accepted",
           "resolution": "--fixed-correlation keeps accepting arbitrary finite lists in [-1, 1]; the workflow truncates to one value per GRM; no rule is claimed that legacy did not enforce",
           "oracle_tests": [
+            "analysis.reml_fixed_correlation",
             "analysis.reml_matrix.bivariate_fixed_rg",
             "cli.typed_reml.bivariate",
             "cli.reml_cli"
           ],
-          "coverage_note": "bivariate_fixed_rg pins the non-zero single value, bivar_controls pins the zero value and the multi-GRM two-value banner, the fixed_rg_zero/fixed_rg_nonzero/mgrm_fixed_rg scenarios of cli.next_reml.bivariate pin byte identity on both representatives and on the two-value multi-GRM truncation, and cli.reml_cli pins the range and NaN/Inf rejection"
+          "coverage_note": "bivariate_fixed_rg pins the non-zero single value, analysis.reml_fixed_correlation pins the multi-GRM two-value banner and truncation, the fixed_rg_zero/fixed_rg_nonzero/mgrm_fixed_rg scenarios of cli.typed_reml.bivariate pin byte identity on both representatives and on the two-value multi-GRM truncation, and cli.reml_cli pins the range and NaN/Inf rejection"
         },
         {
           "id": "lrt-always-off",
@@ -5479,7 +5482,7 @@
             "cli.reml_cli",
             "workflow.bivar_reml"
           ],
-          "coverage_note": "workflow.bivar_reml pins the legacy artifact set without the test, cli.next_reml.bivariate pins the byte identity, and cli.reml_cli pins the rejection of the univariate spellings"
+          "coverage_note": "workflow.bivar_reml pins the legacy artifact set without the test, cli.typed_reml.bivariate pins the byte identity, and cli.reml_cli pins the rejection of the univariate spellings"
         },
         {
           "id": "mgrm-same-sample-count",
@@ -5510,7 +5513,7 @@
             "cli.typed_reml.bivariate",
             "cli.reml_cli"
           ],
-          "coverage_note": "bivar_controls pins the two-value legacy run, the prevalence_one/prevalence_two scenarios of cli.next_reml.bivariate pin byte identity for both counts, and cli.reml_cli pins the typed filling and the inclusive bounds"
+          "coverage_note": "the prevalence_one/prevalence_two scenarios of cli.typed_reml.bivariate pin the legacy one- and two-value runs and byte identity for both counts, and cli.reml_cli pins the typed filling and the inclusive bounds"
         },
         {
           "id": "trait-positions",
@@ -5521,7 +5524,7 @@
             "cli.typed_reml.bivariate",
             "cli.reml_cli"
           ],
-          "coverage_note": "cli.flag_error.reml pins the legacy diagnostics, cli.reml_cli pins the typed defaults and every rejection, and the default/explicit_traits scenarios of cli.next_reml.bivariate pin both spellings"
+          "coverage_note": "no registered test pins the legacy diagnostics for one, equal or non-positive trait positions; cli.reml_cli pins the typed defaults and every rejection, cli.typed_reml.errors pins the exit-2-without-log contract, and the default/explicit_traits scenarios of cli.typed_reml.bivariate pin both spellings"
         }
       ],
       "required_interactions": [
