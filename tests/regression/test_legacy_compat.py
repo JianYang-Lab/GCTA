@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 
-"""End-to-end regression tests for the legacy raw `--flag` CLI compatibility layer.
+"""End-to-end regression tests for the Raw `--flag` CLI compatibility layer.
 
-Verifies that representative legacy commands across GCTA's command families run
+Verifies that representative Raw commands across GCTA's command families run
 through the current binary without error and produce artifacts byte-identical to
 the equivalent typed subcommands (and, where applicable, that default `--out`
-works and invalid legacy invocations exit 2 without opening a log).
+works and invalid Raw invocations exit 2 without opening a log).
 """
 
 import argparse
@@ -354,19 +354,19 @@ def main():
         (".par",),
     )
 
-    # 7. Default --out gcta when --out is omitted in legacy mode
+    # 7. Default --out gcta when --out is omitted in Raw mode
     default_out_dir = work / "default_out"
     res = invoke_raw(args.gcta, default_out_dir, "default_out", ["--bfile", bfile, "--ibc"])
-    assert res.returncode == 0, f"Default --out legacy run failed:\n{res.stdout}"
+    assert res.returncode == 0, f"Default --out Raw run failed:\n{res.stdout}"
     assert (default_out_dir / "gcta.ibc").is_file(), "Default output gcta.ibc was not created"
 
-    # 8. Obsolete / unknown legacy flags exit 2 without creating a log
+    # 8. Obsolete / unknown Raw flags exit 2 without creating a log
     err_dir = work / "obsolete_fastgwa"
     err = invoke_raw(args.gcta, err_dir, "obsolete", ["--fastGWA", "--bfile", bfile])
     assert err.returncode == 2, f"Obsolete flag returned {err.returncode}:\n{err.stdout}"
     assert not list(err_dir.glob("*.log")), "Obsolete flag unexpectedly created a log file"
 
-    print("Passed legacy CLI compatibility regression scenario")
+    print("Passed Raw CLI compatibility regression scenario")
 
 
 if __name__ == "__main__":

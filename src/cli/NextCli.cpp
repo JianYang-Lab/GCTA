@@ -265,12 +265,12 @@ void print_root_help() {
                  "                  after the command and, when present, the action\n"
                  "\n"
               << style_start
-              << "Legacy raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
+              << "Raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
                  "are also accepted and translated to the equivalent subcommand automatically."
               << style_reset
               << "\n"
                  "\n"
-                 "Legacy raw flags:\n";
+                 "Raw flags:\n";
     print_wrapped_flag_list(legacy_raw_flags());
     std::cout << "\nSee https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
 }

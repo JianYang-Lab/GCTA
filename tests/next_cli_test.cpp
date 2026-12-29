@@ -95,9 +95,9 @@ void expect_wrapped_lines(const std::string& body) {
 
 void check_root_help_flag_sections() {
     const std::string legacy_note =
-        "Legacy raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
+        "Raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
         "are also accepted and translated to the equivalent subcommand automatically.";
-    const std::string raw_heading = "Legacy raw flags:\n";
+    const std::string raw_heading = "Raw flags:\n";
     const std::string noop_heading = "Compatibility no-ops (accepted and ignored):\n";
     const std::string doc_line =
         "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
@@ -109,14 +109,14 @@ void check_root_help_flag_sections() {
     const std::size_t doc_pos = help.find(doc_line);
     if (!check(note_pos != std::string::npos && raw_pos != std::string::npos &&
                    doc_pos != std::string::npos,
-               "root help is missing the legacy raw section or documentation URL")) {
+               "root help is missing the raw section or documentation URL")) {
         return;
     }
     check(note_pos < raw_pos && raw_pos < doc_pos,
-          "legacy raw section or documentation URL is out of order");
+          "raw section or documentation URL is out of order");
     const std::string note_to_raw_gap = help.substr(note_pos + legacy_note.size(), raw_pos - note_pos - legacy_note.size());
     check(note_to_raw_gap == "\n\n" || note_to_raw_gap == "\033[0m\n\n",
-          "raw legacy flag section must immediately follow the legacy note");
+          "raw flag section must immediately follow the legacy note");
     check(help.find(raw_heading, raw_pos + 1) == std::string::npos,
           "raw legacy flag heading appears more than once");
     expect_missing(help, noop_heading);

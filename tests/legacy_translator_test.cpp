@@ -1,4 +1,4 @@
-// Unit tests for the legacy raw `--flag` to typed subcommand translator.
+// Unit tests for the Raw `--flag` to typed subcommand translator.
 // Exercises every command family, flag rename, composed flag, default `--out`,
 // no-op omission, unsupported flag rejection, and conflict diagnostics.
 
@@ -468,7 +468,7 @@ void check_noops_and_errors() {
     expect_error("unsupported --dosage", {"--dosage", "a"}, "not a supported");
 
     // Syntax / structural errors.
-    expect_error("unknown flag", {"--not-a-real-flag"}, "unknown legacy option");
+    expect_error("unknown flag", {"--not-a-real-flag"}, "unknown raw option");
     expect_error("duplicate flag", {"--freq", "--freq"}, "duplicate option");
     expect_error("no trigger", {"--bfile", "toy", "--out", "o"}, "no analysis has been launched");
     expect_error("multiple families", {"--bfile", "toy", "--make-grm", "--freq", "--out", "o"},
@@ -478,7 +478,7 @@ void check_noops_and_errors() {
 
 void check_help_flag_views() {
     const std::vector<std::string_view>& raw_flags = cli::legacy_raw_flags();
-    check(raw_flags.size() == 277, "legacy raw help flag count must be 277");
+    check(raw_flags.size() == 277, "raw help flag count must be 277");
     check(std::is_sorted(raw_flags.begin(), raw_flags.end()), "raw help flags must be sorted");
     check(std::adjacent_find(raw_flags.begin(), raw_flags.end()) == raw_flags.end(),
           "raw help flags must be unique");

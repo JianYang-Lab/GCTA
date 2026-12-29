@@ -132,10 +132,10 @@ def expect_usage_error(gcta, work, name, arguments, diagnostic):
 
 def check_root_help(gcta, work):
     legacy_note = (
-        "Legacy raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
+        "Raw --flag invocations (e.g., 'gcta --bfile data --make-grm --out out')\n"
         "are also accepted and translated to the equivalent subcommand automatically."
     )
-    raw_heading = "Legacy raw flags:\n"
+    raw_heading = "Raw flags:\n"
     noop_heading = "Compatibility no-ops (accepted and ignored):\n"
     doc_line = "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n"
     help_outputs = []
@@ -144,16 +144,16 @@ def check_root_help(gcta, work):
         result = invoke(gcta, directory, name, [flag])
         assert result.returncode == 0, f"{flag}: expected exit 0, got {result.returncode}:\n{result.stdout}"
         assert "Usage: gcta <command> [options]" in result.stdout, result.stdout
-        assert legacy_note in result.stdout, f"{flag} changed the legacy invocation note:\n{result.stdout}"
+        assert legacy_note in result.stdout, f"{flag} changed the raw invocation note:\n{result.stdout}"
         help_outputs.append(result.stdout)
         note_pos = result.stdout.find(legacy_note)
         raw_pos = result.stdout.find(raw_heading)
         doc_pos = result.stdout.find(doc_line)
         assert -1 < note_pos < raw_pos < doc_pos, (
-            f"{flag} legacy raw flag section is missing or out of order:\n{result.stdout}"
+            f"{flag} raw flag section is missing or out of order:\n{result.stdout}"
         )
         assert result.stdout.find(legacy_note + "\n\n" + raw_heading) == note_pos, (
-            f"{flag} raw legacy flag section does not immediately follow the legacy note"
+            f"{flag} raw flag section does not immediately follow the legacy note"
         )
         assert result.stdout.find(raw_heading, raw_pos + 1) == -1
         assert noop_heading not in result.stdout, f"{flag} still shows the compatibility no-op section"
@@ -208,7 +208,7 @@ def check_version(gcta, work):
 
 
 def check_legacy_compat_smoke(gcta, work, toy, reference=None):
-    """Legacy raw --flag invocations translate to typed commands and match byte-for-byte."""
+    """Raw --flag invocations translate to typed commands and match byte-for-byte."""
     directory = work / "legacy_compat_ibc"
     legacy = run_gcta(
         gcta,
@@ -335,7 +335,7 @@ def main():
     for name, word in (("greml_word", "greml"), ("make_grm_word", "make-grm"), ("pca_word", "pca")):
         expect_usage_error(args.gcta, work, name, [word], "unknown command")
 
-    # Legacy raw --flag invocations now route through the compatibility
+    # Raw --flag invocations now route through the compatibility
     # translator; verify both valid legacy execution and invalid raw-flag
     # rejections (still exit 2 before opening a log).
     check_legacy_compat_smoke(args.gcta, work, toy, args.reference)

@@ -441,7 +441,7 @@ bool parse_tokens(int argc, char* argv[], LegacyTokenMap& tokens, std::string& e
             continue;
         }
         if (known.find(token) == known.end()) {
-            error = "unknown legacy option '" + token + "'; run 'gcta --help' for supported commands";
+            error = "unknown raw option '" + token + "'; run 'gcta --help' for supported commands";
             return false;
         }
         const std::string unsupported = unsupported_flag_error(token);

@@ -17,15 +17,15 @@ gcta --help
 gcta <command> --help
 gcta <command> <subcommand> --help
 gcta <command> [subcommand] <positionals> --config <file>
-gcta --<legacy-flag> ...   # legacy raw-flag compatibility mode
+gcta --<raw-flag> ...      # raw-flag compatibility mode
 ```
 
 - Command words and option names are lower-kebab-case (`load-model`,
   `--window-kb`).
-- Legacy raw `--flag` invocations (when the first argument starts with `--` and
-  is not `--help`, `--version`, or `--config`) are translated into the
-  equivalent typed command and run through the same parsers and runners.
-  Omitting `--out` in legacy mode keeps the historical defaults (`gcta`, or
+- Raw `--flag` invocations (when the first argument starts with `--` and is not
+  `--help`, `--version`, or `--config`) are translated into the equivalent
+  typed command and run through the same parsers and runners.
+  Omitting `--out` in raw mode keeps the historical defaults (`gcta`, or
   `acat_res.csv` for `--acat`); harmless legacy no-ops (`--reml-bendV`,
   `--cojo-actual-geno`, `--noblas`, `--num-vec`, `--trace-exact`, `--ssq`,
   `--ld-step`, `--bfile2`, `--gwa-no-constrain`, `--no-marker`) are ignored,
@@ -172,7 +172,7 @@ Each command accepts only the options its help lists. The shared slices are:
   `Compute device: metal (gpu-id 0: Apple M2 Pro)`; a rejected device writes
   no such line.
 
-## Legacy flag mapping
+## Raw flag mapping
 
 Traditional raw `--flag` invocations remain accepted by `gcta` through the
 compatibility translator (`src/cli/LegacyTranslator.cpp`) and map onto the typed
@@ -181,7 +181,7 @@ commands below. The table covers common flags only; it is not exhaustive. The
 the [capability ledger](../../tests/cli_capability_ledger.json) hold the
 complete mapping.
 
-| Legacy flag(s) | Typed command or option |
+| Raw flag(s) | Typed command or option |
 |---|---|
 | `--make-grm`, `--make-grm-v1`, `--make-grm-bin`, `--make-grm-gz`, `--make-grm-d-*`, `--make-grm-xchr-*`, `--make-grm-inbred-*`, `--make-grm-part` | `grm build`, with `--output-format gz`, `--dominance`, `--xchr`, `--inbred` or `--part` |
 | `--sparse-cutoff [<x>]` | `grm build --sparse-cutoff [<x>]` |
