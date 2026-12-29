@@ -46,7 +46,11 @@ fi
 # FMV clones leave each target's default clone unexecuted, and gcov counts
 # those lines as uncovered although the selected clone is fully covered.
 # Build the gate with a single body: the measured logic is identical.
-CMAKE_ARGS+=("-DCMAKE_CXX_FLAGS=-DGCTA_ISA_POPCNT_CLONES=0")
+# Compose the caller's CXXFLAGS instead of replacing it: a command-line
+# -DCMAKE_CXX_FLAGS discards CMake's initialisation from the environment.
+# Appending the define last keeps it effective if the caller set it too.
+CXXFLAGS_CMAKE="${CXXFLAGS:-}"
+CMAKE_ARGS+=("-DCMAKE_CXX_FLAGS=${CXXFLAGS_CMAKE:+${CXXFLAGS_CMAKE} }-DGCTA_ISA_POPCNT_CLONES=0")
 
 # Coverage is only meaningful when the report tool is actually installed.
 if [[ "${PLATFORM}" == "Darwin" ]]; then
