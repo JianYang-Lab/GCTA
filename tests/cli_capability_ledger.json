@@ -6679,7 +6679,7 @@
             "cli.typed_mlma.errors",
             "cli.typed_mlma.artifacts"
           ],
-          "coverage_note": "the subtract_with_mgrm scenario of analysis.mlma_matrix.errors pins the typed parse-time diagnostic (no registered test pins the legacy runtime diagnostic); cli.mlma_cli and cli.typed_mlma.errors pin the parse-time rejections, and the model_subtract scenario of cli.typed_mlma.artifacts pins the subtraction byte for byte"
+          "coverage_note": "the subtract_with_mgrm scenario of analysis.mlma_matrix.errors pins the typed parse-time diagnostic, the legacy_mlma_subtract_with_mgrm and legacy_subtract_with_mgrm cases of cli.typed_mlma.errors pin the raw --mlma-subtract-grm and --subtract-grm/--mgrm-bin diagnostics (exit 2, no log, no association table), cli.mlma_cli and cli.typed_mlma.errors pin the parse-time rejections, and the model_subtract scenario of cli.typed_mlma.artifacts pins the subtraction byte for byte"
         },
         {
           "id": "grm-format-spellings",

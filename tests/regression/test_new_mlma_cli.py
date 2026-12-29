@@ -568,6 +568,41 @@ def check_errors(gcta, work):
         "subtract_without_grm",
         ["model", "--bfile", prefix, "--subtract-grm", full, "--pheno", pheno, "--out", "subtract_without_grm"],
     )
+    # The raw legacy spellings reach the same parse-time rejection as the typed
+    # command, replacing the legacy runtime exit-1 diagnostic with exit 2 and
+    # no log. Cover the --mlma-subtract-grm trigger and the --subtract-grm /
+    # --mgrm-bin pass-through variants the translator accepts.
+    subset = make_grm(gcta, work, prefix, "grm_subset", range(0, 8))
+    subtract_mgrm = Path(work) / "input" / "subtract_mgrm.txt"
+    write_mgrm(subtract_mgrm, [full, subset])
+    for name, mgrm_flag, subtract_flag in (
+        ("legacy_mlma_subtract_with_mgrm", "--mgrm", "--mlma-subtract-grm"),
+        ("legacy_subtract_with_mgrm", "--mgrm-bin", "--subtract-grm"),
+    ):
+        output = Path(work) / name
+        legacy_code = run_next(
+            gcta,
+            work,
+            name,
+            [
+                "--bfile",
+                str(prefix),
+                mgrm_flag,
+                str(subtract_mgrm),
+                "--pheno",
+                str(pheno),
+                "--mlma",
+                subtract_flag,
+                str(subset),
+                "--out",
+                str(output),
+            ],
+        )
+        assert legacy_code == 2, f"{name}: expected usage error exit 2, got {legacy_code}"
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log file"
+        assert not Path(f"{output}.mlma").exists(), f"{name}: usage error wrote an association table"
+        legacy_console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert "--subtract-grm cannot be used in combination with --mgrm" in legacy_console, legacy_console
     # The format spelling is only meaningful with a GRM input.
     expect_error(
         "input_format_without_grm",
