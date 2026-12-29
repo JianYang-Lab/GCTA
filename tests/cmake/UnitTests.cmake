@@ -444,6 +444,10 @@ gcta_add_unit_test(infra.symmetric_eigen symmetric_eigen_test
     MATH
     LABELS backend backend-${GCTA_MATH_BACKEND})
 
+gcta_add_unit_test(linalg.symmetric_operator symmetric_operator_test
+    LIBRARIES gcta_linalg
+    MATH)
+
 gcta_add_unit_test(infra.numeric_backend numeric_backend_test
     LIBRARIES gcta_infra OpenMP::OpenMP_CXX
     MATH
