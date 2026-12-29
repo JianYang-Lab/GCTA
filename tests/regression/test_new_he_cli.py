@@ -282,6 +282,26 @@ def check_errors(gcta, work):
         "bivariate_zero_trait",
         ["bivariate", 0, 2, "--grm", grm, "--pheno", pheno, "--out", "bivariate_zero_trait"],
     )
+    # The raw legacy bivariate spelling shares the positional trait rules and
+    # reports the parse-time diagnostics without opening a log.
+    for name, traits, diagnostic in (
+        ("legacy_bivariate_one_trait", ["2"], "bivariate takes two trait positions, or none for traits 1 and 2"),
+        ("legacy_bivariate_same_traits", ["2", "2"], "the two bivariate trait positions must be different"),
+        ("legacy_bivariate_zero_trait", ["0", "2"], "bivariate trait positions must be integers >= 1"),
+        ("legacy_bivariate_negative_trait", ["-1", "2"], "bivariate trait positions must be integers >= 1"),
+    ):
+        output = Path(work) / name
+        code = run_next(
+            gcta,
+            work,
+            name,
+            ["--grm", str(grm), "--pheno", str(pheno), "--HEreg-bivar", *traits, "--out", str(output)],
+        )
+        assert code == 2, f"{name}: expected usage error exit 2, got {code}"
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log file"
+        assert not Path(f"{output}.HEreg").exists(), f"{name}: usage error wrote an output file"
+        console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert diagnostic in console, console
     expect_error(
         "bivariate_three_traits",
         ["bivariate", 1, 2, 3, "--grm", grm, "--pheno", pheno, "--out", "bivariate_three_traits"],

@@ -5532,7 +5532,7 @@
             "cli.typed_reml.bivariate",
             "cli.reml_cli"
           ],
-          "coverage_note": "no registered test pins the legacy diagnostics for one, equal or non-positive trait positions; cli.reml_cli pins the typed defaults and every rejection, cli.typed_reml.errors pins the exit-2-without-log contract, and the default/explicit_traits scenarios of cli.typed_reml.bivariate pin both spellings"
+          "coverage_note": "the legacy_bivariate_one_trait/same_traits/zero_trait/negative_trait cases of cli.typed_reml.errors pin the raw --reml-bivar diagnostics for one, equal and non-positive trait positions (exit 2, no log); cli.reml_cli pins the typed defaults and every rejection, cli.typed_reml.errors pins the exit-2-without-log contract, and the default/explicit_traits scenarios of cli.typed_reml.bivariate pin both spellings"
         }
       ],
       "required_interactions": [
@@ -5754,7 +5754,7 @@
             "cli.typed_he.errors",
             "cli.he_cli"
           ],
-          "coverage_note": "no registered test pins the legacy diagnostics for one, equal or non-positive trait positions; cli.he_cli pins the typed defaults and every rejection, cli.typed_he.errors pins the exit-2-without-log contract, and the bivariate_default, bivariate_explicit_traits and bivariate_swapped_traits scenarios of cli.typed_he.artifacts pin all three spellings byte for byte"
+          "coverage_note": "the legacy_bivariate_one_trait/same_traits/zero_trait/negative_trait cases of cli.typed_he.errors pin the raw --HEreg-bivar diagnostics for one, equal and non-positive trait positions (exit 2, no log); cli.he_cli pins the typed defaults and every rejection, cli.typed_he.errors pins the exit-2-without-log contract, and the bivariate_default, bivariate_explicit_traits and bivariate_swapped_traits scenarios of cli.typed_he.artifacts pin all three spellings byte for byte"
         },
         {
           "id": "univariate-trait-column",
