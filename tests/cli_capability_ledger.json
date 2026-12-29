@@ -4968,7 +4968,7 @@
         "The trait pair is positional: omitted means traits 1 and 2, exactly as bare --reml-bivar did; when given, exactly two integers >= 1 and different are accepted.",
         "The bivariate command exposes no likelihood-ratio options: the legacy entry point always ran without the test and bivariate_reml_workflow::Options has no matching fields.",
         "The legacy 'all zero or all non-zero' check of --reml-bivar-lrt-rg was dead code: have_zero is true exactly when the first value is zero, so neither branch of its error condition can fire, and any list of values in [-1, 1] was accepted. The new --fixed-correlation keeps accepting arbitrary lists (the workflow truncates to one value per GRM) and does not claim the check was effective.",
-        "The legacy bivariate cross-validation run (--cvblup on the bivariate trigger) segfaults in reml_inversion::invert_v on the current binary (pre-existing, fixture-independent, also under gdb on HEAD), so cli.next_reml.bivariate pins the --pred-rand artifacts but has no --cvblup differential yet.",
+        "The bivariate action rejects --cvblup as a usage error (exit 2, no log): the bivariate workflow has no cross-validation step (legacy disabled the option with a warning and the pinned reference segfaulted in reml_inversion::invert_v), so there is no --cvblup differential; cli.reml_cli and cli.typed_reml.errors pin the rejection and cli.typed_reml.bivariate pins the --pred-rand artifacts.",
         "The command is assembled from the shared typed slices GrmInputOptions, PhenoCovarOptions (without --mpheno, the traits being positional) and RemlSolverOptions in its Bivariate scope (src/cli/RemlOptions.cpp); the legacy GRM-input, sample and solver spellings it consumes are declared in shared_legacy_flags instead of being claimed exclusively here.",
         "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is exclusively claimed by two families."
       ],
@@ -5432,7 +5432,7 @@
         "--reml-pred-rand": {
           "new_cli": "--pred-rand",
           "owner": "reml_univariate",
-          "role": "random-effect prediction claimed by the univariate family; mutually exclusive with --cvblup on both commands"
+          "role": "random-effect prediction claimed by the univariate family; mutually exclusive with --cvblup on the univariate command (the bivariate action rejects --cvblup)"
         },
         "--reml-priors": {
           "new_cli": "--priors",
@@ -5494,12 +5494,13 @@
         {
           "id": "pred-rand+cvblup",
           "legacy": "--cvblup silently dropped --reml-pred-rand because the cross-validation output also contains the random-effect estimates, for the bivariate trigger too (the same shared option handlers)",
-          "resolution": "mutually exclusive on the bivariate action, as on univariate; --cvblup keeps writing the superset, so no effective output is lost",
+          "resolution": "the --pred-rand/--cvblup mutual exclusion is a univariate rule (--cvblup keeps writing the superset); on the bivariate action --cvblup is itself a usage error (exit 2, no log) because the bivariate workflow has no cross-validation step, while --pred-rand keeps writing .indi.blp",
           "oracle_tests": [
             "cli.typed_reml.errors",
+            "cli.typed_reml.bivariate",
             "cli.reml_cli"
           ],
-          "coverage_note": "cli.reml_cli pins the parse-time rejection and cli.next_reml.errors pins the exit-2 contract; the pred_rand scenario of cli.next_reml.bivariate pins the .indi.blp artifacts"
+          "coverage_note": "cli.reml_cli pins the parse-time rejection of the univariate --pred-rand/--cvblup pair and the bivariate --cvblup option; cli.typed_reml.errors pins the exit-2-without-log contract for both; the pred_rand scenario of cli.typed_reml.bivariate pins the .indi.blp artifacts"
         },
         {
           "id": "prevalence-one-or-two",
