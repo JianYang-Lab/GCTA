@@ -50,6 +50,7 @@ def expect_error(gcta, work_dir, name, arguments, threads=1):
     (work_dir / f"{name}.console").write_text(result.stdout, encoding="utf-8")
     assert result.returncode != 0, f"Invalid input unexpectedly succeeded: {name}"
     assert "error" in result.stdout.lower(), f"Missing error diagnostic: {name}"
+    return result.returncode
 
 
 def link_to_full(path):

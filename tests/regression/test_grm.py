@@ -364,8 +364,24 @@ def check_mgrm_errors(gcta, work_dir):
     disjoint_list = Path(work_dir) / "mgrm_disjoint.txt"
     disjoint_list.write_text(f"{first}\n{disjoint}\n{third}\n", encoding="utf-8")
     disjoint_output = Path(work_dir) / "mgrm_disjoint"
-    expect_error(gcta, work_dir, "mgrm_disjoint", ["grm", "write", "--mgrm", disjoint_list, "--out", disjoint_output])
-    assert "no individual is in common" in Path(f"{disjoint_output}.log").read_text(encoding="utf-8")
+    disjoint_code = expect_error(
+        gcta, work_dir, "mgrm_disjoint", ["grm", "write", "--mgrm", disjoint_list, "--out", disjoint_output]
+    )
+    assert disjoint_code == 1, f"mgrm_disjoint: expected runtime exit 1, got {disjoint_code}"
+    assert "no individual is in common among the GRM files." in Path(f"{disjoint_output}.log").read_text(
+        encoding="utf-8"
+    )
+    align_disjoint_output = Path(work_dir) / "align_mgrm_disjoint"
+    align_disjoint_code = expect_error(
+        gcta,
+        work_dir,
+        "align_mgrm_disjoint",
+        ["grm", "align", "--mgrm", disjoint_list, "--out", align_disjoint_output],
+    )
+    assert align_disjoint_code == 1, f"align_mgrm_disjoint: expected runtime exit 1, got {align_disjoint_code}"
+    assert "no individual is in common among the GRM files." in Path(f"{align_disjoint_output}.log").read_text(
+        encoding="utf-8"
+    )
 
     duplicated = Path(work_dir) / "duplicated"
     for suffix in ("grm.bin", "grm.N.bin"):
@@ -375,10 +391,22 @@ def check_mgrm_errors(gcta, work_dir):
     duplicate_list = Path(work_dir) / "mgrm_duplicate.txt"
     duplicate_list.write_text(f"{first}\n{duplicated}\n", encoding="utf-8")
     duplicate_output = Path(work_dir) / "mgrm_duplicate"
-    expect_error(
+    duplicate_code = expect_error(
         gcta, work_dir, "mgrm_duplicate", ["grm", "write", "--mgrm", duplicate_list, "--out", duplicate_output]
     )
-    assert "Duplicate individual ID found" in Path(f"{duplicate_output}.log").read_text(encoding="utf-8")
+    assert duplicate_code == 1, f"mgrm_duplicate: expected runtime exit 1, got {duplicate_code}"
+    assert 'Duplicate individual ID found: "F1\tI0".' in Path(f"{duplicate_output}.log").read_text(encoding="utf-8")
+    align_duplicate_output = Path(work_dir) / "align_mgrm_duplicate"
+    align_duplicate_code = expect_error(
+        gcta,
+        work_dir,
+        "align_mgrm_duplicate",
+        ["grm", "align", "--mgrm", duplicate_list, "--out", align_duplicate_output],
+    )
+    assert align_duplicate_code == 1, f"align_mgrm_duplicate: expected runtime exit 1, got {align_duplicate_code}"
+    assert 'Duplicate individual ID found: "F1\tI0".' in Path(f"{align_duplicate_output}.log").read_text(
+        encoding="utf-8"
+    )
 
 
 def main():

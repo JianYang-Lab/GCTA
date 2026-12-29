@@ -3048,6 +3048,7 @@
           "oracle_tests": [
             "cli.typed_entry.contract",
             "analysis.pca_oracle",
+            "analysis.pca_mgrm_oracle",
             "cli.typed_grm.operations"
           ]
         },
@@ -3232,7 +3233,8 @@
         "analysis.grm_matrix.errors",
         "analysis.grm_matrix.manipulation_errors",
         "cli.typed_grm.errors",
-        "cli.typed_grm.operation_errors"
+        "cli.typed_grm.operation_errors",
+        "error.mgrm_list"
       ],
       "legacy_flags": {
         "--grm": {
@@ -3481,9 +3483,10 @@
           "oracle_tests": [
             "cli.typed_entry.contract",
             "cli.grm_input_cli",
-            "cli.typed_grm.operations"
+            "cli.typed_grm.operations",
+            "analysis.pca_mgrm_oracle"
           ],
-          "coverage_note": "grm-pca pins the legacy PCA artifacts without the suppressed modifiers, cli.grm_input_cli pins the parser-level rejection of the spellings, and cli.next_grm.operations pins the byte-identical eigenval/eigenvec runs"
+          "coverage_note": "analysis.pca_oracle pins the single-GRM PCA numerical oracle, analysis.pca_mgrm_oracle pins multi-GRM PCA with keep/remove against a Python merge and eigendecomposition oracle, cli.grm_input_cli pins the parser-level rejection of the suppressed modifiers, and cli.typed_grm.operations pins the byte-identical eigenval/eigenvec runs"
         },
         {
           "id": "pca-sign",
@@ -3501,7 +3504,8 @@
           "oracle_tests": [
             "cli.typed_entry.contract",
             "cli.typed_grm.operations"
-          ]
+          ],
+          "coverage_note": "cli.typed_grm.operations pins the aligned artifacts and their location, and error.mgrm_list pins align's exit-1 no-common and duplicate-ID errors"
         },
         {
           "id": "singleton-detail",

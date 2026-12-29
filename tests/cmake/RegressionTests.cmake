@@ -517,6 +517,7 @@ endif()
 
 # Independent numerical oracles for flags that previously had only a baseline comparison.
 gcta_add_regression_test(analysis.pca_oracle test_pca_oracle.py pca unit REFERENCE)
+gcta_add_regression_test(analysis.pca_mgrm_oracle test_pca_oracle.py mgrm_pca unit)
 gcta_add_regression_test(analysis.prevalence_oracle.univariate test_prevalence_oracle.py univariate unit)
 gcta_add_regression_test(analysis.prevalence_oracle.bivariate test_prevalence_oracle.py bivariate unit)
 gcta_add_regression_test(analysis.mlma_oracle.mlma test_mlma_oracle.py mlma unit)
