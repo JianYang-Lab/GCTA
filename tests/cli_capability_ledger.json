@@ -2636,6 +2636,15 @@
             "cli.grm_cli",
             "cli.typed_grm.errors"
           ]
+        },
+        {
+          "id": "dosage-quality-source",
+          "legacy": "--imput-rsq and --update-imput-rsq were accepted and ignored on non-dosage GRM input",
+          "resolution": "both are usage errors (exit 2, no log) without a MACH/MACH-gz/BEAGLE dosage source; dosage dominance and chromosome selection stay unchanged",
+          "oracle_tests": [
+            "cli.grm_cli",
+            "cli.typed_grm.errors"
+          ]
         }
       ],
       "required_interactions": [
@@ -2644,7 +2653,8 @@
         "rm-high-ld+construction",
         "subpopu+algorithm1",
         "xchr+dominance",
-        "dosage-part-sparse"
+        "dosage-part-sparse",
+        "dosage-quality-source"
       ]
     },
     "grm_input": {

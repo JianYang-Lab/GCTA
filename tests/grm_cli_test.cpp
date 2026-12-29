@@ -54,6 +54,7 @@ struct TempFiles {
     std::filesystem::path subpopulation_;
     std::filesystem::path dose_;
     std::filesystem::path info_;
+    std::filesystem::path rsq_;
 
     TempFiles() : directory_(std::filesystem::path("grm_cli_test_files")) {
         std::filesystem::create_directories(directory_);
@@ -67,6 +68,7 @@ struct TempFiles {
         subpopulation_ = write("groups.txt", "fam1 ind1 A\nfam1 ind2 B\n");
         dose_ = write("dose.txt", "F1:I1 DOSE 0.0 1.0\n");
         info_ = write("info.txt", "SNP A1 A2 0 0 0 Rsq\nrs1 A G 0 0 0 0.9\n");
+        rsq_ = write("rsq.txt", "rs1 0.9\n");
     }
 
     ~TempFiles() {
@@ -485,6 +487,24 @@ void check_usage_errors(const TempFiles& files) {
     const cli::GrmParseResult kept_part = parse(extend(dosage_base, {"--part", "2", "1"}));
     check(!kept_part.should_run_ && kept_part.error_message_ == "--part is not valid with dosage input",
           "dosage --part message: " + kept_part.error_message_);
+    // ADR 0003 requires the dosage-quality options to have a dosage source,
+    // while dosage dominance stays a supported GRM feature.
+    expect_usage_error("imput-rsq without dosage", extend(base_arguments(), {"--imput-rsq", "0.3"}));
+    expect_usage_error("update-imput-rsq without dosage",
+                       extend(base_arguments(), {"--update-imput-rsq", path_text(files.rsq_)}));
+    expect_usage_error("both imput-rsq options without dosage",
+                       extend(base_arguments(),
+                              {"--imput-rsq", "0.3", "--update-imput-rsq", path_text(files.rsq_)}));
+    const cli::GrmParseResult kept_imput = parse(extend(base_arguments(), {"--imput-rsq", "0.3"}));
+    check(!kept_imput.should_run_ && kept_imput.exit_code_ == 2 &&
+              kept_imput.error_message_ == "--imput-rsq and --update-imput-rsq require dosage input",
+          "imput-rsq without dosage message: " + kept_imput.error_message_);
+    const cli::GrmParseResult dosage_imput = parse(extend(dosage_base, {"--imput-rsq", "0.3"}));
+    check(dosage_imput.should_run_ && dosage_imput.command_.dosage_.imput_rsq_ == 0.3,
+          "dosage --imput-rsq stays valid: " + dosage_imput.error_message_);
+    const cli::GrmParseResult dosage_dominance = parse(extend(dosage_base, {"--dominance"}));
+    check(dosage_dominance.should_run_ && dosage_dominance.command_.dominance_,
+          "dosage --dominance stays valid: " + dosage_dominance.error_message_);
     expect_usage_error("additive v2 chromosome outside autosomes",
                        extend(base_arguments(), {"--part", "2", "1", "--chr", "23"}));
 

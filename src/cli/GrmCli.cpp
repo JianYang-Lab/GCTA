@@ -361,6 +361,10 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
             command.device_ != "metal") {
             error = "--gpu-id requires --device cuda or --device metal";
         }
+        // ADR 0003 requires the dosage-quality options to have a dosage
+        // source; the chromosome and dominance rules of the other families do
+        // not apply to GRM, whose dosage branch supports dominance.
+        if (error.empty()) error = validate_dosage_quality_options(*build, dosage_values);
     } else if (used == convert) {
         command.action_ = GrmAction::Convert;
     } else if (used == write) {

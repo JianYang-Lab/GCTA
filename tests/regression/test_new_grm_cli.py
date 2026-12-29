@@ -563,6 +563,67 @@ def check_errors(gcta, work):
         "sparse_with_dosage",
         ["build", "--dosage-mach", dose, info, "--out", "sparse_with_dosage", "--sparse-cutoff"],
     )
+    # ADR 0003 requires the dosage-quality options to have a dosage source,
+    # for the typed action and the legacy --make-grm translation.
+    rsq_file = Path(work) / "input" / "rsq.txt"
+    rsq_file.write_text("rs0 0.9\nrs1 0.9\n", encoding="utf-8")
+    expect_error(
+        "imput_rsq_without_dosage",
+        ["build", "--bfile", prefix, "--out", "imput_rsq_without_dosage", "--imput-rsq", 0.3],
+    )
+    expect_error(
+        "update_imput_rsq_without_dosage",
+        [
+            "build",
+            "--bfile",
+            prefix,
+            "--out",
+            "update_imput_rsq_without_dosage",
+            "--update-imput-rsq",
+            rsq_file,
+        ],
+    )
+    expect_error(
+        "both_imput_rsq_without_dosage",
+        [
+            "build",
+            "--bfile",
+            prefix,
+            "--out",
+            "both_imput_rsq_without_dosage",
+            "--imput-rsq",
+            0.3,
+            "--update-imput-rsq",
+            rsq_file,
+        ],
+    )
+    for name in ("imput_rsq_without_dosage", "update_imput_rsq_without_dosage", "both_imput_rsq_without_dosage"):
+        output = Path(work) / name
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log file"
+        assert not Path(f"{output}.grm.bin").exists(), f"{name}: usage error wrote output"
+    for name, options in (
+        ("imput_rsq_without_dosage_part", ["--imput-rsq", 0.3]),
+        ("update_imput_rsq_without_dosage_part", ["--update-imput-rsq", rsq_file]),
+        ("both_imput_rsq_without_dosage_part", ["--imput-rsq", 0.3, "--update-imput-rsq", rsq_file]),
+    ):
+        expect_error(name, ["build", "--bfile", prefix, "--out", name, "--part", 1, 1, *options])
+        output = Path(work) / f"{name}.part_1_1"
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a part log file"
+        assert not Path(f"{output}.grm.bin").exists(), f"{name}: usage error wrote part output"
+    legacy_output = Path(work) / "legacy_imput_rsq_without_dosage"
+    legacy_arguments = [
+        "--bfile",
+        prefix,
+        "--make-grm",
+        "--imput-rsq",
+        0.3,
+        "--out",
+        str(legacy_output),
+    ]
+    legacy_code = run_next(gcta, work, "legacy_imput_rsq_without_dosage", legacy_arguments)
+    assert legacy_code == 2, f"legacy --make-grm --imput-rsq: expected exit 2, got {legacy_code}"
+    assert not Path(f"{legacy_output}.log").exists(), "legacy usage error created a log file"
+    assert not Path(f"{legacy_output}.grm.bin").exists(), "legacy usage error wrote a GRM"
 
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     runtime_out = Path(work) / "runtime_no_snp"

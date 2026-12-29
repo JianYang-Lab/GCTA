@@ -205,15 +205,22 @@ std::string parse_genomic_control_option(const std::vector<std::string>& storage
     return "";
 }
 
-std::string validate_dosage_filters(const CLI::App& app, const DosageOptionValues& values) {
+std::string validate_dosage_quality_options(const CLI::App& app, const DosageOptionValues& values) {
     const bool dosage_given =
         !values.mach_.empty() || !values.mach_gz_.empty() || !values.beagle_.empty();
-    if (!dosage_given) {
-        if (given_count(app, "--imput-rsq") > 0 || given_count(app, "--update-imput-rsq") > 0) {
-            return "--imput-rsq and --update-imput-rsq require dosage input";
-        }
-        return "";
+    if (!dosage_given &&
+        (given_count(app, "--imput-rsq") > 0 || given_count(app, "--update-imput-rsq") > 0)) {
+        return "--imput-rsq and --update-imput-rsq require dosage input";
     }
+    return "";
+}
+
+std::string validate_dosage_filters(const CLI::App& app, const DosageOptionValues& values) {
+    std::string error = validate_dosage_quality_options(app, values);
+    if (!error.empty()) return error;
+    const bool dosage_given =
+        !values.mach_.empty() || !values.mach_gz_.empty() || !values.beagle_.empty();
+    if (!dosage_given) return "";
     if (given_count(app, "--chr") > 0) {
         return "--chr is not valid with dosage input: the chromosome filters are inactive "
                "for dosage data";

@@ -58,6 +58,10 @@ void add_genomic_control_option(CLI::App& app, std::vector<std::string>& storage
 std::string parse_genomic_control_option(const std::vector<std::string>& storage, bool& enabled,
                                          double& value);
 
+// The imputation r^2 options only act on a MACH/MACH-gz/BEAGLE dosage source;
+// without one they are a usage error instead of a silent no-op.
+std::string validate_dosage_quality_options(const CLI::App& app, const DosageOptionValues& values);
+
 // The legacy dosage readers ignore the chromosome filters and cannot serve the
 // dominance coding, and the imputation r^2 options have no PLINK role; those
 // combinations are usage errors instead of the legacy silent no-ops.
