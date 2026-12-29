@@ -144,6 +144,12 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- BMI2 compiler guard: `GCTA_ISA_X86_BMI2_DISPATCH` was enabled on every Linux
+  x86 compiler although `bit_ops.cpp` requires GCC/Clang's `<x86intrin.h>`,
+  `target("bmi2")` and `__builtin_cpu_supports`. The dispatch macro now also
+  requires GCC or Clang; other compilers take the portable SWAR path. The
+  supported GCC/Clang kernels and outputs are unchanged, and the non-GNU
+  preprocessor path was checked explicitly.
 - `data sum-geno-x` empty MAF result: `filter_maf` used Marker's generic
   `no SNP remains` error, so an empty filter exited 1 without a table while
   `freq-x` wrote a header-only file. The inclusive sum-geno-x filter now

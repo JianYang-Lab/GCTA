@@ -112,8 +112,9 @@
 
 // Runtime BMI2 dispatch of the pdep bit interleave on Linux x86: the kernel
 // compiles _pdep_u64 under target("bmi2") and the selector calls
-// __builtin_cpu_supports, both needing GCC/Clang on x86 Linux.
-#if defined(__linux__) && GCTA_CPU_x86
+// __builtin_cpu_supports, both needing GCC/Clang on x86 Linux. Other compilers
+// keep the portable SWAR implementation instead of seeing x86 intrinsics.
+#if defined(__linux__) && GCTA_CPU_x86 && (defined(__GNUC__) || defined(__clang__))
   #define GCTA_ISA_X86_BMI2_DISPATCH 1
 #else
   #define GCTA_ISA_X86_BMI2_DISPATCH 0
