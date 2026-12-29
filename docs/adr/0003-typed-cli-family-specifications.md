@@ -384,7 +384,7 @@ Reader options: the shared filters, `--maf` (default 0) and `--max-maf` (default
 | `--mpheno <n>` | 1-based column, default 1 | fitting commands |
 | `--qcovar`, `--covar`, `--rcovar` | covariate files | fitting commands; with `--covar-maxlevel <n>` (default 33) and `--joint-covar` |
 | `--save-pheno` | flag | fitting commands; writes `.fastGWA.cphen` with covariates |
-| `--test-covar <file>` | diagnostic | `lr`, `mlm`; keeps its console and log diagnostics and does not change the model |
+| `--test-covar <file>` | diagnostic | `lr`, `mlm`, `exact`, `binary`; keeps its console and log diagnostics and does not change the model |
 | `--envir <file>` | file | `lr`, `mlm`: G+GxE two-degree-of-freedom analysis |
 | `--grid-size <n>` | integer `>= 2`, default 11 | requires `--envir` |
 | `--optimal-rho` | flag | with `--envir`; writes the selected rho |
