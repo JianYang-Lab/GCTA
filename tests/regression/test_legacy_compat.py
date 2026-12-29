@@ -39,12 +39,12 @@ def invoke_raw(gcta, work, name, arguments):
     return result
 
 
-def assert_pair_identical(gcta, work, name, legacy_args, typed_args, suffixes):
+def assert_pair_identical(gcta, work, name, legacy_args, typed_args, suffixes, typed_suffixes=None):
     legacy_out = run_gcta(gcta, work, f"{name}_legacy", legacy_args, threads=1, thread_flag="--thread-num")
     typed_out = run_gcta(gcta, work, f"{name}_typed", typed_args, threads=1, thread_flag="--threads")
-    for suffix in suffixes:
+    for suffix, typed_suffix in zip(suffixes, typed_suffixes or suffixes, strict=True):
         left = Path(f"{legacy_out}{suffix}").read_bytes()
-        right = Path(f"{typed_out}{suffix}").read_bytes()
+        right = Path(f"{typed_out}{typed_suffix}").read_bytes()
         assert left == right, f"{name}: mismatch on {suffix} ({legacy_out} vs {typed_out})"
     return legacy_out
 
@@ -135,8 +135,9 @@ def main():
         work,
         "grm_build",
         ["--bfile", bfile, "--make-grm", "--noblas"],
-        ["grm", "build", "--bfile", bfile],
+        ["grm", "build", "--bfile", bfile, "--part", 1, 1],
         (".grm.bin", ".grm.N.bin", ".grm.id"),
+        typed_suffixes=(".part_1_1.grm.bin", ".part_1_1.grm.N.bin", ".part_1_1.grm.id"),
     )
     assert_pair_identical(
         args.gcta,

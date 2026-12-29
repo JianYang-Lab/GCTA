@@ -144,6 +144,15 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- Bare Raw `--make-grm`, `--make-grm-d` and `--make-grm-xchr`: translation to
+  plain `grm build` selected the older construction workflow instead of the
+  reference's full-sample v2 builder. A hidden internal full-sample marker now
+  selects v2 without adding a partition suffix; typed `--part 1 1` keeps its
+  suffix. Gzip, inbred, F3, subpopulation, high-LD removal, dosage input and
+  the six region filters keep their older-workflow route. The
+  `bare_*_current` rows of `cli.typed_grm.v2_artifacts` compare current Raw
+  with typed v2 and with the reference, and `cli.legacy_translator`/`cli.grm_cli`
+  pin routing and help visibility.
 - v2 X-chromosome GRM `--dc`: the runner overwrote the raw-compatible
   construction value with the unset `--xchr-dc` default, silently ignoring an
   explicit `--dc`. V2 now uses the typed alias when present and otherwise

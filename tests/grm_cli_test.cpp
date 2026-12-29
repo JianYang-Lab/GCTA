@@ -305,6 +305,18 @@ void check_v2_construction(const TempFiles& files) {
                        extend(base_arguments(),
                               {"--part", "1", "1", "--xchr", "--update-sex", path_text(files.sex_), "--dc", "0",
                                "--xchr-dc", "1"}));
+
+    const cli::GrmParseResult raw_full_sample = parse(extend(base_arguments(), {"--raw-full-sample"}));
+    check(raw_full_sample.should_run_ && raw_full_sample.command_.use_v2_module_ &&
+              raw_full_sample.command_.runtime_.out_ == "out",
+          "internal full-sample marker selects v2 without a part suffix: " + raw_full_sample.error_message_);
+    const cli::GrmParseResult ordinary_build = parse(base_arguments());
+    check(ordinary_build.should_run_ && !ordinary_build.command_.use_v2_module_ &&
+              ordinary_build.command_.runtime_.out_ == "out",
+          "ordinary typed build keeps its workflow and output name: " + ordinary_build.error_message_);
+    const cli::GrmParseResult explicit_part = parse(extend(base_arguments(), {"--part", "1", "1"}));
+    check(explicit_part.should_run_ && explicit_part.command_.runtime_.out_ == "out.part_1_1",
+          "explicit typed partition keeps its suffix: " + explicit_part.error_message_);
 }
 
 void check_v2_option_boundaries() {
@@ -591,6 +603,8 @@ void check_help() {
               build.help_text_.find("--geno") != std::string::npos &&
               build.help_text_.find("--xchr-dc") != std::string::npos,
           "build help: lists the partition and dosage modifiers");
+    check(build.help_text_.find("--raw-full-sample") == std::string::npos,
+          "build help: hides the internal full-sample marker");
     check(build.help_text_.find("--extract-snp") != std::string::npos &&
               build.help_text_.find("--extract-region-bp") != std::string::npos,
           "build help: lists the shared region filters");

@@ -83,7 +83,15 @@ void check_detection() {
 
 void check_grm_build() {
     expect_ok("grm bare make-grm", {"--bfile", "toy", "--make-grm", "--out", "o"},
-              {"grm", "build", "--bfile", "toy", "--out", "o"});
+              {"grm", "build", "--raw-full-sample", "--bfile", "toy", "--out", "o"});
+    expect_ok("grm bare make-grm generic filter", {"--bfile", "toy", "--make-grm", "--maf", "0.1", "--out", "o"},
+              {"grm", "build", "--raw-full-sample", "--bfile", "toy", "--maf", "0.1", "--out", "o"});
+    expect_ok("grm bare make-grm region filter stays v1", {"--bfile", "toy", "--make-grm", "--extract-snp", "rs0", "--out", "o"},
+              {"grm", "build", "--bfile", "toy", "--extract-snp", "rs0", "--out", "o"});
+    expect_ok("grm bare make-grm gzip stays v1", {"--bfile", "toy", "--make-grm", "--make-grm-gz", "--out", "o"},
+              {"grm", "build", "--output-format", "gz", "--bfile", "toy", "--out", "o"});
+    expect_ok("grm bare make-grm sparse already v2", {"--bfile", "toy", "--make-grm", "--sparse-cutoff", "--out", "o"},
+              {"grm", "build", "--bfile", "toy", "--sparse-cutoff", "--out", "o"});
     expect_ok("grm default out", {"--bfile", "toy", "--make-grm-bin"},
               {"grm", "build", "--bfile", "toy", "--out", "gcta"});
     expect_ok("grm v1 gz", {"--bfile", "toy", "--make-grm-gz", "--make-grm-alg", "1", "--out", "o"},
@@ -93,7 +101,10 @@ void check_grm_build() {
     expect_ok("grm dominance v1", {"--bfile", "toy", "--make-grm-d-v1", "--out", "o"},
               {"grm", "build", "--dominance", "--bfile", "toy", "--out", "o"});
     expect_ok("grm dominance v2 bare", {"--bfile", "toy", "--make-grm-d", "--out", "o"},
-              {"grm", "build", "--dominance", "--bfile", "toy", "--out", "o"});
+              {"grm", "build", "--dominance", "--raw-full-sample", "--bfile", "toy", "--out", "o"});
+    expect_ok("grm xchr v2 bare", {"--bfile", "toy", "--make-grm-xchr", "--update-sex", "s.txt", "--out", "o"},
+              {"grm", "build", "--xchr", "--raw-full-sample", "--bfile", "toy", "--update-sex", "s.txt", "--out",
+               "o"});
     expect_ok("grm xchr gz", {"--bfile", "toy", "--make-grm-xchr-gz", "--update-sex", "s.txt", "--out", "o"},
               {"grm", "build", "--xchr", "--output-format", "gz", "--bfile", "toy", "--update-sex", "s.txt",
                "--out", "o"});
@@ -127,7 +138,7 @@ void check_grm_build() {
               {"--bfile", "toy", "--make-grm", "--sparse-cutoff", "-0.1", "--out", "o"},
               {"grm", "build", "--bfile", "toy", "--sparse-cutoff", "-0.1", "--out", "o"});
     expect_ok("grm missing bfile routes to grm build", {"--make-grm", "--out", "o"},
-              {"grm", "build", "--out", "o"});
+              {"grm", "build", "--raw-full-sample", "--out", "o"});
     expect_error("grm conflicting parts",
                  {"--bfile", "toy", "--make-grm-part", "2", "1", "--make-grm-d-part", "2", "1"});
     expect_error("grm part wrong arity", {"--bfile", "toy", "--make-grm-part", "2"});
@@ -426,7 +437,7 @@ void check_noops_and_errors() {
     expect_ok("no-ops skipped",
               {"--bfile", "toy", "--make-grm", "--noblas", "--num-vec", "10", "--trace-exact", "--bfile2",
                "other", "--out", "o"},
-              {"grm", "build", "--bfile", "toy", "--out", "o"});
+              {"grm", "build", "--raw-full-sample", "--bfile", "toy", "--out", "o"});
     expect_ok("reml bendV noop skipped",
               {"--reml", "--grm", "g", "--pheno", "p", "--reml-bendV", "--out", "o"},
               {"reml", "univariate", "--grm", "g", "--pheno", "p", "--out", "o"});

@@ -2584,7 +2584,7 @@
             "cli.typed_entry.contract",
             "cli.typed_grm.v2_artifacts"
           ],
-          "coverage_note": "cli.typed_grm.artifacts compares against the non-v2 legacy triggers only; cli.typed_grm.v2_artifacts bare_additive pins that the raw bare --make-grm trigger takes the v2 builder path and matches the typed --part 1 1 builder byte for byte, its bare_vs_legacy_only case compares that v2-builder output against the legacy-only --make-grm-v1 workflow output (identical IDs and counts, GRM values equal within single-precision rounding), and the grm_v2 family pins the typed v2 dispatch"
+          "coverage_note": "cli.typed_grm.artifacts compares against the non-v2 legacy triggers only; cli.typed_grm.v2_artifacts bare_additive pins that the raw bare --make-grm trigger takes the v2 builder path and matches the typed --part 1 1 builder byte for byte, its bare_vs_legacy_only case compares that v2-builder output against the legacy-only --make-grm-v1 workflow output (identical IDs and counts, GRM values equal within single-precision rounding), and the grm_v2 family pins the typed v2 dispatch. The bare_*_current rows also run Raw on the current binary, compare all three full-sample triggers against typed partitions, and pin the unsuffixed Raw names plus the v1-only gzip and region-filter routes"
         },
         {
           "id": "f3+gz",

@@ -726,6 +726,22 @@ def check_v2_artifacts(gcta, work, reference=None):
             gcta, work_dir, name, action, old_arguments, new_arguments, suffixes, threads, reference, old_suffixes
         )
 
+    def current_pair(work_dir, name, raw_arguments, typed_arguments, raw_suffixes, typed_suffixes, threads=4):
+        raw = run_gcta(gcta, work_dir, f"{name}_raw_current", raw_arguments, threads=threads)
+        typed = run_gcta(
+            gcta,
+            work_dir,
+            f"{name}_typed_current",
+            ["grm", "build", *typed_arguments],
+            threads=threads,
+            thread_flag="--threads",
+        )
+        for raw_suffix, typed_suffix in zip(raw_suffixes, typed_suffixes, strict=True):
+            assert Path(f"{raw}{raw_suffix}").read_bytes() == Path(f"{typed}{typed_suffix}").read_bytes(), (
+                f"current Raw/typed mismatch for {name}: {raw_suffix} vs {typed_suffix}"
+            )
+        return raw, typed
+
     pair(
         work,
         "part_first",
@@ -880,6 +896,63 @@ def check_v2_artifacts(gcta, work, reference=None):
         part_artifacts(1, 1),
         old_suffixes=(".grm.bin", ".grm.N.bin", ".grm.id"),
         threads=4,
+    )
+
+    # Current Raw must select the same full-sample v2 builder while keeping
+    # its unsuffixed output names; typed --part 1 1 keeps its own suffix.
+    bare_raw, _ = current_pair(
+        work,
+        "bare_additive_current",
+        ["--bfile", prefix, "--make-grm"],
+        ["--bfile", prefix, "--part", 1, 1],
+        BINARY_ARTIFACTS,
+        part_artifacts(1, 1),
+    )
+    assert not Path(f"{bare_raw}.part_1_1.grm.bin").exists(), "Raw full-sample output gained a part suffix"
+    dominance_raw, _ = current_pair(
+        work,
+        "bare_dominance_current",
+        ["--bfile", prefix, "--make-grm-d"],
+        ["--bfile", prefix, "--part", 1, 1, "--dominance"],
+        DOMINANCE_ARTIFACTS,
+        part_artifacts(1, 1, dominance=True),
+    )
+    assert not Path(f"{dominance_raw}.part_1_1.d.grm.bin").exists(), "Raw dominance output gained a part suffix"
+    x_raw, _ = current_pair(
+        x_work,
+        "bare_xchr_current",
+        ["--bfile", x_prefix, "--make-grm-xchr", "--update-sex", sex_file, "--dc", 0],
+        ["--bfile", x_prefix, "--part", 1, 1, "--xchr", "--update-sex", sex_file, "--xchr-dc", 0],
+        BINARY_ARTIFACTS,
+        part_artifacts(1, 1),
+    )
+    assert not Path(f"{x_raw}.part_1_1.grm.bin").exists(), "Raw X output gained a part suffix"
+
+    # Generic filters stay on the v2 path; the options that select the older
+    # construction workflow keep their existing behavior and file names.
+    current_pair(
+        work,
+        "bare_maf_current",
+        ["--bfile", prefix, "--make-grm", "--maf", 0.1],
+        ["--bfile", prefix, "--part", 1, 1, "--maf", 0.1],
+        BINARY_ARTIFACTS,
+        part_artifacts(1, 1),
+    )
+    current_pair(
+        work,
+        "bare_gzip_stays_v1_current",
+        ["--bfile", prefix, "--make-grm", "--make-grm-gz"],
+        ["--bfile", prefix, "--output-format", "gz"],
+        GZ_ARTIFACTS,
+        GZ_ARTIFACTS,
+    )
+    current_pair(
+        work,
+        "bare_region_stays_v1_current",
+        ["--bfile", prefix, "--make-grm", "--extract-snp", "rs0"],
+        ["--bfile", prefix, "--extract-snp", "rs0"],
+        BINARY_ARTIFACTS,
+        BINARY_ARTIFACTS,
     )
 
     # The reference's bare --make-grm trigger selected the v2 builder, while

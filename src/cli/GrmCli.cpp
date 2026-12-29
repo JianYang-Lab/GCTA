@@ -80,8 +80,14 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     std::vector<double> sparse_cutoff;
     DosageOptionValues dosage_values;
     RegionFilterValues region_values;
+    bool raw_full_sample = false;
 
     auto* build = app.add_subcommand("build", "Build a genetic relationship matrix (GRM)");
+    // Translator-only marker for bare Raw v2 triggers. It stays out of help
+    // and config files, and never contributes a partition suffix.
+    build->add_flag("--raw-full-sample", raw_full_sample, "Internal full-sample v2 construction marker")
+        ->group("")
+        ->configurable(false);
     add_out_option(*build, command.runtime_);
     // The dosage sources run the GenotypeData-backed workflow like the raw
     // --make-grm; BGEN/PGEN select the v2 BLAS builder automatically.
@@ -245,7 +251,7 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
         command.action_ = GrmAction::Build;
         const bool has_partition = build->get_option("--part")->count() > 0;
         const bool has_sparse_cutoff = build->get_option("--sparse-cutoff")->count() > 0;
-        command.use_v2_module_ = has_partition || has_sparse_cutoff;
+        command.use_v2_module_ = has_partition || has_sparse_cutoff || raw_full_sample;
         command.sparse_output_ = has_sparse_cutoff;
         // BGEN/PGEN input only exists in the v2 BLAS builder; select it
         // automatically without a part suffix on the output prefix. The

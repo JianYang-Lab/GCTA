@@ -1624,11 +1624,8 @@ LegacyTranslateResult translate_grm_build(const std::string& program, const Lega
         }
     }
 
-    // --make-grm-d (v2 bare dominance trigger) selects dense dominance build;
-    // when combined with PLINK and no v2 modifiers it maps to `grm build --dominance`.
-    // When combined with --geno/--autosome-num/--xchr-dc on PLINK, keep
-    // --autosome-num and friends only when v2 mode is already active or pass
-    // them through for GrmCli validation.
+    // Bare additive, dominance and X triggers select the full-sample v2
+    // builder. Options that select the older workflow keep their v1 route.
     if (dominance) result.argv_.push_back("--dominance");
     if (xchr) result.argv_.push_back("--xchr");
     if (inbred) result.argv_.push_back("--inbred");
@@ -1641,6 +1638,18 @@ LegacyTranslateResult translate_grm_build(const std::string& program, const Lega
         result.argv_.push_back("--part");
         result.argv_.push_back(part_values[0]);
         result.argv_.push_back(part_values[1]);
+    }
+
+    const bool bare_full_sample = tokens.any_of({"--make-grm", "--make-grm-d", "--make-grm-xchr"});
+    const bool has_region_filter = tokens.any_of({"--extract-snp", "--exclude-snp", "--extract-region-snp",
+                                                  "--exclude-region-snp", "--extract-region-bp",
+                                                  "--exclude-region-bp"});
+    const bool has_v1_modifier = output_gz || inbred || f3_diag || tokens.has("--sub-popu") ||
+                                 tokens.has("--rm-high-ld") || has_dosage_source(tokens) || has_region_filter;
+    const bool has_v2_input = tokens.any_of({"--bgen", "--mbgen", "--pfile", "--bpfile", "--mpfile", "--mbpfile"});
+    if (bare_full_sample && part_values.empty() && !has_v1_modifier && !has_v2_input &&
+        !tokens.has("--sparse-cutoff")) {
+        result.argv_.push_back("--raw-full-sample");
     }
 
     const bool is_bgen = tokens.any_of({"--bgen", "--mbgen"});
