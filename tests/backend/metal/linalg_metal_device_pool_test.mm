@@ -1,12 +1,21 @@
-// Real Metal regression for MetalDevicePool partial-initialization retry.
-// Simulates two device entries through gcta_test_metal_pool_devices
-// (MTLCopyAllDevices interposition returning two proxy-wrapped physical
-// devices with distinct -name labels) and swizzles
+// Real Metal regression for MetalDevicePool partial-initialization retry and
+// operator execution. Two modes run in separate processes because the device
+// pool enumerates once and caches its entries:
+//
+// Default (simulated) mode simulates two device entries through
+// gcta_test_metal_pool_devices (MTLCopyAllDevices interposition returning two
+// proxy-wrapped physical devices with distinct -name labels) and swizzles
 // -[MTLDevice newComputePipelineStateWithFunction:error:] on the real device
 // classes on the test thread only. The first initialization must throw at the
 // second pipeline; after disarming the failure, a retry must build exactly two
-// entries so device_id 0 and 1 select entries 0 and 1 (verified by name and by
-// real GEMM and folded-diagonal GPU results) and device_id 2 is out of range.
+// entries so device_id 0 and 1 select entries 0 and 1 (verified by name) and
+// device_id 2 is out of range. MPS operators never run through the proxies:
+// Metal/MPS introspection calls Apple-private device family queries that are
+// unavailable on Paravirt proxies.
+//
+// --real-devices leaves the interposition disarmed so MTLCopyAllDevices returns
+// the genuine physical devices; device_name must match each physical device
+// and GEMM plus folded-diagonal GPU results must match independent CPU values.
 // Returns 77 (CTest skip) when the host has no Metal GPU.
 
 #include "linalg/ExecutionContext.hpp"
@@ -263,7 +272,18 @@ bool check_device_operators(const gcta_linalg::ExecutionContext& context, const 
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    bool real_devices_mode = false;
+    for (int idx = 1; idx < argc; ++idx) {
+        const std::string arg = argv[idx];
+        if (arg == "--real-devices") {
+            real_devices_mode = true;
+        } else {
+            std::cerr << "Unknown argument: " << arg << " (expected --real-devices)\n";
+            return 1;
+        }
+    }
+
     int real_device_count = 0;
     @autoreleasepool {
         real_device_count = metal_pool_probe_init();
@@ -273,7 +293,56 @@ int main() {
         return 77;
     }
 
+    if (real_devices_mode) {
+        bool ok = true;
+        std::vector<std::string> real_names;
+        @autoreleasepool {
+            NSArray<id<MTLDevice>>* physical = MTLCopyAllDevices();
+            ok = check(physical != nil && static_cast<int>([physical count]) == real_device_count,
+                       "simulation-disarmed enumeration returns physical devices") &&
+                 ok;
+            if (physical != nil) {
+                for (id<MTLDevice> device in physical) {
+                    NSString* device_name = [device name];
+                    const char* utf8 = device_name != nil ? [device_name UTF8String] : nullptr;
+                    const std::string label =
+                        utf8 != nullptr && utf8[0] != '\0' ? std::string(utf8) : std::string("unknown");
+                    ok = check(label.rfind("MetalPoolSimDevice", 0) != 0,
+                               "real-device enumeration returns genuine devices, not pool proxies") &&
+                         ok;
+                    real_names.push_back(label);
+                }
+            }
+        }
+        for (int device_id = 0; device_id < static_cast<int>(real_names.size()); ++device_id) {
+            const gcta_linalg::ExecutionContext context = make_context(device_id);
+            const std::string label = "device_id " + std::to_string(device_id);
+            try {
+                const std::string observed = gcta_linalg::device_name(context);
+                if (observed != real_names[static_cast<std::size_t>(device_id)]) {
+                    std::cerr << label << " observed name=" << observed
+                              << " expected=" << real_names[static_cast<std::size_t>(device_id)] << '\n';
+                }
+                ok = check(observed == real_names[static_cast<std::size_t>(device_id)],
+                           label + " maps to the matching physical Metal device") &&
+                     ok;
+                ok = check_device_operators(context, label) && ok;
+            } catch (const std::exception& error) {
+                std::cerr << "Real Metal check on " << label << " threw: " << error.what() << '\n';
+                ok = false;
+            }
+        }
+        if (!ok) return 1;
+        for (std::size_t idx = 0; idx < real_names.size(); ++idx) {
+            std::cout << "real Metal device " << idx << ": " << real_names[idx] << '\n';
+        }
+        std::cout << "linalg_metal_device_pool_test: real-device checks passed (" << real_names.size()
+                  << " genuine Metal device(s), operators matched CPU oracle)\n";
+        return 0;
+    }
+
     bool ok = true;
+    std::string observed_proxy_labels;
     {
         SimulatedDeviceCountGuard simulated_guard(2);
         PipelineSwizzleGuard swizzle_guard;
@@ -328,6 +397,7 @@ int main() {
             std::cerr << "device_name for device_id 0 or 1 threw: " << error.what() << '\n';
             ok = false;
         }
+        observed_proxy_labels = name0 + ", " + name1;
         if (name0 != "MetalPoolSimDevice-0") std::cerr << "Observed name0=" << name0 << '\n';
         if (name1 != "MetalPoolSimDevice-1") std::cerr << "Observed name1=" << name1 << '\n';
         ok = check(name0 == "MetalPoolSimDevice-0", "device_id 0 maps to simulated entry 0") && ok;
@@ -367,20 +437,10 @@ int main() {
             std::cerr << "Cached device_name threw after disarming simulation: " << error.what() << '\n';
             ok = false;
         }
-
-        // Both cached entries run real Metal GPU operators (GEMM and folded
-        // diagonal pipeline) and match independent CPU results.
-        try {
-            ok = check_device_operators(ctx0, "device_id 0") && ok;
-            ok = check_device_operators(ctx1, "device_id 1") && ok;
-        } catch (const std::exception& error) {
-            std::cerr << "Metal operator on cached entry threw: " << error.what() << '\n';
-            ok = false;
-        }
     }
 
     if (!ok) return 1;
-    std::cout << "linalg_metal_device_pool_test: all checks passed (simulated 2 entries, failed attempt made "
-              << "2 pipeline attempts before throw, retry built 2 distinct entries)\n";
+    std::cout << "linalg_metal_device_pool_test: simulated checks passed (proxy labels: " << observed_proxy_labels
+              << "; failed attempt made 2 pipeline attempts before throw, retry built 2 distinct entries)\n";
     return 0;
 }

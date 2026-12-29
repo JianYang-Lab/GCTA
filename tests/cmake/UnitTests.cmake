@@ -736,7 +736,9 @@ if(GCTA_ENABLE_METAL)
     target_compile_options(linalg_metal_partitioned_threads_test PRIVATE -fobjc-arc)
     # Metal device pool partial-init retry: MTLCopyAllDevices interposition in
     # a test-only shared library plus Objective-C pipeline swizzling on the
-    # test thread, no production fault-injection hooks.
+    # test thread, no production fault-injection hooks. The same binary also
+    # runs with the simulation disarmed so MPS operators execute on genuine
+    # devices in a fresh process (the pool caches its selected devices).
     add_library(gcta_test_metal_pool_devices SHARED backend/metal/metal_device_pool_probe.mm)
     gcta_enable_project_warnings(gcta_test_metal_pool_devices)
     target_compile_options(gcta_test_metal_pool_devices PRIVATE -fobjc-arc)
@@ -750,6 +752,12 @@ if(GCTA_ENABLE_METAL)
         LABELS gpu backend backend-metal)
     set_tests_properties(linalg.metal.device_pool PROPERTIES SKIP_RETURN_CODE 77)
     target_compile_options(linalg_metal_device_pool_test PRIVATE -fobjc-arc)
+    add_test(NAME linalg.metal.device_pool.real COMMAND linalg_metal_device_pool_test --real-devices)
+    set_tests_properties(linalg.metal.device_pool.real PROPERTIES
+        LABELS "unit;platform-macos;gpu;backend;backend-metal"
+        TIMEOUT 120
+        ENVIRONMENT "OMP_NUM_THREADS=1;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1"
+        SKIP_RETURN_CODE 77)
 else()
     # Without Metal the archive is MetalStub.cpp and every dispatch entry
     # point must fail loudly instead of falling back to CPU.
