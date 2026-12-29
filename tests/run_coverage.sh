@@ -37,6 +37,16 @@ fi
 if [[ -n "${GCTA_LEGACY_REFERENCE:-}" ]]; then
     CMAKE_ARGS+=("-DGCTA_LEGACY_REFERENCE=${GCTA_LEGACY_REFERENCE}")
 fi
+if [[ -n "${GCTA_REQUIRE_REFERENCE:-}" ]]; then
+    CMAKE_ARGS+=("-DGCTA_REQUIRE_REFERENCE=${GCTA_REQUIRE_REFERENCE}")
+fi
+if [[ -n "${GCTA_LIBOMP_ROOT:-}" ]]; then
+    CMAKE_ARGS+=("-DGCTA_LIBOMP_ROOT=${GCTA_LIBOMP_ROOT}")
+fi
+# FMV clones leave each target's default clone unexecuted, and gcov counts
+# those lines as uncovered although the selected clone is fully covered.
+# Build the gate with a single body: the measured logic is identical.
+CMAKE_ARGS+=("-DCMAKE_CXX_FLAGS=-DGCTA_ISA_POPCNT_CLONES=0")
 
 # Coverage is only meaningful when the report tool is actually installed.
 if [[ "${PLATFORM}" == "Darwin" ]]; then
@@ -126,7 +136,7 @@ else
     # Default directory: configure through the coverage preset so the script
     # cannot drift from the manual preset configuration. The script may be
     # invoked from anywhere, so run it from the source root.
-    cmake -E chdir "${ROOT}" cmake --preset coverage
+    cmake -E chdir "${ROOT}" cmake --preset coverage ${CMAKE_ARGS[@]+"${CMAKE_ARGS[@]}"}
 fi
 cmake --build "${BUILD}" -j "${BUILD_JOBS}"
 
@@ -181,6 +191,7 @@ else
     ctest --test-dir "${BUILD}" --output-on-failure -j "${TEST_JOBS}"
 
     mkdir -p "${REPORT_DIR}"
+    # Count each template source line once across its instantiations.
     "${GCOVR}" \
         --root "${ROOT}" \
         --gcov-executable "${GCOV}" \
@@ -192,6 +203,7 @@ else
         --json-summary "${REPORT_DIR}/coverage.json" \
         --html-details "${REPORT_DIR}/coverage.html" \
         --exclude-throw-branches \
+        --merge-lines \
         --print-summary \
         --fail-under-line "${MIN_LINE_COVERAGE}" \
         "${BUILD}"

@@ -97,10 +97,13 @@
 #endif
 
 // GCC/Clang popcount function multiversioning on Linux x86, matching the
-// previous guards in GRM.cpp and Geno.cpp.
-#if defined(__linux__) && GCTA_CPU_x86 && defined(__has_attribute)
-  #if __has_attribute(target_clones)
-    #define GCTA_ISA_POPCNT_CLONES 1
+// previous guards in GRM.cpp and Geno.cpp. The coverage gate builds with 0 so
+// one instrumented body is measured instead of an unexecuted default clone.
+#ifndef GCTA_ISA_POPCNT_CLONES
+  #if defined(__linux__) && GCTA_CPU_x86 && defined(__has_attribute)
+    #if __has_attribute(target_clones)
+      #define GCTA_ISA_POPCNT_CLONES 1
+    #endif
   #endif
 #endif
 #ifndef GCTA_ISA_POPCNT_CLONES

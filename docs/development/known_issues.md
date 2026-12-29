@@ -144,6 +144,17 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- Coverage gate configuration and reporting: the default preset invocation
+  dropped `CMAKE_ARGS`, silently discarding `MKL_DIR` and
+  `GCTA_LEGACY_REFERENCE`; the script also never forwarded
+  `GCTA_REQUIRE_REFERENCE` or `GCTA_LIBOMP_ROOT` in either mode. Both paths
+  now receive all four.
+  `GCTA_ISA_POPCNT_CLONES` can be overridden by the compiler command line,
+  and the GCC coverage build disables it so an unexecuted FMV default clone
+  is not counted against the selected, fully covered body. gcovr also counted
+  every template instantiation as a separate source-line record, which kept
+  `SymmetricOperator.hpp` below its floor even after its validation branches
+  were tested; `--merge-lines` now merges those records by source line.
 - Bit interleave BMI2 path in `src/infra/arch/bit_ops.cpp`: two-definition
   `target("default")`/`target("bmi2")` multiversioning stops emitting an
   IFUNC resolver in a translation unit with no caller of the function, so
