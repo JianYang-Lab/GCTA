@@ -6,7 +6,7 @@
 #if GCTA_SIMD_NEON_CRYPTO
 #include <arm_neon.h>
 #endif
-#if GCTA_X86_BMI2_DISPATCH
+#if GCTA_ISA_X86_BMI2_DISPATCH
 #include <x86intrin.h>
 #endif
 #if GCTA_ISA_WIN64_BITSCAN
@@ -31,7 +31,7 @@ std::uint64_t interleave_zeros32_swar(std::uint32_t value) {
 
 } // namespace detail
 
-#if GCTA_X86_BMI2_DISPATCH
+#if GCTA_ISA_X86_BMI2_DISPATCH
 namespace {
 
 __attribute__((target("bmi2")))

@@ -114,9 +114,9 @@
 // compiles _pdep_u64 under target("bmi2") and the selector calls
 // __builtin_cpu_supports, both needing GCC/Clang on x86 Linux.
 #if defined(__linux__) && GCTA_CPU_x86
-  #define GCTA_X86_BMI2_DISPATCH 1
+  #define GCTA_ISA_X86_BMI2_DISPATCH 1
 #else
-  #define GCTA_X86_BMI2_DISPATCH 0
+  #define GCTA_ISA_X86_BMI2_DISPATCH 0
 #endif
 
 #if defined(_WIN64)
