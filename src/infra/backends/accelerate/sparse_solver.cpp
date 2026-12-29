@@ -145,7 +145,6 @@ bool SparseSpdSolver::solve(const Eigen::MatrixXd& rhs, Eigen::MatrixXd& solutio
         return true;
     }
     solution.resize(impl_->dim_, rhs.cols());
-    if (solution.outerStride() > static_cast<Eigen::Index>(std::numeric_limits<int>::max())) return false;
     const int num_cols = static_cast<int>(rhs.cols());
     const int rhs_stride = static_cast<int>(rhs.outerStride());
     const int solution_stride = static_cast<int>(solution.outerStride());
@@ -330,7 +329,6 @@ bool SparseLdltSolver::solve(const Eigen::MatrixXd& rhs, Eigen::MatrixXd& soluti
         return true;
     }
     solution.resize(impl_->dim_, rhs.cols());
-    if (solution.outerStride() > static_cast<Eigen::Index>(std::numeric_limits<int>::max())) return false;
     const int num_cols = static_cast<int>(rhs.cols());
     const int rhs_stride = static_cast<int>(rhs.outerStride());
     const int solution_stride = static_cast<int>(solution.outerStride());
