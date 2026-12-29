@@ -5,7 +5,7 @@
 #include "analysis/grm/DenseGRM.h"
 
 #include "infra/Logger.h"
-#include "infra/popcount.hpp"
+#include "infra/popcount.h"
 
 #include <Eigen/Dense>
 
