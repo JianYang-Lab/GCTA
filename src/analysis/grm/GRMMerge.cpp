@@ -12,6 +12,7 @@
 #include <fstream>
 #include <istream>
 #include <ostream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -63,22 +64,28 @@ grm_merge::IdFile grm_merge::read_ids(const std::string& grm_file, bool out_id_l
     const int count = ids.ids_.size();
     if (out_id_log) LOGGER << count << " IDs are read from [" + grm_id_file + "]." << std::endl;
 
-    if (samples.id_map_.empty()) {
+    // Every input is checked on its own: a duplicate ID inside a later GRM
+    // miscounts its rows as surely as one inside the first.
+    std::set<std::string> unique_ids;
+    for (std::size_t i = 0; i < ids.ids_.size(); i++) {
+        if (!unique_ids.insert(ids.ids_[i]).second) {
+            LOGGER.e(0, "Duplicate individual ID found: \"" + ids.family_ids_[i] + "\t" +
+                            ids.individual_ids_[i] + "\".");
+        }
+    }
+
+    // The sample table comes from the first ID list. An empty id_map_ is not
+    // the signal to fill it: it is also what an intersection with nothing in
+    // common leaves behind, and filling it from a later list would bring back
+    // the IDs the earlier lists had excluded.
+    if (samples.family_ids_.empty()) {
         samples.family_ids_ = ids.family_ids_;
         samples.individual_ids_ = ids.individual_ids_;
         samples.keep_.resize(samples.family_ids_.size());
         samples.id_map_.clear();
-        int size = 0;
-        const int num_family_ids = static_cast<int>(samples.family_ids_.size());
-        for (int i = 0; i < num_family_ids; i++) {
-            samples.keep_[i] = i;
-            samples.id_map_.insert(std::pair<std::string, int>(
-                samples.family_ids_[i] + ":" + samples.individual_ids_[i], i));
-            if (size == static_cast<int>(samples.id_map_.size())) {
-                LOGGER.e(0, "Duplicate individual ID found: \"" + samples.family_ids_[i] + "\t" +
-                                samples.individual_ids_[i] + "\".");
-            }
-            size = samples.id_map_.size();
+        for (std::size_t i = 0; i < ids.ids_.size(); i++) {
+            samples.keep_[i] = static_cast<int>(i);
+            samples.id_map_.emplace(ids.ids_[i], static_cast<int>(i));
         }
     }
 

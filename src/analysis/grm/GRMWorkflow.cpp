@@ -76,6 +76,22 @@ void merge_grms(const grm_workflow::Options& options, State& state) {
     dense_grm::MatrixData merged = grm_merge::merge(sources, common_ids);
     state.matrix_ = std::move(merged.matrix_);
     state.counts_ = std::move(merged.counts_);
+
+    // The merged matrix is in common-ID order. Move the sample table and the
+    // sex codes into the same coordinates, so that the keep, remove, cutoff,
+    // sex and adjustment steps index it through keep_.
+    grm_merge::Samples common_samples;
+    std::vector<int> common_sex;
+    for (std::size_t i = 0; i < state.samples_.keep_.size(); i++) {
+        const int position = state.samples_.keep_[i];
+        common_samples.family_ids_.push_back(state.samples_.family_ids_[position]);
+        common_samples.individual_ids_.push_back(state.samples_.individual_ids_[position]);
+        common_samples.keep_.push_back(static_cast<int>(i));
+        common_samples.id_map_.emplace(common_ids[i], static_cast<int>(i));
+        common_sex.push_back(state.sex_[position]);
+    }
+    state.samples_ = std::move(common_samples);
+    state.sex_ = std::move(common_sex);
 }
 
 std::vector<std::string> read_individual_list(const std::string& filename) {

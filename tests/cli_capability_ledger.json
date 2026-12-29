@@ -2821,7 +2821,11 @@
           ],
           "oracle_tests": [
             "cli.typed_entry.contract",
-            "cli.typed_grm.operations"
+            "cli.typed_grm.operations",
+            "grm.mgrm_write"
+          ],
+          "error_tests": [
+            "error.mgrm_list"
           ]
         },
         "merge": {
@@ -2903,6 +2907,9 @@
           "oracle_tests": [
             "cli.typed_entry.contract",
             "cli.typed_grm.operations"
+          ],
+          "error_tests": [
+            "error.mgrm_list"
           ]
         },
         "prune-big-k": {

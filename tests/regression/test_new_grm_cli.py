@@ -1486,6 +1486,35 @@ def copy_grm(source, destination):
         shutil.copyfile(f"{source}{suffix}", f"{destination}{suffix}")
 
 
+def read_grm_table(prefix):
+    """(value, count) of a binary GRM keyed by the pair of sample IDs."""
+    ids = [tuple(line.split()) for line in Path(f"{prefix}.grm.id").read_text(encoding="utf-8").splitlines()]
+    values = read_floats(f"{prefix}.grm.bin")
+    count_file = Path(f"{prefix}.grm.N.bin")
+    counts = read_floats(count_file) if count_file.exists() else [1.0] * len(values)
+    table = {}
+    index = 0
+    for row in range(len(ids)):
+        for column in range(row + 1):
+            table[frozenset((ids[row], ids[column]))] = (values[index], counts[index])
+            index += 1
+    return table
+
+
+def expected_merged_grm(prefixes, kept_ids):
+    """The count-weighted GRM of several GRMs over the samples they share,
+    restricted to kept_ids, as the lower triangle in that order."""
+    tables = [read_grm_table(prefix) for prefix in prefixes]
+    expected = []
+    for row in range(len(kept_ids)):
+        for column in range(row + 1):
+            contributions = [table[frozenset((kept_ids[row], kept_ids[column]))] for table in tables]
+            weight = sum(count for _, count in contributions)
+            total = sum(value * count for value, count in contributions)
+            expected.append((total / weight, weight))
+    return expected
+
+
 def check_align_pair(gcta, work, source, second, threads, reference=None):
     case = Path(work) / f"align_{threads}"
     outputs = []
@@ -1629,13 +1658,24 @@ def check_operations(gcta, work, reference=None):
         standard,
         threads=4,
     )
-    op(
+    # A multi-GRM write merges over the common samples, so the keep and remove
+    # lists index the merged matrix. The pinned reference indexed it by the
+    # position in the first GRM, so this row checks the typed output against
+    # the count-weighted oracle of the inputs instead of the reference.
+    write_multi = run_gcta(
+        gcta,
+        work,
         "write_multi",
-        "write",
-        ["--mgrm-bin", merge_list, "--make-grm-v1", "--keep", merge_keep, "--remove", remove],
-        ["--mgrm", merge_list, "--keep", merge_keep, "--remove", remove],
-        standard,
+        ["grm", "write", "--mgrm", merge_list, "--keep", merge_keep, "--remove", remove],
+        thread_flag="--threads",
     )
+    assert Path(f"{write_multi}.grm.id").read_text(encoding="utf-8") == "F1\tI2\nF1\tI3\n"
+    merged_oracle = expected_merged_grm([source, second], [("F1", "I2"), ("F1", "I3")])
+    assert_floats_close(read_floats(f"{write_multi}.grm.bin"), [value for value, _ in merged_oracle], "write_multi")
+    assert_floats_close(
+        read_floats(f"{write_multi}.grm.N.bin"), [count for _, count in merged_oracle], "write_multi counts"
+    )
+    print("Passed typed grm write equivalence: write_multi (oracle)")
     op(
         "merge",
         "merge",

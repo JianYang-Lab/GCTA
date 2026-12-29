@@ -17,11 +17,13 @@ typed output.
 
 import argparse
 import os
+import shutil
 from pathlib import Path
 
 from gcta_runner import assert_floats_close, assert_grm_equal, assert_tables_close, read_floats, run_gcta
 from plink import expected_grm, synthetic_markers, write_plink
 from synthetic import family_markers
+from test_errors import expect_error
 
 _REFERENCE = None
 
@@ -272,6 +274,113 @@ def check_partitions(gcta, work_dir):
     assert_grm_equal(f"{whole}.part_1_1", joined)
 
 
+def build_grm(gcta, work_dir, name, genotypes, sample_ids=None):
+    """A standard GRM from the v2 builder for genotypes, which the expected
+    GRM oracle describes; sample_ids renames the PLINK samples. Returns the
+    artifact prefix of the partition."""
+    prefix = Path(work_dir) / "input" / name
+    write_plink(prefix, genotypes)
+    if sample_ids is not None:
+        prefix.with_suffix(".fam").write_text(
+            "".join(f"{fid} {iid} 0 0 0 -9\n" for fid, iid in sample_ids), encoding="utf-8"
+        )
+    output = run_gcta(
+        gcta,
+        work_dir,
+        f"grm_{name}",
+        ["grm", "build", "--bfile", prefix, "--algorithm", "0", "--part", "1", "1"],
+        thread_flag="--threads",
+    )
+    return f"{output}.part_1_1"
+
+
+def lower_triangle(values, row, column):
+    return values[row * (row + 1) // 2 + column]
+
+
+def merged_grm_oracle(genotypes, overlap_start):
+    """The count-weighted average of two standard GRMs, one over every sample
+    and one over the samples from overlap_start on, keyed by the positions of
+    the full sample list."""
+    grm_a, count_a = expected_grm(genotypes, 0)
+    grm_b, count_b = expected_grm([marker[overlap_start:] for marker in genotypes], 0)
+    merged = {}
+    for row in range(overlap_start, len(genotypes[0])):
+        for column in range(overlap_start, row + 1):
+            weight_a = lower_triangle(count_a, row, column)
+            weight_b = lower_triangle(count_b, row - overlap_start, column - overlap_start)
+            merged[row, column] = (
+                lower_triangle(grm_a, row, column) * weight_a
+                + lower_triangle(grm_b, row - overlap_start, column - overlap_start) * weight_b
+            ) / (weight_a + weight_b)
+    return merged
+
+
+def check_mgrm_write(gcta, work_dir):
+    """`grm write --mgrm` over two GRMs whose overlap is not a prefix.
+
+    The merged matrix is in common-ID order, so a keep or remove list must
+    select its rows by ID and not by the position in the first GRM's IDs.
+    """
+    genotypes = synthetic_markers(10, 131)
+    first = build_grm(gcta, work_dir, "first", genotypes)
+    second = build_grm(
+        gcta,
+        work_dir,
+        "second",
+        [marker[2:] for marker in genotypes],
+        [("F1", f"I{index + 2}") for index in range(8)],
+    )
+    list_file = Path(work_dir) / "mgrm.txt"
+    list_file.write_text(f"{first}\n{second}\n", encoding="utf-8")
+    merged = merged_grm_oracle(genotypes, 2)
+    for option, listed, kept in (
+        ("--keep", (3, 5, 9), (3, 5, 9)),
+        ("--remove", (2, 4, 6, 8), (3, 5, 7, 9)),
+    ):
+        id_file = Path(work_dir) / f"{option[2:]}.txt"
+        id_file.write_text("".join(f"F1 I{index}\n" for index in listed), encoding="utf-8")
+        output = run_gcta(
+            gcta,
+            work_dir,
+            f"mgrm_{option[2:]}",
+            ["grm", "write", "--mgrm", list_file, option, id_file],
+            thread_flag="--threads",
+        )
+        assert Path(f"{output}.grm.id").read_text(encoding="utf-8") == "".join(f"F1\tI{index}\n" for index in kept)
+        expected = [merged[kept[row], kept[column]] for row in range(len(kept)) for column in range(row + 1)]
+        assert_floats_close(read_floats(f"{output}.grm.bin"), expected, f"{output}.grm.bin")
+
+
+def check_mgrm_errors(gcta, work_dir):
+    """A list with nothing in common, or with a duplicate ID in a later file,
+    fails instead of merging what the IDs do not share."""
+    genotypes = synthetic_markers(10, 131)
+    first = build_grm(gcta, work_dir, "first", genotypes)
+    disjoint = build_grm(gcta, work_dir, "disjoint", genotypes, [("F2", f"J{index}") for index in range(10)])
+    third = build_grm(
+        gcta, work_dir, "third", [marker[1:] for marker in genotypes], [("F1", f"I{index + 1}") for index in range(9)]
+    )
+    disjoint_list = Path(work_dir) / "mgrm_disjoint.txt"
+    disjoint_list.write_text(f"{first}\n{disjoint}\n{third}\n", encoding="utf-8")
+    disjoint_output = Path(work_dir) / "mgrm_disjoint"
+    expect_error(gcta, work_dir, "mgrm_disjoint", ["grm", "write", "--mgrm", disjoint_list, "--out", disjoint_output])
+    assert "no individual is in common" in Path(f"{disjoint_output}.log").read_text(encoding="utf-8")
+
+    duplicated = Path(work_dir) / "duplicated"
+    for suffix in ("grm.bin", "grm.N.bin"):
+        shutil.copyfile(f"{first}.{suffix}", f"{duplicated}.{suffix}")
+    ids = Path(f"{first}.grm.id").read_text(encoding="utf-8")
+    Path(f"{duplicated}.grm.id").write_text(ids + ids.splitlines(keepends=True)[0], encoding="utf-8")
+    duplicate_list = Path(work_dir) / "mgrm_duplicate.txt"
+    duplicate_list.write_text(f"{first}\n{duplicated}\n", encoding="utf-8")
+    duplicate_output = Path(work_dir) / "mgrm_duplicate"
+    expect_error(
+        gcta, work_dir, "mgrm_duplicate", ["grm", "write", "--mgrm", duplicate_list, "--out", duplicate_output]
+    )
+    assert "Duplicate individual ID found" in Path(f"{duplicate_output}.log").read_text(encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA GRM regression tests")
     parser.add_argument("--gcta", required=True)
@@ -280,7 +389,17 @@ def main():
     parser.add_argument(
         "--scenario",
         required=True,
-        choices=("standard", "weighted", "missing", "threads", "sparse", "snp_merge", "partitions"),
+        choices=(
+            "standard",
+            "weighted",
+            "missing",
+            "threads",
+            "sparse",
+            "snp_merge",
+            "partitions",
+            "mgrm_write",
+            "mgrm_errors",
+        ),
     )
     parser.add_argument(
         "--reference",
@@ -305,6 +424,10 @@ def main():
         check_sparse(args.gcta, work_dir)
     elif args.scenario == "snp_merge":
         check_snp_merge(args.gcta, work_dir)
+    elif args.scenario == "mgrm_write":
+        check_mgrm_write(args.gcta, work_dir)
+    elif args.scenario == "mgrm_errors":
+        check_mgrm_errors(args.gcta, work_dir)
     else:
         check_partitions(args.gcta, work_dir)
     print(f"Passed GRM regression scenario: {args.scenario}")

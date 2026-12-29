@@ -144,6 +144,23 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- `grm write`/`grm pca` with `--mgrm` and a keep, remove, cutoff, sex or
+  adjustment step: `GRMWorkflow::merge_grms` kept the sample table in the
+  coordinates of the first GRM while `grm_merge::merge` compacts the merged
+  matrix to the common IDs, so those steps read the wrong rows (a non-prefix
+  overlap gave wrong relationships and a zero diagonal past the matrix) and
+  wrote them with exit 0. The table and the sex codes now move into the
+  common-ID order after the merge. Two defects in `grm_merge::read_ids` went
+  with it: an empty intersection was mistaken for "not initialised", so a
+  later GRM brought back the IDs the earlier ones had excluded (three GRMs
+  with nothing in common merged silently instead of failing), and duplicate
+  IDs were only rejected in the first GRM of a list; every input is now
+  checked and the table is filled from the first list only. The pinned
+  reference shares the misindexing, so `cli.typed_grm.operations` checks its
+  multi-GRM `write` row against the count-weighted oracle of the inputs;
+  `grm.mgrm_write` and `error.mgrm_list` cover the fix (ADR 0003 records the
+  deviation). REML and HE fall back to the phenotype order on an empty GRM
+  intersection as before.
 - `data sum-geno-x --maf/--max-maf`: two defects made every threshold below
   0.5 write an empty `.sum` with exit 0. `Geno::filter_maf` leaves
   `num_marker_freq_` at the number of SNPs kept, which `sum_geno_x` read as
