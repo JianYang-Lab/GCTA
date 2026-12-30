@@ -35,4 +35,4 @@ If you have any bug reports or questions please send an email to Jian Yang at <j
 
 - [Build GCTA](docs/build.md): compile, test and install `gcta`.
 - [CLI guide](docs/user/cli_guide.md): the command tree, shared options, configuration files, legacy-flag migration and examples.
-- [GCTA MCP server](.opencode/gcta-mcp/README.md): installation, client configuration and the tool list for AI assistants.
+- [GCTA MCP server](mcp/README.md): installation, client configuration and the tool list for AI assistants.

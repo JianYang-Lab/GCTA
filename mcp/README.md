@@ -14,13 +14,13 @@ by the binary through its compatibility translator
 
 ### Running from the source tree
 
-In the source tree, the server is under `.opencode/gcta-mcp/` and uses the
+In the source tree, the server is under `mcp/` and uses the
 CMake Release binary and source root by default:
 
 ```
 GCTA/
 ├── build/Release/gcta
-├── .opencode/gcta-mcp/
+├── mcp/
 │   ├── server.py
 │   ├── pyproject.toml
 │   ├── requirements.txt
@@ -36,18 +36,18 @@ macOS and Linux release archives do not contain `gcta-mcp/`. In
 holding `gcta` and bundled `.dylib` libraries. In `scripts/linux/package.sh`,
 `gcta-linux-<arch>.tar.gz` unpacks to a flat `gcta-linux-<arch>/` directory
 holding `gcta` and `.so` libraries, while the AppImage puts `gcta` under
-`usr/bin/` with libraries in `usr/lib/`. Copy `gcta-mcp/` from a source
-checkout yourself.
+`usr/bin/` with libraries in `usr/lib/`. Copy the source tree's `mcp/`
+directory beside `gcta` as `gcta-mcp/` yourself.
 
 For a macOS or Linux flat tarball, run from a source checkout root to extract
-the archive and copy `gcta-mcp/` beside `gcta`:
+the archive and copy `mcp/` beside `gcta` under the name `gcta-mcp`:
 
 ```bash
 ARCHIVE=build/gcta-macos-arm64.tar.gz   # or build/gcta-linux-$(uname -m).tar.gz
 DEST=/path/to/gcta-release
 mkdir -p "$DEST" && tar -xzf "$ARCHIVE" -C "$DEST"
 PKG_DIR="$DEST/gcta-package"            # Linux tarball: "$DEST/gcta-linux-$(uname -m)"
-cp -R .opencode/gcta-mcp "$PKG_DIR/gcta-mcp"
+cp -R mcp "$PKG_DIR/gcta-mcp"
 ```
 
 ```
@@ -59,7 +59,7 @@ gcta-package/                  # or gcta-linux-<arch>/
     └── requirements.txt
 ```
 
-With `gcta-mcp/` directly beside `gcta` outside `.opencode/`, the defaults are
+With `gcta-mcp/` directly beside `gcta` outside the source tree's `mcp/`, the defaults are
 `../gcta` relative to `server.py` and the directory containing `gcta-mcp/`
 (the package root) as the working directory. Create a virtual environment and
 install from `$PKG_DIR/gcta-mcp/requirements.txt` (as in step 1 below, with
@@ -86,7 +86,7 @@ Most system Python installations are marked externally managed (PEP 668), so
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python3 -m pip install -r .opencode/gcta-mcp/requirements.txt
+python3 -m pip install -r mcp/requirements.txt
 ```
 
 Point the MCP client at the environment's interpreter
@@ -95,7 +95,7 @@ starts the client.
 
 ### 2. Build GCTA (if needed)
 
-Follow the [build instructions](../../docs/build.md), then verify the
+Follow the [build instructions](../docs/build.md), then verify the
 command-line entry:
 
 ```bash
@@ -110,7 +110,7 @@ The help output prints the version banner and then contains
 With the virtual environment active:
 
 ```bash
-python3 .opencode/gcta-mcp/server.py
+python3 mcp/server.py
 ```
 
 If you see the "GCTA MCP Server starting..." message, the server has started
@@ -129,7 +129,7 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) o
   "mcpServers": {
     "gcta": {
       "command": "<GCTA_DIR>/.venv/bin/python",
-      "args": ["<GCTA_DIR>/.opencode/gcta-mcp/server.py"]
+      "args": ["<GCTA_DIR>/mcp/server.py"]
     }
   }
 }
@@ -144,7 +144,7 @@ Edit `opencode.json`:
   "mcp": {
     "gcta": {
       "type": "local",
-      "command": ["<GCTA_DIR>/.venv/bin/python", "<GCTA_DIR>/.opencode/gcta-mcp/server.py"],
+      "command": ["<GCTA_DIR>/.venv/bin/python", "<GCTA_DIR>/mcp/server.py"],
       "enabled": true
     }
   }
@@ -160,7 +160,7 @@ Edit `~/.codex/config.json`:
   "mcpServers": {
     "gcta": {
       "command": "<GCTA_DIR>/.venv/bin/python",
-      "args": ["<GCTA_DIR>/.opencode/gcta-mcp/server.py"]
+      "args": ["<GCTA_DIR>/mcp/server.py"]
     }
   }
 }
@@ -170,7 +170,7 @@ Edit `~/.codex/config.json`:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `GCTA_BINARY_PATH` | Path to the GCTA binary | `<source root>/build/Release/gcta` in a source checkout; `<dir>/gcta` when `server.py` is in `<dir>/gcta-mcp/` outside `.opencode/` (`../gcta` relative to `server.py`) |
+| `GCTA_BINARY_PATH` | Path to the GCTA binary | `<source root>/build/Release/gcta` in a source checkout; `<dir>/gcta` when `server.py` is in `<dir>/gcta-mcp/` outside the source tree's `mcp/` (`../gcta` relative to `server.py`) |
 | `GCTA_WORK_DIR` | Working directory for analysis subprocesses, binary checks and test-data checks | Source root in a source checkout; otherwise the parent directory of `gcta-mcp/` |
 | `GCTA_TIMEOUT` | Execution timeout (seconds) | `3600` |
 
@@ -182,9 +182,9 @@ directory, not from `GCTA_WORK_DIR`.
 
 ## Command line
 
-See the [CLI guide](../../docs/user/cli_guide.md) for invocation, `--config`,
+See the [CLI guide](../docs/user/cli_guide.md) for invocation, `--config`,
 the command tree, shared options and legacy-flag migration, and
-[ADR 0003](../../docs/adr/0003-typed-cli-family-specifications.md) for the
+[ADR 0003](../docs/adr/0003-typed-cli-family-specifications.md) for the
 options, defaults and artifacts of every command.
 
 `gcta_run` takes the arguments as one shell-quoted string; the dedicated
@@ -257,8 +257,8 @@ Once configured, use natural language requests in AI tools:
   drift back to the retired CLI.
 - `pyproject.toml` exposes the same server through the `gcta-mcp` console
   script after installation; direct `python3 server.py` execution is also
-  supported. Automatic path detection applies to `server.py` in
-  `.opencode/gcta-mcp/` or in a `gcta-mcp/` directory placed beside `gcta`, so
+  supported. Automatic path detection applies to `server.py` in the source
+  tree's `mcp/` directory or in a `gcta-mcp/` directory placed beside `gcta`, so
   set `GCTA_BINARY_PATH` and, when needed, `GCTA_WORK_DIR` for an installed
   console script.
 

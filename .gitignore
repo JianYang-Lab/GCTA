@@ -6,7 +6,6 @@
 !.clang-tidy
 !.git-blame-ignore-revs
 !.github/
-!.opencode/
 __pycache__/
 *.pyc
 compile_commands.json

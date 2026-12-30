@@ -41,11 +41,10 @@ from mcp.server.fastmcp import FastMCP
 # ============================================================================
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-_PKG_ROOT = os.path.dirname(_SCRIPT_DIR)
-_IS_SOURCE_TREE = os.path.basename(_PKG_ROOT) == ".opencode"
-_SOURCE_ROOT = os.path.dirname(_PKG_ROOT) if _IS_SOURCE_TREE else _PKG_ROOT
+_SOURCE_ROOT = os.path.dirname(_SCRIPT_DIR)
+_IS_SOURCE_TREE = os.path.basename(_SCRIPT_DIR) == "mcp"
 _DEFAULT_BINARY = (
-    os.path.join(_SOURCE_ROOT, "build", "Release", "gcta") if _IS_SOURCE_TREE else os.path.join(_PKG_ROOT, "gcta")
+    os.path.join(_SOURCE_ROOT, "build", "Release", "gcta") if _IS_SOURCE_TREE else os.path.join(_SOURCE_ROOT, "gcta")
 )
 
 GCTA_BINARY_PATH = os.environ.get("GCTA_BINARY_PATH", _DEFAULT_BINARY)

@@ -2,7 +2,7 @@
 
 """Smoke and argv regression tests for the GCTA MCP server.
 
-The MCP server at `.opencode/gcta-mcp/server.py` drives the typed GCTA CLI
+The MCP server at `mcp/server.py` drives the typed GCTA CLI
 (``gcta <command> [options]``).  The retired raw-flag CLI is gone, so this
 test has two jobs:
 
@@ -28,7 +28,7 @@ import types
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SERVER_PATH = REPO_ROOT / ".opencode" / "gcta-mcp" / "server.py"
+SERVER_PATH = REPO_ROOT / "mcp" / "server.py"
 
 # Raw-flag spellings of the retired CLI.  This list is independent of the one
 # in server.py so a weakened server-side guard cannot hide a regression.
