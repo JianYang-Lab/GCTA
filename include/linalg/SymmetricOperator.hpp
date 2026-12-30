@@ -11,7 +11,8 @@ namespace gcta_linalg {
 
 /// Symmetric $n \times n$ linear operator evaluated without exposing its storage.
 /// Implementations own their storage and are immutable after construction; which
-/// implementation is used is fixed when the program is linked, so callers never branch.
+/// backend implementation is used is selected at run time from ExecutionContext::backend,
+/// so callers never branch.
 template <typename Scalar>
 class SymmetricOperator {
     static_assert(std::is_floating_point<Scalar>::value, "SymmetricOperator requires a floating-point scalar");

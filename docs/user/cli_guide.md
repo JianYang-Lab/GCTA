@@ -23,7 +23,7 @@ gcta --<raw-flag> ...      # raw-flag compatibility mode
 - Command words and option names are lower-kebab-case (`load-model`,
   `--window-kb`).
 - Raw `--flag` invocations (when the first argument starts with `--` and is not
-  `--help`, `--version`, or `--config`) are translated into the equivalent
+  `--help`, `--version`, or `--config` (including `--config=<file>`)) are translated into the equivalent
   typed command and run through the same parsers and runners.
   Omitting `--out` in raw mode keeps the historical defaults (`gcta`, or
   `acat_res.csv` for `--acat`); harmless legacy no-ops (`--reml-bendV`,
@@ -178,8 +178,9 @@ Traditional raw `--flag` invocations remain accepted by `gcta` through the
 compatibility translator (`src/cli/RawTranslator.cpp`) and map onto the typed
 commands below. The table covers common flags only; it is not exhaustive. The
 [CLI family specifications](../adr/0003-typed-cli-family-specifications.md) and
-the [capability ledger](../../tests/cli_capability_ledger.json) hold the
-complete mapping.
+the [capability ledger](../../tests/cli_capability_ledger.json) summarize each
+family's mappings (and the ledger is a historical baseline); `src/cli/RawTranslator.cpp`
+is the complete, authoritative list of accepted raw spellings and translations.
 
 | Raw flag(s) | Typed command or option |
 |---|---|

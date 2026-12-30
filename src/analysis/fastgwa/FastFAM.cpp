@@ -1875,7 +1875,7 @@ void FastFAM::grammar(SpMat& fam, double variance_genetic, double variance_resid
     }
     inverse_variance_phenotype_ = solver_.solve(pheno_vec_);
 
-    // get 1000 random SNPs
+    // get num_marker_rand random SNPs
     auto total_markers_index = marker_->get_extract_index_autosome();
     const int num_extracted_markers = static_cast<int>(total_markers_index.size());
     if (num_extracted_markers < num_marker_rand) {

@@ -3,7 +3,8 @@
 """Smoke and argv regression tests for the GCTA MCP server.
 
 The MCP server at `mcp/server.py` drives the typed GCTA CLI
-(``gcta <command> [options]``).  The retired raw-flag CLI is gone, so this
+(``gcta <command> [options]``).  Raw ``--flag`` spellings are still translated
+by the binary, but this MCP server emits typed commands only, so this
 test has two jobs:
 
 1. Capture the argv of every analysis tool and check it against the typed

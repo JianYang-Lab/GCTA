@@ -44,9 +44,9 @@ struct GrmCommand {
     std::string device_ = "cpu";     // --device cpu|cuda|metal (build); cpu|cuda (pca)
     int gpu_id_ = 0;                 // --gpu-id <index>
 
-    // V2 construction and big-K capabilities. use_v2_module_ is set only by
-    // their explicit modifiers, so the original typed commands keep their
-    // existing workflow dispatch.
+    // V2 construction and big-K capabilities. use_v2_module_ is set by
+    // explicit partition/sparse modifiers, the raw full-sample marker or
+    // BGEN/PGEN input; other typed commands keep their existing workflow dispatch.
     bool use_v2_module_ = false;
     int num_parts_ = 1;
     int part_ = 1;

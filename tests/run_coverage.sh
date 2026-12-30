@@ -67,9 +67,9 @@ elif ! command -v "${GCOVR}" >/dev/null 2>&1; then
     exit 1
 fi
 
-# The build path comes from an argument or the environment, so validate it
-# before removing the tree: a typo such as BUILD=/ or BUILD=${ROOT} must not
-# delete the source checkout or a home directory.
+# The build path comes from the first positional argument (or the default
+# ${ROOT}/build/Coverage), so validate it before removing the tree: a typo
+# such as passing / or ${ROOT} must not delete the source or home directory.
 
 # The canonical absolute path of $1, which need not exist yet: what GNU
 # realpath -m returns. macOS ships a realpath without -m, so the gate cannot
@@ -130,8 +130,8 @@ if [[ -z "${TMPDIR:-}" ]]; then
     trap 'rm -rf "${COVERAGE_TMPDIR}"' EXIT
 fi
 if [[ -n "${1:-}" ]]; then
-    # The ${name+...} guard keeps an empty CMAKE_ARGS (no MKL_DIR, no reference)
-    # legal under set -u: Apple's bash 3.2 reports an empty array as unbound.
+    # Keep the array expansion legal under set -u even if a future edit lets
+    # CMAKE_ARGS be empty: Apple's bash 3.2 reports an empty array as unbound.
     cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
         -DGCTA_COVERAGE=ON \

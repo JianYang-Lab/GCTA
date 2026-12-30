@@ -10,6 +10,8 @@
 //   format) and evaluates SYRK + GEMM directly on device with cuBLAS, avoiding
 //   per-strip PCIe re-uploads and consumer-GPU FP64 bottlenecks. Fails loudly
 //   when GCTA_ENABLE_CUDA is OFF.
+// - Metal: casts each window to FP32 and evaluates on the selected Metal device
+//   through Metal Performance Shaders.
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/MatrixView.hpp"
 

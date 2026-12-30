@@ -1654,7 +1654,7 @@
             }
           ],
           "side_effects": [
-            "without any covariate slice the command fails at runtime with 'no covariate data is available for --test-covar.' and exit 1"
+            "without any covariate slice the command logs the warning 'no covariate data is available for --test-covar.' and exits 0 (warning-only diagnostic)"
           ],
           "oracle_tests": [
             "covar.qcovar",

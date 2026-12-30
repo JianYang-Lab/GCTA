@@ -9,8 +9,9 @@
 namespace gcta_linalg {
 
 /// Construct a symmetric operator from folded storage on the backend selected
-/// by @p context (CPU by default; CUDA when built with GCTA_ENABLE_CUDA).
-/// Requesting CUDA in a CPU-only build or with an invalid device fails loudly
+/// by @p context (CPU by default; CUDA when built with GCTA_ENABLE_CUDA; Metal
+/// on macOS, which supports FP32 operators only and throws for double).
+/// Requesting an unavailable backend or invalid device fails loudly
 /// instead of falling back to CPU. The buffers follow the folded contract:
 /// $A=\begin{bmatrix}T&C^T\\C&B\end{bmatrix}$ split at $h=\lceil n/2\rceil$,
 /// with $T$'s and $B$'s packed triangles in packed_triangles, $C$ in

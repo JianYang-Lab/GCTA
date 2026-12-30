@@ -18,8 +18,8 @@ set -euo pipefail
 #   OUTPUT_DIR        artifact directory (default <repo>/build)
 #   MKL_DIR           directory of MKLConfig.cmake (default: oneMKL under
 #                     MKLROOT or /opt/intel/oneapi; Linux only)
-#   Eigen3_DIR        directory of Eigen3Config.cmake (default: Eigen 3.4.0
-#                     fetched through CPM)
+#   Eigen3_DIR        directory of Eigen3Config.cmake (default: system Eigen 3.4.0
+#                     when found, otherwise Eigen 3.4.0 fetched through CPM)
 #   GCTA_LIBOMP_ROOT  libomp prefix on macOS, passed as -DGCTA_LIBOMP_ROOT to
 #                     the package and consumer configures (default: the
 #                     Homebrew libomp prefixes)

@@ -29,8 +29,8 @@ class Pheno {
         std::string fam_file_;                 // --bfile/--fam/--bpfile ("pheno_file")
         std::string sample_file_;              // --sample
         std::string psam_file_;                // --pfile
-        std::string multi_fam_file_;           // --mbfile/--mbpfile ("mpheno_file")
-        std::string multi_psam_file_;          // --mpfile ("mpsam_file")
+        std::string multi_fam_file_;           // --mbfile ("mpheno_file")
+        std::string multi_psam_file_;          // --mpfile/--mbpfile ("mpsam_file")
         std::string keep_file_;                // --keep
         std::string remove_file_;              // --remove
         std::string external_pheno_file_;      // --pheno ("qpheno_file")

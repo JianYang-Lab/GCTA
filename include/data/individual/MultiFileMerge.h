@@ -33,7 +33,7 @@ struct BimRecords {
     std::vector<std::string> allele2_;
 };
 
-// Renames duplicated SNP IDs to chr:c+1:bp:a1a2 (warn once per duplicate)
+// Renames duplicated SNP IDs to chr<N>:<bp>:<a1><a2> (N = chr + 1, warn once per duplicate)
 // and records file:row positions in snpNamePerChr. Appends to merged vectors.
 void update_include(BimRecords& records, int file_index,
                     std::map<std::string, std::string>& snp_name_per_chr,

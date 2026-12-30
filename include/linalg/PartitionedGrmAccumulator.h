@@ -58,6 +58,8 @@ class PartitionedGrmAccumulator {
 ///   throughput on consumer/datacenter GPUs, widened to double in finish();
 ///   or FP64 when @p use_fp64_on_cuda is true). Fails loudly when GCTA_ENABLE_CUDA
 ///   is OFF or when the partition does not fit in free VRAM.
+/// - Metal: FP32 accumulation on device through Metal Performance Shaders;
+///   FP64 accumulation is not supported on Metal.
 std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(
     const ExecutionContext& context, Eigen::Index part_first, Eigen::Index part_rows, MatrixView<double> host_grm,
     bool use_fp64_on_cuda = false);

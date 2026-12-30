@@ -10,10 +10,10 @@ Every analysis tool drives the typed CLI of the current binary:
     gcta <command> [options]
 
 Local tools (`gcta_help`, `gcta_list_files`, `gcta_read_file`) do not invoke
-the binary, and `gcta_check` only runs `gcta --help`. The retired raw-flag
-spelling (``gcta --bfile ... --make-grm ...``) is no longer accepted by the
-binary, so analysis tools build a typed argv list instead of concatenating an
-option string.
+the binary, and `gcta_check` only runs `gcta --help`. Raw ``--flag`` spellings remain
+accepted by the binary through its compatibility translator
+(``src/cli/RawTranslator.cpp``), but the analysis tools build a typed argv list
+instead of emitting raw option strings.
 
 Usage:
     python server.py
@@ -2026,7 +2026,7 @@ BUILD OPTIONS:
   --inbred                     Halve the diagonal for fully inbred samples
   --output-format binary|gz    GRM output format
   --autosome                   Restrict to autosomes
-  --chr <num> [<num>]          Restrict to a chromosome or range
+  --chr <num>                  Restrict to one chromosome
   --maf <val> / --max-maf <val>
   --extract <file> / --exclude <file>
   --keep <file> / --remove <file>

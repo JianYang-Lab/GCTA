@@ -14,7 +14,7 @@
 #   GCTA_LINALG_ARCH         -march policy for the builds (default auto)
 #   GCTA_LINALG_JOBS         parallel build jobs (default 4)
 #   CMAKE_GENERATOR, MKL_DIR, Eigen3_DIR, CPM_SOURCE_CACHE, GCTA_LIBOMP_ROOT
-#                            forwarded to every configure step
+#                            forwarded to the package and consumer configure steps
 
 cmake_minimum_required(VERSION 3.16)
 

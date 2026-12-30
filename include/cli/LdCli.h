@@ -69,7 +69,7 @@ struct LdCommand {
     int matrix_window_kb_ = 1000; // matrix --window-kb
     bool r_ = false;              // matrix --r
     bool r2_ = false;             // matrix --r2; the v2 LD module never reads it back
-    std::string device_ = "cpu";  // matrix/score/prune --device cpu|cuda
+    std::string device_ = "cpu";  // matrix/score/prune --device cpu|cuda|metal
     int gpu_id_ = 0;              // matrix/score/prune --gpu-id <index>
 
     // Whether the shared --maf / --max-maf filters were given. Matrix needs

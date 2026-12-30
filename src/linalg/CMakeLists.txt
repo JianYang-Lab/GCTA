@@ -1,8 +1,8 @@
 # The linalg operator library is layered instead of folded into a module:
 # gcta_linalg is backend independent and dispatches on ExecutionContext::backend
-# between gcta_linalg_cpu (always linked, default) and gcta_linalg_cuda (real
+# between gcta_linalg_cpu (always linked, default), gcta_linalg_cuda (real
 # CUDA kernels when GCTA_ENABLE_CUDA=ON, or CudaStub.cpp which fails loudly
-# with zero CUDA dependency when OFF). Eigen sees the same CPU math selection
+# with zero CUDA dependency when OFF) and gcta_linalg_metal on macOS. Eigen sees the same CPU math selection
 # as every other translation unit through gcta::math_abi; OpenMP is linked by
 # the CPU backend and by the real CUDA and Metal backends' host translation
 # units.

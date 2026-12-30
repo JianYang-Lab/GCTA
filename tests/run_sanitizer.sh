@@ -145,8 +145,9 @@ if [[ ! -x "${PYTHON}" ]]; then
     echo "Cannot read Python3_EXECUTABLE from ${BUILD}/CMakeCache.txt" >&2
     exit 1
 fi
-# Typed-only drivers: without --reference the differential scripts run the
-# typed side only (explicit SKIP notices), which is the leak-sensitive path.
+# Leak-driver runs do not pass --reference; each driver still defaults
+# --reference to GCTA_LEGACY_REFERENCE when that variable is set in the
+# environment, and otherwise runs the typed side only (explicit SKIP notices).
 "${PYTHON}" "${ROOT}/tests/regression/test_new_ld_cli.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
     --work "${LSAN_WORK}/ld" --scenario artifacts

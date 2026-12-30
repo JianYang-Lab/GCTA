@@ -46,9 +46,9 @@ struct PhenoCovarOptions {
 // list re-enables the test that the multi-GRM default turns off); the
 // bivariate workflow always runs without the test and has no matching
 // fields. reduced_component_drop_ keeps the legacy {1} default the reduced
-// model drops when the test runs without an explicit list. The bending,
-// unit-diagonal and within-family fields exist only in the univariate
-// workflow.
+// model drops when the test runs without an explicit list. The bending and
+// unit-diagonal fields exist only in the univariate workflow; the
+// within-family field is also used by MLMA.
 struct RemlSolverOptions {
     int algorithm_ = 0; // 0 AI-REML, 1 Fisher-scoring, 2 EM
     int max_iterations_ = 100;

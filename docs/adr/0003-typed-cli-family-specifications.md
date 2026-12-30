@@ -139,7 +139,7 @@ PLINK is `--bfile`/`--mbfile`; BGEN is `--bgen` or `--mbgen` with `--sample`; PG
 - The dosage loaders have no chromosome or region handling: `--chr`, `--autosome` and the four region windows are usage errors with a dosage source, while `--extract-snp`/`--exclude-snp` stay available. `--method std` with a dosage source, a legacy runtime error, is a usage error.
 - The BGEN-backed actions (`make-bed`, `freq`, `freq-x`, `recode-transposed`) accept the BGEN decoding slice plus `--dc <-1|0|1>` (equal variance, none, full).
 - `freq-x` and `sum-geno-x` pin the X chromosome and exclude unknown-sex samples; explicit `--chr`/`--autosome` are usage errors on both. `freq` writes the v2 `.frq`; `freq-v1` is not an alias of `freq` but the legacy `.freq` writer, which also carries every dosage run.
-- `test-covar <template>` reads the sample-ID template that fixes the design rows, prints the raw and mapped design matrices to the console and writes nothing but the log; without any covariate slice it fails at runtime with "no covariate data is available for --test-covar." and exit 1. The joint `fastgwa lr --test-covar` diagnostics stay on the fastGWA command.
+- `test-covar <template>` reads the sample-ID template that fixes the design rows, prints the raw and mapped design matrices to the console and writes nothing but the log; without any covariate slice it logs the warning "no covariate data is available for --test-covar." and exits 0 (warning-only diagnostic). The joint `fastgwa lr --test-covar` diagnostics stay on the fastGWA command.
 - `raw-illumina` takes `<file-list>` (the legacy `--raw-files`) and `<summary>` (the legacy `--raw-summary`, now required) as positionals and accepts no genotype filter.
 - Not carried: `--bfile2` (no loader read it; not a two-dataset merge), `--ssq` (`calcu_mu` ignores its parameter), `--dosage` (an opaque parser entry without a consumer) and `--bed` (listed by the v2 parser without a BED loader).
 
@@ -416,7 +416,7 @@ Reader options: the shared filters, `--maf` (default 0) and `--max-maf` (default
 - Explicit `--maf 0` or `--geno 0` has the legacy side effect of enabling `--nofilter`; an unset zero default does not.
 - `--envir` is rejected on `exact` and `binary`; the exact-plus-environment combination crashed the reference's association kernel.
 - The GLMM burden second step is valid and byte-reproduced. Burden over an LR, MLM or exact model crashes inside the reference, so the typed command reports a clean runtime error instead (K21 in [Known issues](../development/known_issues.md)).
-- `--fastGWA` and `--fastGWA-gram` were obsolete errors in the reference and have no typed command. `--no-marker`, `--gwa-no-constrain` and `--dosage` were legacy no-ops and are omitted. The seven legacy inverse spellings (`--ldlt`, `--llt`, `--cg`, `--pardiso`, `--tcg`, `--lscg`, `--inv-t1`) merge into `--inverse`; `--save-fastGWA-mlm-residual` becomes `--save-residual` and `--noSandwich` becomes `--no-sandwich`.
+- `--fastGWA` and `--fastGWA-gram` were obsolete errors in the reference and have no typed command. `--no-marker` and `--gwa-no-constrain` were legacy no-ops and are omitted; `--dosage` has no typed replacement and is rejected as an unsupported genotype input (usage error, exit 2). The seven legacy inverse spellings (`--ldlt`, `--llt`, `--cg`, `--pardiso`, `--tcg`, `--lscg`, `--inv-t1`) merge into `--inverse`; `--save-fastGWA-mlm-residual` becomes `--save-residual` and `--noSandwich` becomes `--no-sandwich`.
 
 Artifacts, with `<out>` the `--out` prefix:
 

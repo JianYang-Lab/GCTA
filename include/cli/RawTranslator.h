@@ -17,7 +17,7 @@ struct RawTranslateResult {
 };
 
 // Returns true when `argv[1]` begins with `--` and is not handled directly by
-// the typed top-level entry (`--help`, `--version`, `--config`).
+// the typed top-level entry (`--help`, `--version`, `--config`, `--config=<file>`).
 bool is_raw_flag_invocation(int argc, char* argv[]);
 
 // Translates a Raw `--flag` invocation (`argc >= 2` and `argv[1]`

@@ -11,8 +11,9 @@ cmake_minimum_required(VERSION 3.16)
 # GCTA_LINALG_MATH_BACKEND selects the math library behind gcta::math_abi:
 #   auto               the platform backend of cmake/GCTAPlatform.cmake on
 #                      Linux, the Eigen fallback on macOS
-#   mkl | accelerate   that platform backend
+#   mkl                MKL backend on Linux (not supported standalone on macOS)
 #   eigen              the portable fallback without a math library
+#   (accelerate is not a supported standalone package backend on either OS)
 # GCTA_LINALG_ARCH is the -march flag compiled into the library and exported
 # to its consumers: auto (default), none, or a value such as x86-64-v3.
 #
@@ -146,21 +147,21 @@ if(NOT COMMAND gcta_enable_project_warnings)
 endif()
 
 set(GCTA_LINALG_MATH_BACKEND "auto" CACHE STRING
-    "Math library behind gcta::math_abi: auto, mkl, accelerate or eigen")
+    "Math library behind gcta::math_abi: auto or eigen on macOS; auto, mkl or eigen on Linux")
 if(APPLE)
     # The Accelerate backend reports its failures through GCTA's Logger, which
     # the package does not carry, and the Metal backend has no package-level
     # test yet: macOS ships the Eigen fallback.
     if(GCTA_LINALG_MATH_BACKEND STREQUAL "auto")
         set(GCTA_LINALG_MATH_BACKEND "eigen" CACHE STRING
-            "Math library behind gcta::math_abi: auto, mkl, accelerate or eigen" FORCE)
+            "Math library behind gcta::math_abi: auto or eigen on macOS; auto, mkl or eigen on Linux" FORCE)
     elseif(NOT GCTA_LINALG_MATH_BACKEND STREQUAL "eigen")
         message(FATAL_ERROR
             "The standalone gcta::linalg project builds the eigen backend on macOS; "
             "GCTA_LINALG_MATH_BACKEND is '${GCTA_LINALG_MATH_BACKEND}'.")
     endif()
 endif()
-set_property(CACHE GCTA_LINALG_MATH_BACKEND PROPERTY STRINGS auto mkl accelerate eigen)
+set_property(CACHE GCTA_LINALG_MATH_BACKEND PROPERTY STRINGS auto mkl eigen)
 
 # What the installed package has to tell its consumers about the math library
 # it was built with; the Eigen fallback sets none of them.

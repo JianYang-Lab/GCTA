@@ -287,9 +287,10 @@ backend is compiled into the configuration (`GCTA_MATH_BACKEND`,
 `tests/backend/<backend>/<target>.cpp`, and carries the labels `backend` and
 `backend-<backend>`.
 
-No test source carries a preprocessor conditional: CMake selects the tests,
-and `style.audit` rejects `#if`, `#ifdef`, `#ifndef` and `#elif` anywhere
-under `tests/`.
+No C/C++ test source carries a preprocessor conditional: CMake selects the
+tests, and `style.audit` rejects `#if`, `#ifdef`, `#ifndef` and `#elif` in test
+files with the audited C/C++ suffixes (`.c`, `.cc`, `.cpp`, `.h`, `.hpp`) under
+`tests/` (other suffixes such as `.mm` are not scanned by this check).
 
 CTest labels describe what an entry covers. `platform-shared` marks a shared
 test entry that may still contain narrow platform assertions; `platform-unix`,
